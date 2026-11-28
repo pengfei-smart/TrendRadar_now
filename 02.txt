@@ -1,2915 +1,977 @@
 
 pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
-$ PYTHONPATH=. python -X utf8 scripts/market_data/audit_exchange_listing_universe.py
-F:\Python_3.13.11\Lib\site-packages\openpyxl\styles\stylesheet.py:237: UserWarning: Workbook contains no default style, apply openpyxl's default
-  warn("Workbook contains no default style, apply openpyxl's default")
-{
-  "status": "completed",
-  "write_performed": false,
-  "security_master_source": "eastmoney_clist",
-  "security_master_count": 4942,
-  "official_counts": {
-    "SH_main_board_a": 1700,
-    "SZ_main_board_a": 1494,
-    "SZ_chinext": 1411
-  },
-  "security_master_scope_counts": {
-    "SH_main_board_a": 1846,
-    "SZ_main_board_a": 1642,
-    "SZ_chinext": 1454
-  },
-  "scope_comparison": {
-    "SH_main_board_a": {
-      "official_count": 1700,
-      "master_count": 1846,
-      "matched_count": 1700,
-      "official_not_in_master_count": 0,
-      "official_not_in_master_sample": [],
-      "master_not_in_official_count": 146,
-      "master_not_in_official_sample": [
-        "600001",
-        "600002",
-        "600003",
-        "600005",
-        "600065",
-        "600068",
-        "600069",
-        "600070",
-        "600074",
-        "600077",
-        "600083",
-        "600086",
-        "600087",
-        "600090",
-        "600091",
-        "600092",
-        "600093",
-        "600102",
-        "600112",
-        "600122",
-        "600139",
-        "600145",
-        "600146",
-        "600175",
-        "600181",
-        "600190",
-        "600193",
-        "600200",
-        "600205",
-        "600209",
-        "600213",
-        "600220",
-        "600225",
-        "600240",
-        "600242",
-        "600247",
-        "600253",
-        "600260",
-        "600263",
-        "600270",
-        "600275",
-        "600277",
-        "600286",
-        "600290",
-        "600291",
-        "600296",
-        "600297",
-        "600306",
-        "600311",
-        "600317",
-        "600321",
-        "600355",
-        "600357",
-        "600385",
-        "600387",
-        "600393",
-        "600401",
-        "600421",
-        "600432",
-        "600462",
-        "600466",
-        "600472",
-        "600485",
-        "600532",
-        "600553",
-        "600555",
-        "600565",
-        "600591",
-        "600599",
-        "600607",
-        "600608",
-        "600614",
-        "600625",
-        "600627",
-        "600631",
-        "600632",
-        "600634",
-        "600636",
-        "600646",
-        "600647",
-        "600652",
-        "600656",
-        "600659",
-        "600669",
-        "600670",
-        "600672",
-        "600677",
-        "600680",
-        "600687",
-        "600695",
-        "600696",
-        "600700",
-        "600701",
-        "600705",
-        "600709",
-        "600723",
-        "600747",
-        "600752",
-        "600762",
-        "600766"
-      ],
-      "master_not_in_official_details": [
-        {
-          "code": "600001",
-          "name": "邯郸钢铁",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600002",
-          "name": "齐鲁石化",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600003",
-          "name": "ST东北高",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600005",
-          "name": "武钢股份",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600065",
-          "name": "*ST联谊",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600068",
-          "name": "葛洲坝",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600069",
-          "name": "退市银鸽",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600070",
-          "name": "*ST富润",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600074",
-          "name": "退市保千",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600077",
-          "name": "*ST宋都",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600083",
-          "name": "*ST博信",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600086",
-          "name": "退市金钰",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600087",
-          "name": "退市长油",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600090",
-          "name": "退市济堂",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600091",
-          "name": "退市明科",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600092",
-          "name": "S*ST精密",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600093",
-          "name": "退市易见",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600102",
-          "name": "莱钢股份",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600112",
-          "name": "*ST天成",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600122",
-          "name": "*ST宏图",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600139",
-          "name": "*ST西源",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600145",
-          "name": "退市新亿",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600146",
-          "name": "退市环球",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600175",
-          "name": "退市美都",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600181",
-          "name": "S*ST云大",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600190",
-          "name": "退市锦港",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600193",
-          "name": "退市创兴",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600200",
-          "name": "退市苏吴",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600205",
-          "name": "S山东铝",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600209",
-          "name": "退市罗顿",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600213",
-          "name": "*ST亚星",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600220",
-          "name": "ST阳光",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600225",
-          "name": "退市卓朗",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600240",
-          "name": "退市华业",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600242",
-          "name": "退市中昌",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600247",
-          "name": "*ST成城",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600253",
-          "name": "天方药业",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600260",
-          "name": "*ST凯乐",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600263",
-          "name": "路桥建设",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600270",
-          "name": "外运发展",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600275",
-          "name": "退市昌鱼",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600277",
-          "name": "ST亿利",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600286",
-          "name": "S*ST国瓷",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600290",
-          "name": "*ST华仪",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600291",
-          "name": "退市西水",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600296",
-          "name": "S兰铝",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600297",
-          "name": "广汇汽车",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600306",
-          "name": "退市商城",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600311",
-          "name": "*ST荣华",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600317",
-          "name": "营口港",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600321",
-          "name": "正源股份",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600355",
-          "name": "*ST精伦",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600357",
-          "name": "承德钒钛",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600385",
-          "name": "退市金泰",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600387",
-          "name": "退市海越",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600393",
-          "name": "ST粤泰",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600401",
-          "name": "退市海润",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600421",
-          "name": "退市华嵘",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600432",
-          "name": "退市吉恩",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600462",
-          "name": "退市九有",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600466",
-          "name": "*ST蓝光",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600472",
-          "name": "包头铝业",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600485",
-          "name": "*ST信威",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600532",
-          "name": "退市未来",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600553",
-          "name": "太行水泥",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600555",
-          "name": "退市海创",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600565",
-          "name": "ST迪马",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600591",
-          "name": "*ST上航",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600599",
-          "name": "退市熊猫",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600607",
-          "name": "上实医药",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600608",
-          "name": "退市沪科",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600614",
-          "name": "退市鹏起",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600625",
-          "name": "PT水仙",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600627",
-          "name": "上电股份",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600631",
-          "name": "百联股份",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600632",
-          "name": "华联商厦",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600634",
-          "name": "退市富控",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600636",
-          "name": "退市国化",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600646",
-          "name": "ST国嘉",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600647",
-          "name": "退市同达",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600652",
-          "name": "退市游久",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600656",
-          "name": "退市博元",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600659",
-          "name": "*ST花雕",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600669",
-          "name": "*ST鞍成",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600670",
-          "name": "*ST斯达",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600672",
-          "name": "*ST华圣",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600677",
-          "name": "*ST航通",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600680",
-          "name": "*ST上普",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600687",
-          "name": "退市刚泰",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600695",
-          "name": "退市绿庭",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600696",
-          "name": "退市岩石",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600700",
-          "name": "*ST数码",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600701",
-          "name": "退市工新",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600705",
-          "name": "中航产融",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600709",
-          "name": "ST生态",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600723",
-          "name": "首商股份",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600747",
-          "name": "退市大控",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600752",
-          "name": "*ST哈慈",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600762",
-          "name": "S*ST金荔",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600766",
-          "name": "退市园城",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600767",
-          "name": "退市运盛",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600772",
-          "name": "S*ST龙昌",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600781",
-          "name": "退市辅仁",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600786",
-          "name": "东方锅炉",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600788",
-          "name": "*ST达曼",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600799",
-          "name": "*ST龙科",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600804",
-          "name": "退市鹏博",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600806",
-          "name": "退市昆机",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600811",
-          "name": "*ST东方",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600813",
-          "name": "ST鞍一工",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600823",
-          "name": "*ST世茂",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600832",
-          "name": "东方明珠",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600836",
-          "name": "*ST易连",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600837",
-          "name": "海通证券",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600840",
-          "name": "新湖创业",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600842",
-          "name": "中西药业",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600849",
-          "name": "上药转换",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "600852",
-          "name": "*ST中川",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600856",
-          "name": "退市中天",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600870",
-          "name": "退市厦华",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600878",
-          "name": "*ST北科",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600890",
-          "name": "退市中房",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600891",
-          "name": "退市秋林",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600896",
-          "name": "退市海医",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600898",
-          "name": "*ST美讯",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600899",
-          "name": "*ST信联",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600978",
-          "name": "*ST宜生",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "600991",
-          "name": "广汽长丰",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "601028",
-          "name": "玉龙股份",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "601059",
-          "name": "信达证券",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "601198",
-          "name": "东兴证券",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "601258",
-          "name": "*ST庞大",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "601268",
-          "name": "*ST二重",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "601299",
-          "name": "中国北车",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "601558",
-          "name": "退市锐电",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "601989",
-          "name": "中国重工",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "603003",
-          "name": "退市龙宇",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "603056",
-          "name": "德邦股份",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "603133",
-          "name": "退市碳元",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "603157",
-          "name": "退市拉夏",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "603388",
-          "name": "*ST元成",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "603555",
-          "name": "ST贵人",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "603603",
-          "name": "退市博天",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "603963",
-          "name": "*ST大药",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "603996",
-          "name": "退市中新",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "605081",
-          "name": "退市太和",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        }
-      ],
-      "name_category_summary": {
-        "total_count": 146,
-        "counts": {
-          "delisted_name": 58,
-          "risk_warning_name": 52,
-          "other": 36
-        },
-        "samples": {
-          "delisted_name": [
-            {
-              "code": "600069",
-              "name": "退市银鸽"
-            },
-            {
-              "code": "600074",
-              "name": "退市保千"
-            },
-            {
-              "code": "600086",
-              "name": "退市金钰"
-            },
-            {
-              "code": "600087",
-              "name": "退市长油"
-            },
-            {
-              "code": "600090",
-              "name": "退市济堂"
-            },
-            {
-              "code": "600091",
-              "name": "退市明科"
-            },
-            {
-              "code": "600093",
-              "name": "退市易见"
-            },
-            {
-              "code": "600145",
-              "name": "退市新亿"
-            },
-            {
-              "code": "600146",
-              "name": "退市环球"
-            },
-            {
-              "code": "600175",
-              "name": "退市美都"
-            },
-            {
-              "code": "600190",
-              "name": "退市锦港"
-            },
-            {
-              "code": "600193",
-              "name": "退市创兴"
-            },
-            {
-              "code": "600200",
-              "name": "退市苏吴"
-            },
-            {
-              "code": "600209",
-              "name": "退市罗顿"
-            },
-            {
-              "code": "600225",
-              "name": "退市卓朗"
-            },
-            {
-              "code": "600240",
-              "name": "退市华业"
-            },
-            {
-              "code": "600242",
-              "name": "退市中昌"
-            },
-            {
-              "code": "600275",
-              "name": "退市昌鱼"
-            },
-            {
-              "code": "600291",
-              "name": "退市西水"
-            },
-            {
-              "code": "600306",
-              "name": "退市商城"
-            }
-          ],
-          "risk_warning_name": [
-            {
-              "code": "600003",
-              "name": "ST东北高"
-            },
-            {
-              "code": "600065",
-              "name": "*ST联谊"
-            },
-            {
-              "code": "600070",
-              "name": "*ST富润"
-            },
-            {
-              "code": "600077",
-              "name": "*ST宋都"
-            },
-            {
-              "code": "600083",
-              "name": "*ST博信"
-            },
-            {
-              "code": "600092",
-              "name": "S*ST精密"
-            },
-            {
-              "code": "600112",
-              "name": "*ST天成"
-            },
-            {
-              "code": "600122",
-              "name": "*ST宏图"
-            },
-            {
-              "code": "600139",
-              "name": "*ST西源"
-            },
-            {
-              "code": "600181",
-              "name": "S*ST云大"
-            },
-            {
-              "code": "600213",
-              "name": "*ST亚星"
-            },
-            {
-              "code": "600220",
-              "name": "ST阳光"
-            },
-            {
-              "code": "600247",
-              "name": "*ST成城"
-            },
-            {
-              "code": "600260",
-              "name": "*ST凯乐"
-            },
-            {
-              "code": "600277",
-              "name": "ST亿利"
-            },
-            {
-              "code": "600286",
-              "name": "S*ST国瓷"
-            },
-            {
-              "code": "600290",
-              "name": "*ST华仪"
-            },
-            {
-              "code": "600311",
-              "name": "*ST荣华"
-            },
-            {
-              "code": "600355",
-              "name": "*ST精伦"
-            },
-            {
-              "code": "600393",
-              "name": "ST粤泰"
-            }
-          ],
-          "other": [
-            {
-              "code": "600001",
-              "name": "邯郸钢铁"
-            },
-            {
-              "code": "600002",
-              "name": "齐鲁石化"
-            },
-            {
-              "code": "600005",
-              "name": "武钢股份"
-            },
-            {
-              "code": "600068",
-              "name": "葛洲坝"
-            },
-            {
-              "code": "600102",
-              "name": "莱钢股份"
-            },
-            {
-              "code": "600205",
-              "name": "S山东铝"
-            },
-            {
-              "code": "600253",
-              "name": "天方药业"
-            },
-            {
-              "code": "600263",
-              "name": "路桥建设"
-            },
-            {
-              "code": "600270",
-              "name": "外运发展"
-            },
-            {
-              "code": "600296",
-              "name": "S兰铝"
-            },
-            {
-              "code": "600297",
-              "name": "广汇汽车"
-            },
-            {
-              "code": "600317",
-              "name": "营口港"
-            },
-            {
-              "code": "600321",
-              "name": "正源股份"
-            },
-            {
-              "code": "600357",
-              "name": "承德钒钛"
-            },
-            {
-              "code": "600472",
-              "name": "包头铝业"
-            },
-            {
-              "code": "600553",
-              "name": "太行水泥"
-            },
-            {
-              "code": "600607",
-              "name": "上实医药"
-            },
-            {
-              "code": "600625",
-              "name": "PT水仙"
-            },
-            {
-              "code": "600627",
-              "name": "上电股份"
-            },
-            {
-              "code": "600631",
-              "name": "百联股份"
-            }
-          ]
-        }
-      }
-    },
-    "SZ_main_board_a": {
-      "official_count": 1494,
-      "master_count": 1642,
-      "matched_count": 1494,
-      "official_not_in_master_count": 0,
-      "official_not_in_master_sample": [],
-      "master_not_in_official_count": 148,
-      "master_not_in_official_sample": [
-        "000003",
-        "000004",
-        "000005",
-        "000013",
-        "000015",
-        "000016",
-        "000018",
-        "000023",
-        "000024",
-        "000033",
-        "000038",
-        "000040",
-        "000046",
-        "000047",
-        "000150",
-        "000405",
-        "000406",
-        "000412",
-        "000413",
-        "000416",
-        "000418",
-        "000502",
-        "000508",
-        "000511",
-        "000515",
-        "000522",
-        "000527",
-        "000535",
-        "000540",
-        "000542",
-        "000549",
-        "000556",
-        "000562",
-        "000569",
-        "000578",
-        "000583",
-        "000584",
-        "000585",
-        "000587",
-        "000588",
-        "000594",
-        "000602",
-        "000606",
-        "000611",
-        "000613",
-        "000616",
-        "000618",
-        "000621",
-        "000622",
-        "000627",
-        "000638",
-        "000653",
-        "000658",
-        "000660",
-        "000662",
-        "000666",
-        "000667",
-        "000671",
-        "000673",
-        "000675",
-        "000687",
-        "000689",
-        "000693",
-        "000699",
-        "000730",
-        "000732",
-        "000748",
-        "000760",
-        "000763",
-        "000765",
-        "000769",
-        "000780",
-        "000787",
-        "000805",
-        "000806",
-        "000817",
-        "000827",
-        "000832",
-        "000835",
-        "000836",
-        "000851",
-        "000861",
-        "000866",
-        "000916",
-        "000918",
-        "000939",
-        "000956",
-        "000961",
-        "000971",
-        "000976",
-        "000979",
-        "000982",
-        "000996",
-        "002002",
-        "002013",
-        "002018",
-        "002070",
-        "002071",
-        "002087",
-        "002089"
-      ],
-      "master_not_in_official_details": [
-        {
-          "code": "000003",
-          "name": "PT金田A",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000004",
-          "name": "国华退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000005",
-          "name": "ST星源",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000013",
-          "name": "*ST石化A",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000015",
-          "name": "PT中浩A",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000016",
-          "name": "*ST康佳A",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000018",
-          "name": "神城A退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000023",
-          "name": "*ST深天",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000024",
-          "name": "招商地产",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000033",
-          "name": "新都退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000038",
-          "name": "大通退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000040",
-          "name": "*ST旭蓝",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000046",
-          "name": "*ST泛海",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000047",
-          "name": "ST中侨",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000150",
-          "name": "*ST宜康",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000405",
-          "name": "ST鑫光",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000406",
-          "name": "石油大明",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000412",
-          "name": "ST五环",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000413",
-          "name": "ST旭电",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000416",
-          "name": "*ST民控",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000418",
-          "name": "小天鹅A",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000502",
-          "name": "绿景退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000508",
-          "name": "琼民源A",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000511",
-          "name": "烯碳退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000515",
-          "name": "攀渝钛业",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000522",
-          "name": "白云山A",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000527",
-          "name": "美的电器",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000535",
-          "name": "*ST猴王",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000540",
-          "name": "*ST中天",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000542",
-          "name": "TCL通讯",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000549",
-          "name": "S湘火炬",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000556",
-          "name": "PT南洋",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000562",
-          "name": "宏源证券",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000569",
-          "name": "长城股份",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000578",
-          "name": "盐湖集团",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000583",
-          "name": "S*ST托普",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000584",
-          "name": "工智退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000585",
-          "name": "东电退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000587",
-          "name": "*ST金洲",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000588",
-          "name": "PT粤金曼",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000594",
-          "name": "国恒退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000602",
-          "name": "金马集团",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000606",
-          "name": "顺利退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000611",
-          "name": "天首退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000613",
-          "name": "东海A退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000616",
-          "name": "*ST海投",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000618",
-          "name": "吉林化工",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000621",
-          "name": "*ST比特",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000622",
-          "name": "恒立退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000627",
-          "name": "*ST天茂",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000638",
-          "name": "*ST万方",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000653",
-          "name": "ST九州",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000658",
-          "name": "ST海洋",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000660",
-          "name": "*ST南华",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000662",
-          "name": "天夏退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000666",
-          "name": "经纬纺机",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000667",
-          "name": "ST美置",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000671",
-          "name": "ST阳光城",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000673",
-          "name": "当代退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000675",
-          "name": "ST银山",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000687",
-          "name": "华讯退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000689",
-          "name": "ST宏业",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000693",
-          "name": "华泽退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000699",
-          "name": "S*ST佳纸",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000730",
-          "name": "*ST环保",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000732",
-          "name": "ST泰禾",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000748",
-          "name": "长城信息",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000760",
-          "name": "斯太退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000763",
-          "name": "锦州石化",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000765",
-          "name": "*ST华信",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000769",
-          "name": "*ST大菲",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000780",
-          "name": "ST平能",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000787",
-          "name": "*ST创智",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000805",
-          "name": "*ST炎黄",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000806",
-          "name": "银河退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000817",
-          "name": "辽河油田",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000827",
-          "name": "*ST长兴",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000832",
-          "name": "*ST龙涤",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000835",
-          "name": "长动退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000836",
-          "name": "ST富通",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000851",
-          "name": "*ST高鸿",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000861",
-          "name": "海印股份",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000866",
-          "name": "扬子石化",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000916",
-          "name": "华北高速",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000918",
-          "name": "*ST嘉凯",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000939",
-          "name": "凯迪退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000956",
-          "name": "中原油气",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000961",
-          "name": "ST中南",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000971",
-          "name": "*ST高升",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000976",
-          "name": "*ST华铁",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "000979",
-          "name": "中弘退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000982",
-          "name": "中银绒业",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "000996",
-          "name": "中期退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002002",
-          "name": "ST鸿达",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002013",
-          "name": "中航机电",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002018",
-          "name": "华信退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002070",
-          "name": "众和退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002071",
-          "name": "长城退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002087",
-          "name": "新纺退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002089",
-          "name": "新海退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002113",
-          "name": "*ST天润",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002118",
-          "name": "*ST紫鑫",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002143",
-          "name": "印纪退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002147",
-          "name": "新光退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002220",
-          "name": "天宝退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002231",
-          "name": "*ST奥维",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002260",
-          "name": "德奥退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002280",
-          "name": "ST联络",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002288",
-          "name": "*ST超华",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002308",
-          "name": "*ST威创",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002325",
-          "name": "*ST洪涛",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002336",
-          "name": "人乐退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002341",
-          "name": "ST新纶",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002359",
-          "name": "北讯退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002411",
-          "name": "必康退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002417",
-          "name": "深南退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002433",
-          "name": "太安退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002435",
-          "name": "ST长康",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002447",
-          "name": "晨鑫退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002450",
-          "name": "康得退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002464",
-          "name": "众应退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002473",
-          "name": "圣莱退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002477",
-          "name": "雏鹰退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002499",
-          "name": "科林退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002502",
-          "name": "ST鼎龙",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002503",
-          "name": "*ST搜特",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002504",
-          "name": "*ST弘高",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002505",
-          "name": "鹏都农牧",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002509",
-          "name": "天茂退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002604",
-          "name": "龙力退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002610",
-          "name": "ST爱康",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002618",
-          "name": "丹邦退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002619",
-          "name": "*ST艾格",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002621",
-          "name": "*ST美吉",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002665",
-          "name": "ST航高",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002680",
-          "name": "长生退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002684",
-          "name": "猛狮退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002699",
-          "name": "*ST美盛",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002711",
-          "name": "欧浦退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002731",
-          "name": "萃华退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002740",
-          "name": "*ST爱迪",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002750",
-          "name": "龙津退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002751",
-          "name": "易尚退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002770",
-          "name": "科迪退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002776",
-          "name": "*ST柏龙",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "002781",
-          "name": "奇信退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002808",
-          "name": "恒久退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "002898",
-          "name": "赛隆退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        }
-      ],
-      "name_category_summary": {
-        "total_count": 148,
-        "counts": {
-          "delisted_name": 0,
-          "risk_warning_name": 63,
-          "other": 85
-        },
-        "samples": {
-          "delisted_name": [],
-          "risk_warning_name": [
-            {
-              "code": "000005",
-              "name": "ST星源"
-            },
-            {
-              "code": "000013",
-              "name": "*ST石化A"
-            },
-            {
-              "code": "000016",
-              "name": "*ST康佳A"
-            },
-            {
-              "code": "000023",
-              "name": "*ST深天"
-            },
-            {
-              "code": "000040",
-              "name": "*ST旭蓝"
-            },
-            {
-              "code": "000046",
-              "name": "*ST泛海"
-            },
-            {
-              "code": "000047",
-              "name": "ST中侨"
-            },
-            {
-              "code": "000150",
-              "name": "*ST宜康"
-            },
-            {
-              "code": "000405",
-              "name": "ST鑫光"
-            },
-            {
-              "code": "000412",
-              "name": "ST五环"
-            },
-            {
-              "code": "000413",
-              "name": "ST旭电"
-            },
-            {
-              "code": "000416",
-              "name": "*ST民控"
-            },
-            {
-              "code": "000535",
-              "name": "*ST猴王"
-            },
-            {
-              "code": "000540",
-              "name": "*ST中天"
-            },
-            {
-              "code": "000583",
-              "name": "S*ST托普"
-            },
-            {
-              "code": "000587",
-              "name": "*ST金洲"
-            },
-            {
-              "code": "000616",
-              "name": "*ST海投"
-            },
-            {
-              "code": "000621",
-              "name": "*ST比特"
-            },
-            {
-              "code": "000627",
-              "name": "*ST天茂"
-            },
-            {
-              "code": "000638",
-              "name": "*ST万方"
-            }
-          ],
-          "other": [
-            {
-              "code": "000003",
-              "name": "PT金田A"
-            },
-            {
-              "code": "000004",
-              "name": "国华退"
-            },
-            {
-              "code": "000015",
-              "name": "PT中浩A"
-            },
-            {
-              "code": "000018",
-              "name": "神城A退"
-            },
-            {
-              "code": "000024",
-              "name": "招商地产"
-            },
-            {
-              "code": "000033",
-              "name": "新都退"
-            },
-            {
-              "code": "000038",
-              "name": "大通退"
-            },
-            {
-              "code": "000406",
-              "name": "石油大明"
-            },
-            {
-              "code": "000418",
-              "name": "小天鹅A"
-            },
-            {
-              "code": "000502",
-              "name": "绿景退"
-            },
-            {
-              "code": "000508",
-              "name": "琼民源A"
-            },
-            {
-              "code": "000511",
-              "name": "烯碳退"
-            },
-            {
-              "code": "000515",
-              "name": "攀渝钛业"
-            },
-            {
-              "code": "000522",
-              "name": "白云山A"
-            },
-            {
-              "code": "000527",
-              "name": "美的电器"
-            },
-            {
-              "code": "000542",
-              "name": "TCL通讯"
-            },
-            {
-              "code": "000549",
-              "name": "S湘火炬"
-            },
-            {
-              "code": "000556",
-              "name": "PT南洋"
-            },
-            {
-              "code": "000562",
-              "name": "宏源证券"
-            },
-            {
-              "code": "000569",
-              "name": "长城股份"
-            }
-          ]
-        }
-      }
-    },
-    "SZ_chinext": {
-      "official_count": 1411,
-      "master_count": 1454,
-      "matched_count": 1411,
-      "official_not_in_master_count": 0,
-      "official_not_in_master_sample": [],
-      "master_not_in_official_count": 43,
-      "master_not_in_official_sample": [
-        "300023",
-        "300028",
-        "300029",
-        "300038",
-        "300064",
-        "300089",
-        "300090",
-        "300104",
-        "300108",
-        "300116",
-        "300117",
-        "300156",
-        "300178",
-        "300186",
-        "300202",
-        "300208",
-        "300216",
-        "300262",
-        "300273",
-        "300280",
-        "300282",
-        "300297",
-        "300309",
-        "300312",
-        "300325",
-        "300330",
-        "300336",
-        "300344",
-        "300356",
-        "300362",
-        "300367",
-        "300372",
-        "300379",
-        "300391",
-        "300392",
-        "300431",
-        "300495",
-        "300526",
-        "300630",
-        "300742",
-        "300799",
-        "301139",
-        "301661"
-      ],
-      "master_not_in_official_details": [
-        {
-          "code": "300023",
-          "name": "宝德退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300028",
-          "name": "金亚退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300029",
-          "name": "天龙退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300038",
-          "name": "数知退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300064",
-          "name": "金刚退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300089",
-          "name": "文化退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300090",
-          "name": "盛运退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300104",
-          "name": "乐视退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300108",
-          "name": "*ST吉药",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "300116",
-          "name": "*ST保力",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "300117",
-          "name": "*ST嘉寓",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "300156",
-          "name": "神雾退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300178",
-          "name": "腾邦退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300186",
-          "name": "大华农",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300202",
-          "name": "聚龙退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300208",
-          "name": "中程退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300216",
-          "name": "千山退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300262",
-          "name": "*ST巴安",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "300273",
-          "name": "和佳退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300280",
-          "name": "紫天退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300282",
-          "name": "三盛退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300297",
-          "name": "蓝盾退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300309",
-          "name": "吉艾退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300312",
-          "name": "邦讯退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300325",
-          "name": "德威退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300330",
-          "name": "计通退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300336",
-          "name": "新文退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300344",
-          "name": "立方退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300356",
-          "name": "光一退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300362",
-          "name": "天翔退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300367",
-          "name": "网力退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300372",
-          "name": "欣泰退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300379",
-          "name": "东通退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300391",
-          "name": "长药退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300392",
-          "name": "腾信退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300431",
-          "name": "暴风退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300495",
-          "name": "*ST美尚",
-          "listing_status_from_source": "unknown",
-          "risk_flag": true
-        },
-        {
-          "code": "300526",
-          "name": "中潜退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300630",
-          "name": "普利退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300742",
-          "name": "越博退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "300799",
-          "name": "左江退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "301139",
-          "name": "元道退",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        },
-        {
-          "code": "301661",
-          "name": "猎奇智能",
-          "listing_status_from_source": "unknown",
-          "risk_flag": false
-        }
-      ],
-      "name_category_summary": {
-        "total_count": 43,
-        "counts": {
-          "delisted_name": 0,
-          "risk_warning_name": 5,
-          "other": 38
-        },
-        "samples": {
-          "delisted_name": [],
-          "risk_warning_name": [
-            {
-              "code": "300108",
-              "name": "*ST吉药"
-            },
-            {
-              "code": "300116",
-              "name": "*ST保力"
-            },
-            {
-              "code": "300117",
-              "name": "*ST嘉寓"
-            },
-            {
-              "code": "300262",
-              "name": "*ST巴安"
-            },
-            {
-              "code": "300495",
-              "name": "*ST美尚"
-            }
-          ],
-          "other": [
-            {
-              "code": "300023",
-              "name": "宝德退"
-            },
-            {
-              "code": "300028",
-              "name": "金亚退"
-            },
-            {
-              "code": "300029",
-              "name": "天龙退"
-            },
-            {
-              "code": "300038",
-              "name": "数知退"
-            },
-            {
-              "code": "300064",
-              "name": "金刚退"
-            },
-            {
-              "code": "300089",
-              "name": "文化退"
-            },
-            {
-              "code": "300090",
-              "name": "盛运退"
-            },
-            {
-              "code": "300104",
-              "name": "乐视退"
-            },
-            {
-              "code": "300156",
-              "name": "神雾退"
-            },
-            {
-              "code": "300178",
-              "name": "腾邦退"
-            },
-            {
-              "code": "300186",
-              "name": "大华农"
-            },
-            {
-              "code": "300202",
-              "name": "聚龙退"
-            },
-            {
-              "code": "300208",
-              "name": "中程退"
-            },
-            {
-              "code": "300216",
-              "name": "千山退"
-            },
-            {
-              "code": "300273",
-              "name": "和佳退"
-            },
-            {
-              "code": "300280",
-              "name": "紫天退"
-            },
-            {
-              "code": "300282",
-              "name": "三盛退"
-            },
-            {
-              "code": "300297",
-              "name": "蓝盾退"
-            },
-            {
-              "code": "300309",
-              "name": "吉艾退"
-            },
-            {
-              "code": "300312",
-              "name": "邦讯退"
-            }
-          ]
-        }
-      }
-    }
-  },
-  "cross_board_duplicates": [],
-  "security_master_exchange_counts": {
-    "SH": 1846,
-    "SZ": 3096
-  },
-  "security_master_board_counts": {
-    "SH_MAIN": 1846,
-    "CHINEXT": 1454,
-    "SZ_MAIN": 1642
-  },
-  "sse_snapshot_fetched_at": "2026-11-27T15:46:41.781414+00:00",
-  "szse_snapshot_fetched_at": "2026-11-27T15:46:43.339397+00:00",
-  "known_delisted_presence": {
-    "600991": {
-      "in_security_master": true,
-      "in_official_current_lists": false
-    },
-    "601028": {
-      "in_security_master": true,
-      "in_official_current_lists": false
-    },
-    "601059": {
-      "in_security_master": true,
-      "in_official_current_lists": false
-    },
-    "601198": {
-      "in_security_master": true,
-      "in_official_current_lists": false
-    },
-    "601299": {
-      "in_security_master": true,
-      "in_official_current_lists": false
-    },
-    "601989": {
-      "in_security_master": true,
-      "in_official_current_lists": false
-    },
-    "603056": {
-      "in_security_master": true,
-      "in_official_current_lists": false
-    }
-  }
-}
+$ grep -n -A65 -B8 "def save_lifecycle_evidence_candidates\|def review_lifecycle_evidence_candidate" trendradar/market_data/storage.py
+1677-        with self.connect() as connection:
+1678-            rows = connection.execute(
+1679-                "SELECT * FROM security_relationship_evidence" + where
+1680-                + " ORDER BY linked_at,relationship_id,candidate_id",
+1681-                params,
+1682-            ).fetchall()
+1683-            return [dict(row) for row in rows]
+1684-
+1685:    def save_lifecycle_evidence_candidates(
+1686-        self, candidates: Iterable[dict], *, connection: sqlite3.Connection | None = None,
+1687-    ) -> int:
+1688-        """保存待核验线索；采集行为绝不自动写入正式生命周期事实表。"""
+1689-        kinds = {"event", "corporate_action", "relationship"}
+1690-        date_statuses = {"confirmed", "approximate", "pending", "unknown"}
+1691-        evidence_grades = {"official", "reliable_secondary", "unverified", "unknown"}
+1692-        rows = []
+1693-        for item in candidates:
+1694-            candidate_id = str(item.get("candidate_id") or "").strip()
+1695-            source_name = str(item.get("source_name") or "").strip()
+1696-            source_title = str(item.get("source_title") or "").strip()
+1697-            source_url = str(item.get("source_url") or "").strip()
+1698-            retrieved_at = str(item.get("retrieved_at") or "").strip()
+1699-            content_sha256 = str(item.get("content_sha256") or "").lower().strip()
+1700-            if not all((candidate_id, source_name, source_title, source_url, retrieved_at)):
+1701-                raise ValueError("candidate_id、来源名称、标题、URL和采集时间不能为空")
+1702-            if len(content_sha256) != 64 or any(ch not in "0123456789abcdef" for ch in content_sha256):
+1703-                raise ValueError("content_sha256 必须是64位十六进制SHA-256")
+1704-            self._validate_enum(item.get("candidate_kind"), kinds, "candidate_kind")
+1705-            self._validate_enum(item.get("date_status", "unknown"), date_statuses, "date_status")
+1706-            self._validate_enum(item.get("evidence_grade", "unknown"), evidence_grades, "evidence_grade")
+1707-            payload = item.get("payload_json", "{}")
+1708-            if isinstance(payload, (dict, list)):
+1709-                payload = json.dumps(payload, ensure_ascii=False, sort_keys=True)
+1710-            try:
+1711-                json.loads(payload)
+1712-            except (TypeError, ValueError) as exc:
+1713-                raise ValueError("payload_json 必须是有效JSON") from exc
+1714-            rows.append((
+1715-                candidate_id, item["candidate_kind"], item.get("security_code", ""),
+1716-                item.get("related_security_code", ""), item.get("exchange", ""),
+1717-                item.get("event_type", ""), item.get("action_type", ""),
+1718-                item.get("relationship_type", ""), item.get("event_date", ""),
+1719-                item.get("date_status", "unknown"), source_name, source_title, source_url,
+1720-                item.get("source_published_at", ""), retrieved_at, content_sha256,
+1721-                item.get("evidence_excerpt", ""), payload, item.get("evidence_grade", "unknown"),
+1722-            ))
+1723-        with self._connection_scope(connection) as connection:
+1724-            # 已经支撑正式事件的证据候选视为冻结记录，防止后续更新改变历史证据含义。
+1725-            immutable_columns = (
+1726-                "candidate_kind", "security_code", "related_security_code", "exchange",
+1727-                "event_type", "action_type", "relationship_type", "event_date", "date_status",
+1728-                "source_name", "source_title", "source_url", "source_published_at",
+1729-                "content_sha256", "evidence_excerpt", "payload_json", "evidence_grade",
+1730-            )
+1731-            for row in rows:
+1732-                candidate_id = row[0]
+1733-                existing = connection.execute(
+1734-                    "SELECT " + ",".join(immutable_columns) +
+1735-                    " FROM lifecycle_evidence_candidates WHERE candidate_id=?",
+1736-                    (candidate_id,),
+1737-                ).fetchone()
+1738-                if existing is None:
+1739-                    continue
+1740-                linked = connection.execute(
+1741-                    """SELECT 1 FROM security_lifecycle_event_evidence
+1742-                    WHERE candidate_id=?
+1743-                    UNION ALL
+1744-                    SELECT 1 FROM security_relationship_evidence
+1745-                    WHERE candidate_id=? LIMIT 1""",
+1746-                    (candidate_id, candidate_id),
+1747-                ).fetchone()
+1748-                incoming = (
+1749-                    row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8],
+1750-                    row[9], row[10], row[11], row[12], row[13], row[15], row[16], row[17], row[18],
+--
+1873-            rows = connection.execute(
+1874-                "SELECT * FROM lifecycle_evidence_candidates" + where +
+1875-                " ORDER BY CASE review_status WHEN 'pending' THEN 0 "
+1876-                "WHEN 'needs_more_evidence' THEN 1 ELSE 2 END, retrieved_at DESC, candidate_id LIMIT ?",
+1877-                (*params, limit),
+1878-            ).fetchall()
+1879-            return [dict(row) for row in rows]
+1880-
+1881:    def review_lifecycle_evidence_candidate(
+1882-        self, candidate_id: str, *, review_status: str, reviewer: str,
+1883-        reviewed_at: str, review_notes: str = "",
+1884-    ) -> None:
+1885-        """只更新候选线索审核结果；verified 不等于自动晋升为正式事实。"""
+1886-        self._validate_enum(
+1887-            review_status, {"pending", "verified", "rejected", "needs_more_evidence"},
+1888-            "review_status",
+1889-        )
+1890-        if not candidate_id or not reviewer.strip() or not reviewed_at.strip():
+1891-            raise ValueError("candidate_id、审核人和审核时间不能为空")
+1892-        with self.connect() as connection:
+1893-            linked = connection.execute(
+1894-                """SELECT 1 FROM security_lifecycle_event_evidence
+1895-                WHERE candidate_id=?
+1896-                UNION ALL
+1897-                SELECT 1 FROM security_relationship_evidence
+1898-                WHERE candidate_id=? LIMIT 1""",
+1899-                (candidate_id, candidate_id),
+1900-            ).fetchone()
+1901-            if linked and review_status != "verified":
+1902-                raise ValueError("已被正式生命周期事件引用的证据候选不得降级或撤销verified状态")
+1903-            cursor = connection.execute(
+1904-                """UPDATE lifecycle_evidence_candidates SET review_status=?,reviewer=?,
+1905-                reviewed_at=?,review_notes=?,updated_at=CURRENT_TIMESTAMP
+1906-                WHERE candidate_id=?""",
+1907-                (review_status, reviewer.strip(), reviewed_at.strip(), review_notes, candidate_id),
+1908-            )
+1909-            if cursor.rowcount != 1:
+1910-                raise ValueError(f"生命周期证据候选不存在: {candidate_id}")
+1911-
+1912-    def save_neeq_issuer_identity_candidates(
+1913-        self, candidates: Iterable[dict], *, connection: sqlite3.Connection | None = None,
+1914-    ) -> int:
+1915-        """保存NEEQ公告元数据身份候选；即使审核为verified也不自动创建发行人主档。"""
+1916-        rows = []
+1917-        for item in candidates:
+1918-            candidate_id = str(item.get("identity_candidate_id") or "").strip()
+1919-            company_code = str(item.get("company_code") or "").strip()
+1920-            company_name = str(item.get("company_name") or "").strip()
+1921-            attachment_url = str(item.get("attachment_url") or "").strip()
+1922-            metadata_source_url = str(item.get("metadata_source_url") or "").strip()
+1923-            response_hash = str(item.get("metadata_response_sha256") or "").lower().strip()
+1924-            retrieved_at = str(item.get("retrieved_at") or "").strip()
+1925-            if not candidate_id or len(company_code) != 6 or not company_code.isdigit():
+1926-                raise ValueError("身份候选必须提供候选ID和六位数字company_code")
+1927-            if not company_name or not attachment_url.startswith("https://") or not metadata_source_url.startswith("https://"):
+1928-                raise ValueError("身份候选必须提供企业名称和HTTPS附件/元数据来源URL")
+1929-            if len(response_hash) != 64 or any(ch not in "0123456789abcdef" for ch in response_hash):
+1930-                raise ValueError("metadata_response_sha256 必须是64位十六进制SHA-256")
+1931-            if not retrieved_at:
+1932-                raise ValueError("retrieved_at 不能为空")
+1933-            raw_record = item.get("raw_record", {})
+1934-            if not isinstance(raw_record, dict):
+1935-                raise ValueError("raw_record 必须是对象")
+1936-            rows.append((
+1937-                candidate_id, company_code, company_name,
+1938-                str(item.get("disclosure_title") or ""),
+1939-                str(item.get("publish_date") or ""), attachment_url,
+1940-                metadata_source_url, response_hash, retrieved_at,
+1941-                json.dumps(raw_record, ensure_ascii=False, sort_keys=True),
+1942-            ))
+1943-        with self._connection_scope(connection) as connection:
+1944-            connection.executemany(
+1945-                """INSERT INTO neeq_issuer_identity_candidates
+1946-                (identity_candidate_id,company_code,company_name,disclosure_title,publish_date,
+
+pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
+$ claer
+bash: claer: command not found
+
+pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
+$ grep -n -A35 -B8 "security_relationship_evidence\|SCHEMA_VERSION\|schema_version" trendradar/storage/market_schema.sql trendradar/market_data/storage.py trendradar/market_data/database_backend.py trendradar/market_data/database_lifecycle.py trendradar/market_data/workflow.py trendradar/market_data/workflow_context.py
+trendradar/storage/market_schema.sql-1--- 本文件定义短线机会雷达独立SQLite数据库的完整表结构、索引、唯一约束及版本标记，便于后续证券主数据与行情接入。
+trendradar/storage/market_schema.sql-2-PRAGMA foreign_keys = ON;
+trendradar/storage/market_schema.sql-3-
+trendradar/storage/market_schema.sql-4-CREATE TABLE IF NOT EXISTS schema_meta (
+trendradar/storage/market_schema.sql-5-    key TEXT PRIMARY KEY,
+trendradar/storage/market_schema.sql-6-    value TEXT NOT NULL,
+trendradar/storage/market_schema.sql-7-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+trendradar/storage/market_schema.sql-8-);
+trendradar/storage/market_schema.sql:9:INSERT INTO schema_meta(key, value) VALUES ('schema_version', '10')
+trendradar/storage/market_schema.sql-10-ON CONFLICT(key) DO NOTHING;
+trendradar/storage/market_schema.sql-11-
+trendradar/storage/market_schema.sql-12-CREATE TABLE IF NOT EXISTS data_sources (
+trendradar/storage/market_schema.sql-13-    source_id TEXT PRIMARY KEY,
+trendradar/storage/market_schema.sql-14-    source_name TEXT NOT NULL,
+trendradar/storage/market_schema.sql-15-    source_type TEXT NOT NULL CHECK (source_type IN ('security_master','sector','quote','news','macro','mapping')),
+trendradar/storage/market_schema.sql-16-    provider_url TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-17-    terms_url TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-18-    enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+trendradar/storage/market_schema.sql-19-    priority INTEGER NOT NULL DEFAULT 100,
+trendradar/storage/market_schema.sql-20-    last_success_at TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-21-    last_failure_at TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-22-    last_error TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-23-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+trendradar/storage/market_schema.sql-24-);
+trendradar/storage/market_schema.sql-25-CREATE INDEX IF NOT EXISTS idx_data_sources_type_enabled
+trendradar/storage/market_schema.sql-26-    ON data_sources(source_type, enabled, priority);
+trendradar/storage/market_schema.sql-27-
+trendradar/storage/market_schema.sql-28-CREATE TABLE IF NOT EXISTS security_master (
+trendradar/storage/market_schema.sql-29-    code TEXT PRIMARY KEY CHECK (length(code) = 6 AND code NOT GLOB '*[^0-9]*'),
+trendradar/storage/market_schema.sql-30-    name TEXT NOT NULL,
+trendradar/storage/market_schema.sql-31-    name_en TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-32-    exchange TEXT NOT NULL CHECK (exchange IN ('SH','SZ','BJ','')),
+trendradar/storage/market_schema.sql-33-    board TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-34-    listing_status TEXT NOT NULL DEFAULT 'unknown'
+trendradar/storage/market_schema.sql-35-        CHECK (listing_status IN ('active','suspended','delisted','pending','unknown')),
+trendradar/storage/market_schema.sql-36-    risk_flag INTEGER NOT NULL DEFAULT 0 CHECK (risk_flag IN (0, 1)),
+trendradar/storage/market_schema.sql-37-    listing_date TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-38-    delisting_date TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-39-    source TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-40-    source_updated_at TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-41-    listing_status_source TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-42-    listing_status_updated_at TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-43-    first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+trendradar/storage/market_schema.sql-44-    last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+--
+trendradar/storage/market_schema.sql-412-    ON lifecycle_evidence_candidates(security_code, event_date);
+trendradar/storage/market_schema.sql-413-CREATE INDEX IF NOT EXISTS idx_lifecycle_candidates_hash
+trendradar/storage/market_schema.sql-414-    ON lifecycle_evidence_candidates(content_sha256);
+trendradar/storage/market_schema.sql-415-CREATE INDEX IF NOT EXISTS idx_lifecycle_candidates_source
+trendradar/storage/market_schema.sql-416-    ON lifecycle_evidence_candidates(source_name, source_published_at DESC);
+trendradar/storage/market_schema.sql-417-
+trendradar/storage/market_schema.sql-418-
+trendradar/storage/market_schema.sql-419--- v15 正式证券关系证据关联：正式关系必须保留其审核证据来源。
+trendradar/storage/market_schema.sql:420:CREATE TABLE IF NOT EXISTS security_relationship_evidence (
+trendradar/storage/market_schema.sql-421-    relationship_id TEXT NOT NULL,
+trendradar/storage/market_schema.sql-422-    candidate_id TEXT NOT NULL,
+trendradar/storage/market_schema.sql-423-    relation_type TEXT NOT NULL DEFAULT 'supports_relationship'
+trendradar/storage/market_schema.sql-424-        CHECK (relation_type IN ('supports_relationship')),
+trendradar/storage/market_schema.sql-425-    linked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+trendradar/storage/market_schema.sql-426-    PRIMARY KEY (relationship_id, candidate_id, relation_type),
+trendradar/storage/market_schema.sql-427-    FOREIGN KEY (relationship_id)
+trendradar/storage/market_schema.sql-428-        REFERENCES security_relationships(relationship_id) ON DELETE RESTRICT,
+trendradar/storage/market_schema.sql-429-    FOREIGN KEY (candidate_id)
+trendradar/storage/market_schema.sql-430-        REFERENCES lifecycle_evidence_candidates(candidate_id) ON DELETE RESTRICT
+trendradar/storage/market_schema.sql-431-);
+trendradar/storage/market_schema.sql:432:CREATE INDEX IF NOT EXISTS idx_security_relationship_evidence_candidate
+trendradar/storage/market_schema.sql:433:    ON security_relationship_evidence(candidate_id, relationship_id);
+trendradar/storage/market_schema.sql-434-
+trendradar/storage/market_schema.sql-435-
+trendradar/storage/market_schema.sql-436--- v6 NEEQ发行人身份档案：与A股security_master隔离；公告元数据先进入候选池，审核后才建立主档。
+trendradar/storage/market_schema.sql-437-CREATE TABLE IF NOT EXISTS neeq_issuer_identity_candidates (
+trendradar/storage/market_schema.sql-438-    identity_candidate_id TEXT PRIMARY KEY,
+trendradar/storage/market_schema.sql-439-    company_code TEXT NOT NULL CHECK (length(company_code) = 6 AND company_code NOT GLOB '*[^0-9]*'),
+trendradar/storage/market_schema.sql-440-    company_name TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-441-    disclosure_title TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-442-    publish_date TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-443-    attachment_url TEXT NOT NULL,
+trendradar/storage/market_schema.sql-444-    metadata_source_url TEXT NOT NULL,
+trendradar/storage/market_schema.sql-445-    metadata_response_sha256 TEXT NOT NULL CHECK (length(metadata_response_sha256) = 64),
+trendradar/storage/market_schema.sql-446-    retrieved_at TEXT NOT NULL,
+trendradar/storage/market_schema.sql-447-    raw_record_json TEXT NOT NULL DEFAULT '{}',
+trendradar/storage/market_schema.sql-448-    review_status TEXT NOT NULL DEFAULT 'pending'
+trendradar/storage/market_schema.sql-449-        CHECK (review_status IN ('pending','verified','rejected','needs_more_evidence')),
+trendradar/storage/market_schema.sql-450-    reviewer TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-451-    reviewed_at TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-452-    review_notes TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-453-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+trendradar/storage/market_schema.sql-454-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+trendradar/storage/market_schema.sql-455-    UNIQUE(company_code, attachment_url, metadata_response_sha256)
+trendradar/storage/market_schema.sql-456-);
+trendradar/storage/market_schema.sql-457-CREATE INDEX IF NOT EXISTS idx_neeq_identity_candidates_review
+trendradar/storage/market_schema.sql-458-    ON neeq_issuer_identity_candidates(review_status, retrieved_at DESC);
+trendradar/storage/market_schema.sql-459-CREATE INDEX IF NOT EXISTS idx_neeq_identity_candidates_company
+trendradar/storage/market_schema.sql-460-    ON neeq_issuer_identity_candidates(company_code, publish_date DESC);
+trendradar/storage/market_schema.sql-461-
+trendradar/storage/market_schema.sql-462-CREATE TABLE IF NOT EXISTS neeq_issuer_master (
+trendradar/storage/market_schema.sql-463-    company_code TEXT PRIMARY KEY CHECK (length(company_code) = 6 AND company_code NOT GLOB '*[^0-9]*'),
+trendradar/storage/market_schema.sql-464-    current_name TEXT NOT NULL,
+trendradar/storage/market_schema.sql-465-    full_name TEXT NOT NULL DEFAULT '',
+trendradar/storage/market_schema.sql-466-    market_layer TEXT NOT NULL DEFAULT 'unknown'
+trendradar/storage/market_schema.sql-467-        CHECK (market_layer IN ('base','innovation','unknown')),
+trendradar/storage/market_schema.sql-468-    issuer_status TEXT NOT NULL DEFAULT 'unknown'
+--
+trendradar/market_data/storage.py-12-from typing import Iterable, Iterator
+trendradar/market_data/storage.py-13-
+trendradar/market_data/storage.py-14-from trendradar.market_data.models import MarketEvent, MappingEvidence, QuoteSnapshot, Security
+trendradar/market_data/storage.py-15-
+trendradar/market_data/storage.py-16-
+trendradar/market_data/storage.py-17-class MarketStorage:
+trendradar/market_data/storage.py-18-    """Local market DB storage with explicit transactions and compatibility migration."""
+trendradar/market_data/storage.py-19-
+trendradar/market_data/storage.py:20:    SCHEMA_VERSION = 15
+trendradar/market_data/storage.py-21-
+trendradar/market_data/storage.py-22-    def __init__(self, db_path: str = "output/market/market.db"):
+trendradar/market_data/storage.py-23-        self.db_path = Path(db_path).expanduser().resolve()
+trendradar/market_data/storage.py-24-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+trendradar/market_data/storage.py-25-        self._initialize()
+trendradar/market_data/storage.py-26-
+trendradar/market_data/storage.py-27-    @contextmanager
+trendradar/market_data/storage.py-28-    def connect(self) -> Iterator[sqlite3.Connection]:
+trendradar/market_data/storage.py-29-        """Yield a configured connection and always close it after the transaction."""
+trendradar/market_data/storage.py-30-        connection = sqlite3.connect(str(self.db_path), timeout=20)
+trendradar/market_data/storage.py-31-        try:
+trendradar/market_data/storage.py-32-            connection.row_factory = sqlite3.Row
+trendradar/market_data/storage.py-33-            connection.execute("PRAGMA foreign_keys=ON")
+trendradar/market_data/storage.py-34-            connection.execute("PRAGMA busy_timeout=20000")
+trendradar/market_data/storage.py-35-            connection.execute("PRAGMA journal_mode=WAL")
+trendradar/market_data/storage.py-36-            connection.execute("PRAGMA synchronous=FULL")
+trendradar/market_data/storage.py-37-            yield connection
+trendradar/market_data/storage.py-38-            connection.commit()
+trendradar/market_data/storage.py-39-        except Exception:
+trendradar/market_data/storage.py-40-            connection.rollback()
+trendradar/market_data/storage.py-41-            raise
+trendradar/market_data/storage.py-42-        finally:
+trendradar/market_data/storage.py-43-            connection.close()
+trendradar/market_data/storage.py-44-
+trendradar/market_data/storage.py-45-    @contextmanager
+trendradar/market_data/storage.py-46-    def _connection_scope(
+trendradar/market_data/storage.py-47-        self, connection: sqlite3.Connection | None = None,
+trendradar/market_data/storage.py-48-    ) -> Iterator[sqlite3.Connection]:
+trendradar/market_data/storage.py-49-        """Reuse an outer transaction when supplied; otherwise own a normal transaction."""
+trendradar/market_data/storage.py-50-        if connection is None:
+trendradar/market_data/storage.py-51-            with self.connect() as active_connection:
+trendradar/market_data/storage.py-52-                yield active_connection
+trendradar/market_data/storage.py-53-        else:
+trendradar/market_data/storage.py-54-            yield connection
+trendradar/market_data/storage.py-55-
+--
+trendradar/market_data/storage.py-229-            connection.execute("BEGIN IMMEDIATE")
+trendradar/market_data/storage.py-230-
+trendradar/market_data/storage.py-231-            self._preflight_legacy_schema(connection)
+trendradar/market_data/storage.py-232-            self._migrate_snapshot_uniqueness(connection)
+trendradar/market_data/storage.py-233-            self._execute_schema_script(connection, schema_script)
+trendradar/market_data/storage.py-234-            self._ensure_lifecycle_columns(connection)
+trendradar/market_data/storage.py-235-
+trendradar/market_data/storage.py-236-            connection.execute(
+trendradar/market_data/storage.py:237:                """INSERT INTO schema_meta(key,value) VALUES('schema_version',?)
+trendradar/market_data/storage.py-238-                ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP""",
+trendradar/market_data/storage.py:239:                (str(self.SCHEMA_VERSION),),
+trendradar/market_data/storage.py-240-            )
+trendradar/market_data/storage.py-241-
+trendradar/market_data/storage.py-242-            # Legacy active flags came from a source without lifecycle status; invalidate unverified values.
+trendradar/market_data/storage.py-243-            connection.execute(
+trendradar/market_data/storage.py-244-                """UPDATE security_master SET listing_status='unknown',
+trendradar/market_data/storage.py-245-                updated_at=CURRENT_TIMESTAMP
+trendradar/market_data/storage.py-246-                WHERE listing_status='active' AND listing_status_source=''"""
+trendradar/market_data/storage.py-247-            )
+trendradar/market_data/storage.py-248-
+trendradar/market_data/storage.py-249-
+trendradar/market_data/storage.py-250-    @staticmethod
+trendradar/market_data/storage.py-251-    def _normalize_data_source_time(value: datetime | str | None = None) -> str:
+trendradar/market_data/storage.py-252-        """Normalize data-source timestamps to Asia/Shanghai ISO-8601."""
+trendradar/market_data/storage.py-253-        shanghai_tz = ZoneInfo("Asia/Shanghai")
+trendradar/market_data/storage.py-254-
+trendradar/market_data/storage.py-255-        if value is None:
+trendradar/market_data/storage.py-256-            parsed = datetime.now(shanghai_tz)
+trendradar/market_data/storage.py-257-        elif isinstance(value, datetime):
+trendradar/market_data/storage.py-258-            parsed = value
+trendradar/market_data/storage.py-259-        elif isinstance(value, str):
+trendradar/market_data/storage.py-260-            try:
+trendradar/market_data/storage.py-261-                parsed = datetime.fromisoformat(value)
+trendradar/market_data/storage.py-262-            except ValueError as exc:
+trendradar/market_data/storage.py-263-                raise ValueError(f"无效的数据源时间: {value!r}") from exc
+trendradar/market_data/storage.py-264-        else:
+trendradar/market_data/storage.py-265-            raise TypeError("时间必须是 datetime、ISO-8601 字符串或 None")
+trendradar/market_data/storage.py-266-
+trendradar/market_data/storage.py-267-        if parsed.tzinfo is None:
+trendradar/market_data/storage.py-268-            parsed = parsed.replace(tzinfo=shanghai_tz)
+trendradar/market_data/storage.py-269-        else:
+trendradar/market_data/storage.py-270-            parsed = parsed.astimezone(shanghai_tz)
+trendradar/market_data/storage.py-271-
+trendradar/market_data/storage.py-272-        return parsed.isoformat(timespec="seconds")
+trendradar/market_data/storage.py-273-
+trendradar/market_data/storage.py-274-
+--
+trendradar/market_data/storage.py-1573-                )
+trendradar/market_data/storage.py-1574-                entry["candidate_id"] = candidate_id
+trendradar/market_data/storage.py-1575-
+trendradar/market_data/storage.py-1576-                existing = connection.execute(
+trendradar/market_data/storage.py-1577-                    "SELECT * FROM security_relationships WHERE relationship_id=?",
+trendradar/market_data/storage.py-1578-                    (rid,),
+trendradar/market_data/storage.py-1579-                ).fetchone()
+trendradar/market_data/storage.py-1580-                links = connection.execute(
+trendradar/market_data/storage.py:1581:                    """SELECT candidate_id FROM security_relationship_evidence
+trendradar/market_data/storage.py-1582-                    WHERE relationship_id=?""",
+trendradar/market_data/storage.py-1583-                    (rid,),
+trendradar/market_data/storage.py-1584-                ).fetchall()
+trendradar/market_data/storage.py-1585-
+trendradar/market_data/storage.py-1586-                linked_ids = {link["candidate_id"] for link in links}
+trendradar/market_data/storage.py-1587-                if linked_ids:
+trendradar/market_data/storage.py-1588-                    if candidate_id not in linked_ids or linked_ids != {candidate_id}:
+trendradar/market_data/storage.py-1589-                        raise ValueError("已关联证据的正式关系不可解除关联或更换证据候选")
+trendradar/market_data/storage.py-1590-                    if existing is None:
+trendradar/market_data/storage.py-1591-                        raise ValueError("关系证据关联记录缺少对应的正式关系主体")
+trendradar/market_data/storage.py-1592-                    for field in immutable_fields:
+trendradar/market_data/storage.py-1593-                        default = 0 if field == "is_listed_successor" else (
+trendradar/market_data/storage.py-1594-                            "" if field in {"source_title", "source_url", "notes"} else None
+trendradar/market_data/storage.py-1595-                        )
+trendradar/market_data/storage.py-1596-                        if existing[field] != item.get(field, default):
+trendradar/market_data/storage.py-1597-                            raise ValueError("已关联证据的正式证券关系身份和内容不可修改")
+trendradar/market_data/storage.py-1598-
+trendradar/market_data/storage.py-1599-            # 第二阶段：所有数据验证通过后，统一写入关系及证据关联。
+trendradar/market_data/storage.py-1600-            for entry in prepared:
+trendradar/market_data/storage.py-1601-                connection.execute(
+trendradar/market_data/storage.py-1602-                    """INSERT INTO security_relationships
+trendradar/market_data/storage.py-1603-                    (relationship_id,corporate_action_id,from_security_code,to_security_code,
+trendradar/market_data/storage.py-1604-                     relationship_type,effective_date,ratio_from,ratio_to,is_listed_successor,
+trendradar/market_data/storage.py-1605-                     evidence_grade,source_title,source_url,notes)
+trendradar/market_data/storage.py-1606-                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+trendradar/market_data/storage.py-1607-                    ON CONFLICT(relationship_id) DO UPDATE SET
+trendradar/market_data/storage.py-1608-                    corporate_action_id=excluded.corporate_action_id,
+trendradar/market_data/storage.py-1609-                    from_security_code=excluded.from_security_code,
+trendradar/market_data/storage.py-1610-                    to_security_code=excluded.to_security_code,
+trendradar/market_data/storage.py-1611-                    relationship_type=excluded.relationship_type,
+trendradar/market_data/storage.py-1612-                    effective_date=excluded.effective_date,
+trendradar/market_data/storage.py-1613-                    ratio_from=excluded.ratio_from,ratio_to=excluded.ratio_to,
+trendradar/market_data/storage.py-1614-                    is_listed_successor=excluded.is_listed_successor,
+trendradar/market_data/storage.py-1615-                    evidence_grade=excluded.evidence_grade,
+trendradar/market_data/storage.py-1616-                    source_title=excluded.source_title,source_url=excluded.source_url,
+trendradar/market_data/storage.py-1617-                    notes=excluded.notes,updated_at=CURRENT_TIMESTAMP""",
+trendradar/market_data/storage.py-1618-                    entry["row"],
+trendradar/market_data/storage.py-1619-                )
+trendradar/market_data/storage.py-1620-
+trendradar/market_data/storage.py-1621-                candidate_id = entry["candidate_id"]
+trendradar/market_data/storage.py-1622-                if candidate_id:
+trendradar/market_data/storage.py-1623-                    connection.execute(
+trendradar/market_data/storage.py:1624:                        """INSERT OR IGNORE INTO security_relationship_evidence
+trendradar/market_data/storage.py-1625-                        (relationship_id,candidate_id,relation_type)
+trendradar/market_data/storage.py-1626-                        VALUES(?,?,'supports_relationship')""",
+trendradar/market_data/storage.py-1627-                        (entry["row"][0], candidate_id),
+trendradar/market_data/storage.py-1628-                    )
+trendradar/market_data/storage.py-1629-
+trendradar/market_data/storage.py-1630-        return len(prepared)
+trendradar/market_data/storage.py-1631-
+trendradar/market_data/storage.py-1632-    def list_security_relationships(self, *, from_security_code: str | None = None,
+trendradar/market_data/storage.py-1633-                                    to_security_code: str | None = None,
+trendradar/market_data/storage.py-1634-                                    corporate_action_id: str | None = None,
+trendradar/market_data/storage.py-1635-                                    relationship_type: str | None = None,
+trendradar/market_data/storage.py-1636-                                    limit: int = 1000) -> list[dict]:
+trendradar/market_data/storage.py-1637-        if limit < 1:
+trendradar/market_data/storage.py-1638-            raise ValueError("limit 必须大于 0")
+trendradar/market_data/storage.py-1639-        clauses, params = [], []
+trendradar/market_data/storage.py-1640-        if from_security_code is not None:
+trendradar/market_data/storage.py-1641-            clauses.append("from_security_code=?")
+trendradar/market_data/storage.py-1642-            params.append(from_security_code)
+trendradar/market_data/storage.py-1643-        if to_security_code is not None:
+trendradar/market_data/storage.py-1644-            clauses.append("to_security_code=?")
+trendradar/market_data/storage.py-1645-            params.append(to_security_code)
+trendradar/market_data/storage.py-1646-        if corporate_action_id is not None:
+trendradar/market_data/storage.py-1647-            clauses.append("corporate_action_id=?")
+trendradar/market_data/storage.py-1648-            params.append(corporate_action_id)
+trendradar/market_data/storage.py-1649-        if relationship_type is not None:
+trendradar/market_data/storage.py-1650-            self._validate_enum(relationship_type, {"share_swap_merger", "cash_tender_offer",
+trendradar/market_data/storage.py-1651-                "same_entity_code_change", "delisted_transfer", "delisted_then_relisted",
+trendradar/market_data/storage.py-1652-                "spin_off", "merger_into", "restructuring_successor", "other"}, "relationship_type")
+trendradar/market_data/storage.py-1653-            clauses.append("relationship_type=?")
+trendradar/market_data/storage.py-1654-            params.append(relationship_type)
+trendradar/market_data/storage.py-1655-        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+trendradar/market_data/storage.py-1656-        with self.connect() as connection:
+trendradar/market_data/storage.py-1657-            rows = connection.execute(
+trendradar/market_data/storage.py-1658-                "SELECT * FROM security_relationships" + where +
+trendradar/market_data/storage.py-1659-                " ORDER BY COALESCE(effective_date,'') DESC,relationship_id LIMIT ?",
+trendradar/market_data/storage.py-1660-                (*params, limit),
+trendradar/market_data/storage.py-1661-            ).fetchall()
+trendradar/market_data/storage.py-1662-            return [dict(row) for row in rows]
+trendradar/market_data/storage.py-1663-
+trendradar/market_data/storage.py:1664:    def list_security_relationship_evidence(
+trendradar/market_data/storage.py-1665-        self, *, relationship_id: str | None = None,
+trendradar/market_data/storage.py-1666-        candidate_id: str | None = None,
+trendradar/market_data/storage.py-1667-    ) -> list[dict]:
+trendradar/market_data/storage.py-1668-        """查询正式证券关系与审核证据候选的关联。"""
+trendradar/market_data/storage.py-1669-        clauses, params = [], []
+trendradar/market_data/storage.py-1670-        if relationship_id is not None:
+trendradar/market_data/storage.py-1671-            clauses.append("relationship_id=?")
+trendradar/market_data/storage.py-1672-            params.append(relationship_id)
+trendradar/market_data/storage.py-1673-        if candidate_id is not None:
+trendradar/market_data/storage.py-1674-            clauses.append("candidate_id=?")
+trendradar/market_data/storage.py-1675-            params.append(candidate_id)
+trendradar/market_data/storage.py-1676-        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+trendradar/market_data/storage.py-1677-        with self.connect() as connection:
+trendradar/market_data/storage.py-1678-            rows = connection.execute(
+trendradar/market_data/storage.py:1679:                "SELECT * FROM security_relationship_evidence" + where
+trendradar/market_data/storage.py-1680-                + " ORDER BY linked_at,relationship_id,candidate_id",
+trendradar/market_data/storage.py-1681-                params,
+trendradar/market_data/storage.py-1682-            ).fetchall()
+trendradar/market_data/storage.py-1683-            return [dict(row) for row in rows]
+trendradar/market_data/storage.py-1684-
+trendradar/market_data/storage.py-1685-    def save_lifecycle_evidence_candidates(
+trendradar/market_data/storage.py-1686-        self, candidates: Iterable[dict], *, connection: sqlite3.Connection | None = None,
+trendradar/market_data/storage.py-1687-    ) -> int:
+trendradar/market_data/storage.py-1688-        """保存待核验线索；采集行为绝不自动写入正式生命周期事实表。"""
+trendradar/market_data/storage.py-1689-        kinds = {"event", "corporate_action", "relationship"}
+trendradar/market_data/storage.py-1690-        date_statuses = {"confirmed", "approximate", "pending", "unknown"}
+trendradar/market_data/storage.py-1691-        evidence_grades = {"official", "reliable_secondary", "unverified", "unknown"}
+trendradar/market_data/storage.py-1692-        rows = []
+trendradar/market_data/storage.py-1693-        for item in candidates:
+trendradar/market_data/storage.py-1694-            candidate_id = str(item.get("candidate_id") or "").strip()
+trendradar/market_data/storage.py-1695-            source_name = str(item.get("source_name") or "").strip()
+trendradar/market_data/storage.py-1696-            source_title = str(item.get("source_title") or "").strip()
+trendradar/market_data/storage.py-1697-            source_url = str(item.get("source_url") or "").strip()
+trendradar/market_data/storage.py-1698-            retrieved_at = str(item.get("retrieved_at") or "").strip()
+trendradar/market_data/storage.py-1699-            content_sha256 = str(item.get("content_sha256") or "").lower().strip()
+trendradar/market_data/storage.py-1700-            if not all((candidate_id, source_name, source_title, source_url, retrieved_at)):
+trendradar/market_data/storage.py-1701-                raise ValueError("candidate_id、来源名称、标题、URL和采集时间不能为空")
+trendradar/market_data/storage.py-1702-            if len(content_sha256) != 64 or any(ch not in "0123456789abcdef" for ch in content_sha256):
+trendradar/market_data/storage.py-1703-                raise ValueError("content_sha256 必须是64位十六进制SHA-256")
+trendradar/market_data/storage.py-1704-            self._validate_enum(item.get("candidate_kind"), kinds, "candidate_kind")
+trendradar/market_data/storage.py-1705-            self._validate_enum(item.get("date_status", "unknown"), date_statuses, "date_status")
+trendradar/market_data/storage.py-1706-            self._validate_enum(item.get("evidence_grade", "unknown"), evidence_grades, "evidence_grade")
+trendradar/market_data/storage.py-1707-            payload = item.get("payload_json", "{}")
+trendradar/market_data/storage.py-1708-            if isinstance(payload, (dict, list)):
+trendradar/market_data/storage.py-1709-                payload = json.dumps(payload, ensure_ascii=False, sort_keys=True)
+trendradar/market_data/storage.py-1710-            try:
+trendradar/market_data/storage.py-1711-                json.loads(payload)
+trendradar/market_data/storage.py-1712-            except (TypeError, ValueError) as exc:
+trendradar/market_data/storage.py-1713-                raise ValueError("payload_json 必须是有效JSON") from exc
+trendradar/market_data/storage.py-1714-            rows.append((
+--
+trendradar/market_data/storage.py-1736-                    (candidate_id,),
+trendradar/market_data/storage.py-1737-                ).fetchone()
+trendradar/market_data/storage.py-1738-                if existing is None:
+trendradar/market_data/storage.py-1739-                    continue
+trendradar/market_data/storage.py-1740-                linked = connection.execute(
+trendradar/market_data/storage.py-1741-                    """SELECT 1 FROM security_lifecycle_event_evidence
+trendradar/market_data/storage.py-1742-                    WHERE candidate_id=?
+trendradar/market_data/storage.py-1743-                    UNION ALL
+trendradar/market_data/storage.py:1744:                    SELECT 1 FROM security_relationship_evidence
+trendradar/market_data/storage.py-1745-                    WHERE candidate_id=? LIMIT 1""",
+trendradar/market_data/storage.py-1746-                    (candidate_id, candidate_id),
+trendradar/market_data/storage.py-1747-                ).fetchone()
+trendradar/market_data/storage.py-1748-                incoming = (
+trendradar/market_data/storage.py-1749-                    row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8],
+trendradar/market_data/storage.py-1750-                    row[9], row[10], row[11], row[12], row[13], row[15], row[16], row[17], row[18],
+trendradar/market_data/storage.py-1751-                )
+trendradar/market_data/storage.py-1752-                if linked and tuple(existing) != incoming:
+trendradar/market_data/storage.py-1753-                    raise ValueError("已被正式生命周期事件引用的证据候选不可修改证据内容")
+trendradar/market_data/storage.py-1754-            connection.executemany(
+trendradar/market_data/storage.py-1755-                """INSERT INTO lifecycle_evidence_candidates
+trendradar/market_data/storage.py-1756-                (candidate_id,candidate_kind,security_code,related_security_code,exchange,
+trendradar/market_data/storage.py-1757-                 event_type,action_type,relationship_type,event_date,date_status,source_name,
+trendradar/market_data/storage.py-1758-                 source_title,source_url,source_published_at,retrieved_at,content_sha256,
+trendradar/market_data/storage.py-1759-                 evidence_excerpt,payload_json,evidence_grade)
+trendradar/market_data/storage.py-1760-                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+trendradar/market_data/storage.py-1761-                ON CONFLICT(candidate_id) DO UPDATE SET
+trendradar/market_data/storage.py-1762-                candidate_kind=excluded.candidate_kind,security_code=excluded.security_code,
+trendradar/market_data/storage.py-1763-                related_security_code=excluded.related_security_code,exchange=excluded.exchange,
+trendradar/market_data/storage.py-1764-                event_type=excluded.event_type,action_type=excluded.action_type,
+trendradar/market_data/storage.py-1765-                relationship_type=excluded.relationship_type,event_date=excluded.event_date,
+trendradar/market_data/storage.py-1766-                date_status=excluded.date_status,source_name=excluded.source_name,
+trendradar/market_data/storage.py-1767-                source_title=excluded.source_title,source_url=excluded.source_url,
+trendradar/market_data/storage.py-1768-                source_published_at=excluded.source_published_at,retrieved_at=excluded.retrieved_at,
+trendradar/market_data/storage.py-1769-                evidence_excerpt=excluded.evidence_excerpt,payload_json=excluded.payload_json,
+trendradar/market_data/storage.py-1770-                evidence_grade=excluded.evidence_grade,
+trendradar/market_data/storage.py-1771-                review_status=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
+trendradar/market_data/storage.py-1772-                    OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
+trendradar/market_data/storage.py-1773-                    OR lifecycle_evidence_candidates.related_security_code IS NOT excluded.related_security_code
+trendradar/market_data/storage.py-1774-                    OR lifecycle_evidence_candidates.exchange IS NOT excluded.exchange
+trendradar/market_data/storage.py-1775-                    OR lifecycle_evidence_candidates.event_type IS NOT excluded.event_type
+trendradar/market_data/storage.py-1776-                    OR lifecycle_evidence_candidates.action_type IS NOT excluded.action_type
+trendradar/market_data/storage.py-1777-                    OR lifecycle_evidence_candidates.relationship_type IS NOT excluded.relationship_type
+trendradar/market_data/storage.py-1778-                    OR lifecycle_evidence_candidates.event_date IS NOT excluded.event_date
+trendradar/market_data/storage.py-1779-                    OR lifecycle_evidence_candidates.date_status IS NOT excluded.date_status
+--
+trendradar/market_data/storage.py-1889-        )
+trendradar/market_data/storage.py-1890-        if not candidate_id or not reviewer.strip() or not reviewed_at.strip():
+trendradar/market_data/storage.py-1891-            raise ValueError("candidate_id、审核人和审核时间不能为空")
+trendradar/market_data/storage.py-1892-        with self.connect() as connection:
+trendradar/market_data/storage.py-1893-            linked = connection.execute(
+trendradar/market_data/storage.py-1894-                """SELECT 1 FROM security_lifecycle_event_evidence
+trendradar/market_data/storage.py-1895-                WHERE candidate_id=?
+trendradar/market_data/storage.py-1896-                UNION ALL
+trendradar/market_data/storage.py:1897:                SELECT 1 FROM security_relationship_evidence
+trendradar/market_data/storage.py-1898-                WHERE candidate_id=? LIMIT 1""",
+trendradar/market_data/storage.py-1899-                (candidate_id, candidate_id),
+trendradar/market_data/storage.py-1900-            ).fetchone()
+trendradar/market_data/storage.py-1901-            if linked and review_status != "verified":
+trendradar/market_data/storage.py-1902-                raise ValueError("已被正式生命周期事件引用的证据候选不得降级或撤销verified状态")
+trendradar/market_data/storage.py-1903-            cursor = connection.execute(
+trendradar/market_data/storage.py-1904-                """UPDATE lifecycle_evidence_candidates SET review_status=?,reviewer=?,
+trendradar/market_data/storage.py-1905-                reviewed_at=?,review_notes=?,updated_at=CURRENT_TIMESTAMP
+trendradar/market_data/storage.py-1906-                WHERE candidate_id=?""",
+trendradar/market_data/storage.py-1907-                (review_status, reviewer.strip(), reviewed_at.strip(), review_notes, candidate_id),
+trendradar/market_data/storage.py-1908-            )
+trendradar/market_data/storage.py-1909-            if cursor.rowcount != 1:
+trendradar/market_data/storage.py-1910-                raise ValueError(f"生命周期证据候选不存在: {candidate_id}")
+trendradar/market_data/storage.py-1911-
+trendradar/market_data/storage.py-1912-    def save_neeq_issuer_identity_candidates(
+trendradar/market_data/storage.py-1913-        self, candidates: Iterable[dict], *, connection: sqlite3.Connection | None = None,
+trendradar/market_data/storage.py-1914-    ) -> int:
+trendradar/market_data/storage.py-1915-        """保存NEEQ公告元数据身份候选；即使审核为verified也不自动创建发行人主档。"""
+trendradar/market_data/storage.py-1916-        rows = []
+trendradar/market_data/storage.py-1917-        for item in candidates:
+trendradar/market_data/storage.py-1918-            candidate_id = str(item.get("identity_candidate_id") or "").strip()
+trendradar/market_data/storage.py-1919-            company_code = str(item.get("company_code") or "").strip()
+trendradar/market_data/storage.py-1920-            company_name = str(item.get("company_name") or "").strip()
+trendradar/market_data/storage.py-1921-            attachment_url = str(item.get("attachment_url") or "").strip()
+trendradar/market_data/storage.py-1922-            metadata_source_url = str(item.get("metadata_source_url") or "").strip()
+trendradar/market_data/storage.py-1923-            response_hash = str(item.get("metadata_response_sha256") or "").lower().strip()
+trendradar/market_data/storage.py-1924-            retrieved_at = str(item.get("retrieved_at") or "").strip()
+trendradar/market_data/storage.py-1925-            if not candidate_id or len(company_code) != 6 or not company_code.isdigit():
+trendradar/market_data/storage.py-1926-                raise ValueError("身份候选必须提供候选ID和六位数字company_code")
+trendradar/market_data/storage.py-1927-            if not company_name or not attachment_url.startswith("https://") or not metadata_source_url.startswith("https://"):
+trendradar/market_data/storage.py-1928-                raise ValueError("身份候选必须提供企业名称和HTTPS附件/元数据来源URL")
+trendradar/market_data/storage.py-1929-            if len(response_hash) != 64 or any(ch not in "0123456789abcdef" for ch in response_hash):
+trendradar/market_data/storage.py-1930-                raise ValueError("metadata_response_sha256 必须是64位十六进制SHA-256")
+trendradar/market_data/storage.py-1931-            if not retrieved_at:
+trendradar/market_data/storage.py-1932-                raise ValueError("retrieved_at 不能为空")
+--
+trendradar/market_data/database_backend.py-45-    """S3-compatible remote storage for the market database."""
+trendradar/market_data/database_backend.py-46-
+trendradar/market_data/database_backend.py-47-    def __init__(
+trendradar/market_data/database_backend.py-48-        self,
+trendradar/market_data/database_backend.py-49-        remote_config: dict[str, Any],
+trendradar/market_data/database_backend.py-50-        *,
+trendradar/market_data/database_backend.py-51-        object_key: str = DEFAULT_OBJECT_KEY,
+trendradar/market_data/database_backend.py-52-        client: Any = None,
+trendradar/market_data/database_backend.py:53:  expected_schema_version: int | None = 15,
+trendradar/market_data/database_backend.py-54-    ) -> None:
+trendradar/market_data/database_backend.py-55-        if not isinstance(remote_config, dict):
+trendradar/market_data/database_backend.py-56-            raise MarketDatabaseConfigurationError(
+trendradar/market_data/database_backend.py-57-                "远程存储配置必须是字典。"
+trendradar/market_data/database_backend.py-58-            )
+trendradar/market_data/database_backend.py-59-
+trendradar/market_data/database_backend.py-60-        self.object_key = object_key.strip("/")
+trendradar/market_data/database_backend.py-61-
+trendradar/market_data/database_backend.py-62-        if (
+trendradar/market_data/database_backend.py:63:            expected_schema_version is not None
+trendradar/market_data/database_backend.py-64-            and (
+trendradar/market_data/database_backend.py:65:                isinstance(expected_schema_version, bool)
+trendradar/market_data/database_backend.py:66:                or not isinstance(expected_schema_version, int)
+trendradar/market_data/database_backend.py:67:                or expected_schema_version < 1
+trendradar/market_data/database_backend.py-68-            )
+trendradar/market_data/database_backend.py-69-        ):
+trendradar/market_data/database_backend.py-70-            raise MarketDatabaseConfigurationError(
+trendradar/market_data/database_backend.py:71:                "expected_schema_version 必须是正整数或 None。"
+trendradar/market_data/database_backend.py-72-            )
+trendradar/market_data/database_backend.py-73-
+trendradar/market_data/database_backend.py:74:        self.expected_schema_version = expected_schema_version
+trendradar/market_data/database_backend.py-75-        if not self.object_key:
+trendradar/market_data/database_backend.py-76-            raise MarketDatabaseConfigurationError(
+trendradar/market_data/database_backend.py-77-                "市场数据库对象键不能为空。"
+trendradar/market_data/database_backend.py-78-            )
+trendradar/market_data/database_backend.py-79-
+trendradar/market_data/database_backend.py-80-        self.bucket_name = str(
+trendradar/market_data/database_backend.py-81-            remote_config.get("BUCKET_NAME") or ""
+trendradar/market_data/database_backend.py-82-        ).strip()
+trendradar/market_data/database_backend.py-83-        endpoint_url = str(
+trendradar/market_data/database_backend.py-84-            remote_config.get("ENDPOINT_URL") or ""
+trendradar/market_data/database_backend.py-85-        ).strip()
+trendradar/market_data/database_backend.py-86-        access_key_id = str(
+trendradar/market_data/database_backend.py-87-            remote_config.get("ACCESS_KEY_ID") or ""
+trendradar/market_data/database_backend.py-88-        ).strip()
+trendradar/market_data/database_backend.py-89-        secret_access_key = str(
+trendradar/market_data/database_backend.py-90-            remote_config.get("SECRET_ACCESS_KEY") or ""
+trendradar/market_data/database_backend.py-91-        ).strip()
+trendradar/market_data/database_backend.py-92-        region = str(remote_config.get("REGION") or "").strip()
+trendradar/market_data/database_backend.py-93-
+trendradar/market_data/database_backend.py-94-        missing = [
+trendradar/market_data/database_backend.py-95-            name
+trendradar/market_data/database_backend.py-96-            for name, value in (
+trendradar/market_data/database_backend.py-97-                ("BUCKET_NAME", self.bucket_name),
+trendradar/market_data/database_backend.py-98-                ("ENDPOINT_URL", endpoint_url),
+trendradar/market_data/database_backend.py-99-                ("ACCESS_KEY_ID", access_key_id),
+trendradar/market_data/database_backend.py-100-                ("SECRET_ACCESS_KEY", secret_access_key),
+trendradar/market_data/database_backend.py-101-            )
+trendradar/market_data/database_backend.py-102-            if not value
+trendradar/market_data/database_backend.py-103-        ]
+trendradar/market_data/database_backend.py-104-        if missing:
+trendradar/market_data/database_backend.py-105-            raise MarketDatabaseConfigurationError(
+trendradar/market_data/database_backend.py-106-                "远程存储配置缺少必要字段: " + ", ".join(missing)
+trendradar/market_data/database_backend.py-107-            )
+trendradar/market_data/database_backend.py-108-
+trendradar/market_data/database_backend.py-109-        if client is not None:
+--
+trendradar/market_data/database_backend.py-205-            if not temp_path.is_file() or temp_path.stat().st_size == 0:
+trendradar/market_data/database_backend.py-206-                raise MarketDatabaseRemoteError(
+trendradar/market_data/database_backend.py-207-                    "远程市场数据库下载结果为空。"
+trendradar/market_data/database_backend.py-208-                )
+trendradar/market_data/database_backend.py-209-
+trendradar/market_data/database_backend.py-210-            try:
+trendradar/market_data/database_backend.py-211-                validation = validate_snapshot(
+trendradar/market_data/database_backend.py-212-                    temp_path,
+trendradar/market_data/database_backend.py:213:                    expected_schema_version=self.expected_schema_version,
+trendradar/market_data/database_backend.py-214-                )
+trendradar/market_data/database_backend.py-215-            except MarketDatabaseValidationError as exc:
+trendradar/market_data/database_backend.py-216-                raise MarketDatabaseRemoteError(
+trendradar/market_data/database_backend.py-217-                    f"远程市场数据库完整性验证失败，拒绝替换本地数据库: {exc}"
+trendradar/market_data/database_backend.py-218-                ) from exc
+trendradar/market_data/database_backend.py-219-
+trendradar/market_data/database_backend.py-220-            os.replace(temp_path, destination)
+trendradar/market_data/database_backend.py-221-
+trendradar/market_data/database_backend.py-222-            return {
+trendradar/market_data/database_backend.py-223-                "status": "success",
+trendradar/market_data/database_backend.py-224-                "object_key": self.object_key,
+trendradar/market_data/database_backend.py-225-                "destination": str(destination),
+trendradar/market_data/database_backend.py-226-                "size_bytes": destination.stat().st_size,
+trendradar/market_data/database_backend.py:227:                "schema_version": validation["schema_version"],
+trendradar/market_data/database_backend.py-228-                "table_count": validation["table_count"],
+trendradar/market_data/database_backend.py-229-            }
+trendradar/market_data/database_backend.py-230-        finally:
+trendradar/market_data/database_backend.py-231-            temp_path.unlink(missing_ok=True)
+trendradar/market_data/database_backend.py-232-
+trendradar/market_data/database_backend.py-233-
+trendradar/market_data/database_backend.py-234-    def upload_database(self, snapshot_path: str | Path) -> dict[str, Any]:
+trendradar/market_data/database_backend.py-235-        """Validate a SQLite snapshot before uploading it."""
+trendradar/market_data/database_backend.py-236-        snapshot_path = Path(snapshot_path)
+trendradar/market_data/database_backend.py-237-
+trendradar/market_data/database_backend.py-238-        if not snapshot_path.is_file():
+trendradar/market_data/database_backend.py-239-            raise MarketDatabaseRemoteError(
+trendradar/market_data/database_backend.py-240-                f"市场数据库快照不存在: {snapshot_path}"
+trendradar/market_data/database_backend.py-241-            )
+trendradar/market_data/database_backend.py-242-
+trendradar/market_data/database_backend.py-243-        if snapshot_path.stat().st_size == 0:
+trendradar/market_data/database_backend.py-244-            raise MarketDatabaseRemoteError(
+trendradar/market_data/database_backend.py-245-                "市场数据库快照为空，拒绝上传。"
+trendradar/market_data/database_backend.py-246-            )
+trendradar/market_data/database_backend.py-247-
+trendradar/market_data/database_backend.py-248-        try:
+trendradar/market_data/database_backend.py-249-            validation = validate_snapshot(
+trendradar/market_data/database_backend.py-250-                snapshot_path,
+trendradar/market_data/database_backend.py:251:                expected_schema_version=self.expected_schema_version,
+trendradar/market_data/database_backend.py-252-            )
+trendradar/market_data/database_backend.py-253-        except MarketDatabaseValidationError as exc:
+trendradar/market_data/database_backend.py-254-            raise MarketDatabaseRemoteError(
+trendradar/market_data/database_backend.py-255-                f"市场数据库快照验证失败，拒绝上传: {exc}"
+trendradar/market_data/database_backend.py-256-            ) from exc
+trendradar/market_data/database_backend.py-257-
+trendradar/market_data/database_backend.py-258-        try:
+trendradar/market_data/database_backend.py-259-            self.client.upload_file(
+trendradar/market_data/database_backend.py-260-                str(snapshot_path),
+trendradar/market_data/database_backend.py-261-                self.bucket_name,
+trendradar/market_data/database_backend.py-262-                self.object_key,
+trendradar/market_data/database_backend.py-263-            )
+trendradar/market_data/database_backend.py-264-        except Exception as exc:
+trendradar/market_data/database_backend.py-265-            raise MarketDatabaseRemoteError(
+trendradar/market_data/database_backend.py-266-                f"上传市场数据库失败: {exc}"
+trendradar/market_data/database_backend.py-267-            ) from exc
+trendradar/market_data/database_backend.py-268-
+trendradar/market_data/database_backend.py-269-        return {
+trendradar/market_data/database_backend.py-270-            "status": "success",
+trendradar/market_data/database_backend.py-271-            "object_key": self.object_key,
+trendradar/market_data/database_backend.py-272-            "size_bytes": snapshot_path.stat().st_size,
+trendradar/market_data/database_backend.py:273:            "schema_version": validation["schema_version"],
+trendradar/market_data/database_backend.py-274-            "table_count": validation["table_count"],
+trendradar/market_data/database_backend.py-275-        }
+--
+trendradar/market_data/database_lifecycle.py-44-
+trendradar/market_data/database_lifecycle.py-45-    def __init__(
+trendradar/market_data/database_lifecycle.py-46-        self,
+trendradar/market_data/database_lifecycle.py-47-        db_path: str | Path,
+trendradar/market_data/database_lifecycle.py-48-        *,
+trendradar/market_data/database_lifecycle.py-49-        backend: Any = None,
+trendradar/market_data/database_lifecycle.py-50-        storage_mode: str = "local",
+trendradar/market_data/database_lifecycle.py-51-        run_id: str | None = None,
+trendradar/market_data/database_lifecycle.py:52:        expected_schema_version: int = 15,
+trendradar/market_data/database_lifecycle.py-53-    ) -> None:
+trendradar/market_data/database_lifecycle.py-54-        self.db_path = Path(db_path)
+trendradar/market_data/database_lifecycle.py-55-        self.backend = backend
+trendradar/market_data/database_lifecycle.py-56-        self.storage_mode = str(storage_mode).strip().lower()
+trendradar/market_data/database_lifecycle.py-57-
+trendradar/market_data/database_lifecycle.py-58-        if self.storage_mode not in self.VALID_MODES:
+trendradar/market_data/database_lifecycle.py-59-            raise ValueError(
+trendradar/market_data/database_lifecycle.py-60-                f"Unsupported storage_mode: {self.storage_mode}"
+trendradar/market_data/database_lifecycle.py-61-            )
+trendradar/market_data/database_lifecycle.py-62-
+trendradar/market_data/database_lifecycle.py-63-        if self.storage_mode == "remote" and backend is None:
+trendradar/market_data/database_lifecycle.py-64-            raise MarketDatabaseLifecycleError(
+trendradar/market_data/database_lifecycle.py-65-                "Remote storage is required but no backend is configured"
+trendradar/market_data/database_lifecycle.py-66-            )
+trendradar/market_data/database_lifecycle.py-67-
+trendradar/market_data/database_lifecycle.py-68-        if (
+trendradar/market_data/database_lifecycle.py:69:            isinstance(expected_schema_version, bool)
+trendradar/market_data/database_lifecycle.py:70:            or not isinstance(expected_schema_version, int)
+trendradar/market_data/database_lifecycle.py:71:            or expected_schema_version <= 0
+trendradar/market_data/database_lifecycle.py-72-        ):
+trendradar/market_data/database_lifecycle.py-73-            raise ValueError(
+trendradar/market_data/database_lifecycle.py:74:                "expected_schema_version must be a positive integer"
+trendradar/market_data/database_lifecycle.py-75-            )
+trendradar/market_data/database_lifecycle.py-76-
+trendradar/market_data/database_lifecycle.py:77:        self.expected_schema_version = expected_schema_version
+trendradar/market_data/database_lifecycle.py-78-        self.run_id = uuid4().hex if run_id is None else run_id
+trendradar/market_data/database_lifecycle.py-79-
+trendradar/market_data/database_lifecycle.py-80-        if (
+trendradar/market_data/database_lifecycle.py-81-            not isinstance(self.run_id, str)
+trendradar/market_data/database_lifecycle.py-82-            or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", self.run_id)
+trendradar/market_data/database_lifecycle.py-83-        ):
+trendradar/market_data/database_lifecycle.py-84-            raise ValueError(
+trendradar/market_data/database_lifecycle.py-85-                "run_id must contain only letters, digits, underscores "
+trendradar/market_data/database_lifecycle.py-86-                "or hyphens, with a maximum length of 128"
+trendradar/market_data/database_lifecycle.py-87-            )
+trendradar/market_data/database_lifecycle.py-88-
+trendradar/market_data/database_lifecycle.py-89-        self.lock_path = self.db_path.with_name(
+trendradar/market_data/database_lifecycle.py-90-            f"{self.db_path.name}.workflow.lock"
+trendradar/market_data/database_lifecycle.py-91-        )
+trendradar/market_data/database_lifecycle.py-92-
+trendradar/market_data/database_lifecycle.py-93-        self.storage: MarketStorage | None = None
+trendradar/market_data/database_lifecycle.py-94-        self._lock_fd: int | None = None
+trendradar/market_data/database_lifecycle.py-95-        self._lock_identity: tuple[int, int] | None = None
+trendradar/market_data/database_lifecycle.py-96-        self._started = False
+trendradar/market_data/database_lifecycle.py-97-        self._finished = False
+trendradar/market_data/database_lifecycle.py-98-        self._snapshot_path: Path | None = None
+trendradar/market_data/database_lifecycle.py-99-
+trendradar/market_data/database_lifecycle.py-100-    def _lock_file_matches_identity(self) -> bool:
+trendradar/market_data/database_lifecycle.py-101-        if self._lock_identity is None:
+trendradar/market_data/database_lifecycle.py-102-            return False
+trendradar/market_data/database_lifecycle.py-103-
+trendradar/market_data/database_lifecycle.py-104-        try:
+trendradar/market_data/database_lifecycle.py-105-            lock_stat = self.lock_path.stat()
+trendradar/market_data/database_lifecycle.py-106-        except FileNotFoundError:
+trendradar/market_data/database_lifecycle.py-107-            return False
+trendradar/market_data/database_lifecycle.py-108-        except OSError:
+trendradar/market_data/database_lifecycle.py-109-            logger.warning(
+trendradar/market_data/database_lifecycle.py-110-                "Unable to inspect market database lock file: %s",
+trendradar/market_data/database_lifecycle.py-111-                self.lock_path,
+trendradar/market_data/database_lifecycle.py-112-                exc_info=True,
+--
+trendradar/market_data/database_lifecycle.py-246-        try:
+trendradar/market_data/database_lifecycle.py-247-            download_result = self.backend.download_database(
+trendradar/market_data/database_lifecycle.py-248-                download_path
+trendradar/market_data/database_lifecycle.py-249-            )
+trendradar/market_data/database_lifecycle.py-250-
+trendradar/market_data/database_lifecycle.py-251-            restore_result = restore_snapshot(
+trendradar/market_data/database_lifecycle.py-252-                download_path,
+trendradar/market_data/database_lifecycle.py-253-                self.db_path,
+trendradar/market_data/database_lifecycle.py:254:                expected_schema_version=self.expected_schema_version,
+trendradar/market_data/database_lifecycle.py-255-            )
+trendradar/market_data/database_lifecycle.py-256-
+trendradar/market_data/database_lifecycle.py-257-            self.storage = MarketStorage(str(self.db_path))
+trendradar/market_data/database_lifecycle.py-258-
+trendradar/market_data/database_lifecycle.py-259-            return {
+trendradar/market_data/database_lifecycle.py-260-                "status": "restored",
+trendradar/market_data/database_lifecycle.py-261-                "source": "remote",
+trendradar/market_data/database_lifecycle.py-262-                "download": download_result,
+trendradar/market_data/database_lifecycle.py-263-                "restore": restore_result,
+trendradar/market_data/database_lifecycle.py-264-            }
+trendradar/market_data/database_lifecycle.py-265-        finally:
+trendradar/market_data/database_lifecycle.py-266-            _cleanup_temporary_files(
+trendradar/market_data/database_lifecycle.py-267-                [
+trendradar/market_data/database_lifecycle.py-268-                    download_path,
+trendradar/market_data/database_lifecycle.py-269-                    Path(f"{download_path}-wal"),
+trendradar/market_data/database_lifecycle.py-270-                    Path(f"{download_path}-shm"),
+trendradar/market_data/database_lifecycle.py-271-                ]
+trendradar/market_data/database_lifecycle.py-272-            )
+trendradar/market_data/database_lifecycle.py-273-
+trendradar/market_data/database_lifecycle.py-274-
+trendradar/market_data/database_lifecycle.py-275-
+trendradar/market_data/database_lifecycle.py-276-    def start(self) -> dict[str, Any]:
+trendradar/market_data/database_lifecycle.py-277-        """Acquire exclusive ownership and prepare the database."""
+trendradar/market_data/database_lifecycle.py-278-        if self._started:
+trendradar/market_data/database_lifecycle.py-279-            raise MarketDatabaseLifecycleError(
+trendradar/market_data/database_lifecycle.py-280-                "Database lifecycle has already started"
+trendradar/market_data/database_lifecycle.py-281-            )
+trendradar/market_data/database_lifecycle.py-282-
+trendradar/market_data/database_lifecycle.py-283-        if self._finished:
+trendradar/market_data/database_lifecycle.py-284-            raise MarketDatabaseLifecycleError(
+trendradar/market_data/database_lifecycle.py-285-                "Database lifecycle has already finished"
+trendradar/market_data/database_lifecycle.py-286-            )
+trendradar/market_data/database_lifecycle.py-287-
+trendradar/market_data/database_lifecycle.py-288-        self._acquire_lock()
+trendradar/market_data/database_lifecycle.py-289-
+--
+trendradar/market_data/database_lifecycle.py-331-            snapshot_path = self.db_path.with_name(
+trendradar/market_data/database_lifecycle.py-332-                f".{self.db_path.name}.{self.run_id}.snapshot"
+trendradar/market_data/database_lifecycle.py-333-            )
+trendradar/market_data/database_lifecycle.py-334-            self._snapshot_path = snapshot_path
+trendradar/market_data/database_lifecycle.py-335-
+trendradar/market_data/database_lifecycle.py-336-            snapshot_result = create_snapshot(
+trendradar/market_data/database_lifecycle.py-337-                self.db_path,
+trendradar/market_data/database_lifecycle.py-338-                snapshot_path,
+trendradar/market_data/database_lifecycle.py:339:                expected_schema_version=self.expected_schema_version,
+trendradar/market_data/database_lifecycle.py-340-            )
+trendradar/market_data/database_lifecycle.py-341-
+trendradar/market_data/database_lifecycle.py-342-            upload_result = self.backend.upload_database(snapshot_path)
+trendradar/market_data/database_lifecycle.py-343-
+trendradar/market_data/database_lifecycle.py-344-            try:
+trendradar/market_data/database_lifecycle.py-345-                snapshot_path.unlink(missing_ok=True)
+trendradar/market_data/database_lifecycle.py-346-                cleanup_result = {
+trendradar/market_data/database_lifecycle.py-347-                    "status": "removed",
+trendradar/market_data/database_lifecycle.py-348-                }
+trendradar/market_data/database_lifecycle.py-349-            except OSError as exc:
+trendradar/market_data/database_lifecycle.py-350-                cleanup_result = {
+trendradar/market_data/database_lifecycle.py-351-                    "status": "pending",
+trendradar/market_data/database_lifecycle.py-352-                    "error": str(exc),
+trendradar/market_data/database_lifecycle.py-353-                }
+trendradar/market_data/database_lifecycle.py-354-
+trendradar/market_data/database_lifecycle.py-355-            return {
+trendradar/market_data/database_lifecycle.py-356-                "status": "success",
+trendradar/market_data/database_lifecycle.py-357-                "persistence": "remote",
+trendradar/market_data/database_lifecycle.py-358-                "snapshot": snapshot_result,
+trendradar/market_data/database_lifecycle.py-359-                "upload": upload_result,
+trendradar/market_data/database_lifecycle.py-360-                "snapshot_cleanup": cleanup_result,
+trendradar/market_data/database_lifecycle.py-361-            }
+trendradar/market_data/database_lifecycle.py-362-
+trendradar/market_data/database_lifecycle.py-363-        finally:
+trendradar/market_data/database_lifecycle.py-364-            # A finish attempt is terminal, including failed snapshot
+trendradar/market_data/database_lifecycle.py-365-            # creation or failed remote upload. This prevents a second
+trendradar/market_data/database_lifecycle.py-366-            # finish() call after the lock has been released.
+trendradar/market_data/database_lifecycle.py-367-            self._finished = True
+trendradar/market_data/database_lifecycle.py-368-            self._started = False
+trendradar/market_data/database_lifecycle.py-369-            self._release_lock()
+trendradar/market_data/database_lifecycle.py-370-
+trendradar/market_data/database_lifecycle.py-371-    def abort(self) -> None:
+trendradar/market_data/database_lifecycle.py-372-        """Terminate the lifecycle without attempting a remote upload."""
+trendradar/market_data/database_lifecycle.py-373-        if self._finished:
+trendradar/market_data/database_lifecycle.py-374-            return
+--
+trendradar/market_data/workflow.py-254-        else:
+trendradar/market_data/workflow.py-255-            storage_mode = configured_mode
+trendradar/market_data/workflow.py-256-
+trendradar/market_data/workflow.py-257-        lifecycle = MarketDatabaseLifecycle(
+trendradar/market_data/workflow.py-258-            context.db_path,
+trendradar/market_data/workflow.py-259-            backend=context.remote_database_backend,
+trendradar/market_data/workflow.py-260-            storage_mode=storage_mode,
+trendradar/market_data/workflow.py-261-            run_id=context.run_id,
+trendradar/market_data/workflow.py:262:            expected_schema_version=15,
+trendradar/market_data/workflow.py-263-        )
+trendradar/market_data/workflow.py-264-
+trendradar/market_data/workflow.py-265-        database_started_at = _now()
+trendradar/market_data/workflow.py-266-        start_result = lifecycle.start()
+trendradar/market_data/workflow.py-267-        lifecycle_started = True
+trendradar/market_data/workflow.py-268-        storage = lifecycle.storage
+trendradar/market_data/workflow.py-269-
+trendradar/market_data/workflow.py-270-        if storage is None:
+trendradar/market_data/workflow.py-271-            raise RuntimeError("Database lifecycle did not provide MarketStorage")
+trendradar/market_data/workflow.py-272-
+trendradar/market_data/workflow.py-273-        report.database["start"] = start_result
+trendradar/market_data/workflow.py-274-        _stage(
+trendradar/market_data/workflow.py-275-            report,
+trendradar/market_data/workflow.py-276-            "database_start",
+trendradar/market_data/workflow.py-277-            "success",
+trendradar/market_data/workflow.py-278-            started_at=database_started_at,
+trendradar/market_data/workflow.py-279-            metrics={"storage_mode": storage_mode},
+trendradar/market_data/workflow.py-280-        )
+trendradar/market_data/workflow.py-281-
+trendradar/market_data/workflow.py-282-        # Stage 1: collect external events.
+trendradar/market_data/workflow.py-283-        collection_started_at = _now()
+trendradar/market_data/workflow.py-284-        us_fetcher = us_fetcher or USEventFetcher()
+trendradar/market_data/workflow.py-285-        macro_fetcher = macro_fetcher or MacroEventFetcher()
+trendradar/market_data/workflow.py-286-
+trendradar/market_data/workflow.py-287-        events, collection_errors = _collect_events(
+trendradar/market_data/workflow.py-288-            us_fetcher,
+trendradar/market_data/workflow.py-289-            macro_fetcher,
+trendradar/market_data/workflow.py-290-            limit_per_feed=limit_per_feed,
+trendradar/market_data/workflow.py-291-        )
+trendradar/market_data/workflow.py-292-
+trendradar/market_data/workflow.py-293-        if collection_errors:
+trendradar/market_data/workflow.py-294-            report.errors.extend(
+trendradar/market_data/workflow.py-295-                {
+trendradar/market_data/workflow.py-296-                    "stage": "event_collection",
+trendradar/market_data/workflow.py-297-                    **error,
+--
+trendradar/market_data/workflow_context.py-153-            str(remote_config.get(key) or "").strip()
+trendradar/market_data/workflow_context.py-154-            for key in required_keys
+trendradar/market_data/workflow_context.py-155-        ):
+trendradar/market_data/workflow_context.py-156-            return None
+trendradar/market_data/workflow_context.py-157-
+trendradar/market_data/workflow_context.py-158-        return MarketDatabaseBackend(
+trendradar/market_data/workflow_context.py-159-            remote_config,
+trendradar/market_data/workflow_context.py-160-            object_key=self.remote_object_key,
+trendradar/market_data/workflow_context.py:161:            expected_schema_version=15,
+trendradar/market_data/workflow_context.py-162-        )
+trendradar/market_data/workflow_context.py-163-
+trendradar/market_data/workflow_context.py-164-    @property
+trendradar/market_data/workflow_context.py-165-    def remote_database_backend(self) -> MarketDatabaseBackend | None:
+trendradar/market_data/workflow_context.py-166-        """Return the configured remote database backend, if available."""
+trendradar/market_data/workflow_context.py-167-        return self._remote_database_backend
+trendradar/market_data/workflow_context.py-168-
+trendradar/market_data/workflow_context.py-169-    @property
+trendradar/market_data/workflow_context.py-170-    def is_remote_database_enabled(self) -> bool:
+trendradar/market_data/workflow_context.py-171-        """Whether a remote database backend has been configured."""
+trendradar/market_data/workflow_context.py-172-        return self._remote_database_backend is not None
+trendradar/market_data/workflow_context.py-173-
+trendradar/market_data/workflow_context.py-174-    def get_ai_request_guard(self) -> Any:
+trendradar/market_data/workflow_context.py-175-        """Return the shared TrendRadar AI request guard."""
+trendradar/market_data/workflow_context.py-176-        return self.app_context.get_ai_request_guard()
+trendradar/market_data/workflow_context.py-177-
+trendradar/market_data/workflow_context.py-178-    def get_event_review_runtime(self) -> EventReviewRuntime:
+trendradar/market_data/workflow_context.py-179-        """Build and cache the guarded Event Review runtime on demand."""
+trendradar/market_data/workflow_context.py-180-        if self._event_review_runtime is None:
+trendradar/market_data/workflow_context.py-181-            ai_config = self.config.get("AI")
+trendradar/market_data/workflow_context.py-182-
+trendradar/market_data/workflow_context.py-183-            if not isinstance(ai_config, Mapping):
+trendradar/market_data/workflow_context.py-184-                raise ValueError("TrendRadar AI configuration is missing")
+trendradar/market_data/workflow_context.py-185-
+trendradar/market_data/workflow_context.py-186-            self._event_review_runtime = build_event_review_runtime(
+trendradar/market_data/workflow_context.py-187-                ai_config,
+trendradar/market_data/workflow_context.py-188-                request_guard=self.get_ai_request_guard(),
+trendradar/market_data/workflow_context.py-189-            )
+trendradar/market_data/workflow_context.py-190-
+trendradar/market_data/workflow_context.py-191-        return self._event_review_runtime
+trendradar/market_data/workflow_context.py-192-
+trendradar/market_data/workflow_context.py-193-
+trendradar/market_data/workflow_context.py-194-__all__ = [
+trendradar/market_data/workflow_context.py-195-    "DEFAULT_MARKET_DATABASE_PATH",
+trendradar/market_data/workflow_context.py-196-    "DEFAULT_MARKET_OBJECT_KEY",
 
 pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
 $
