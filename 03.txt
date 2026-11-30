@@ -1,1110 +1,114 @@
 
 pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
-$ echo "===== 1. MarketRadar 定义及扫描入口 ====="
-grep -n -E \
-  '^class MarketRadar|^    def |^def ' \
-  trendradar/market_data/market_radar.py
-
-echo
-echo "===== 2. MarketRadar 核心扫描实现 ====="
-grep -n -E \
-  'def _scan|def scan|validate_security_master|load_securities|quote_fetcher|fetch_quotes|sector|opportunit|return ' \
-  trendradar/market_data/market_radar.py
-
-echo
-echo "===== 3. MarketRadar 文件完整实现 ====="
-sed -n '1,650p' trendradar/market_data/market_radar.py
-
-echo
-echo "===== 4. MarketRadar 被哪些生产模块调用 ====="
-grep -R -n -E \
-  'MarketRadar[[:space:]]*\(|\.scan[[:space:]]*\(|_scan[[:space:]]*\(' \
-  trendradar/market_data --include='*.py' \
-  | grep -v '__pycache__' || true
-
-echo
-  | grep -v '__pycache__' || truee='*.py' \igible|^class .*Security' \
-===== 1. MarketRadar 定义及扫描入口 =====
-24:class MarketRadar:
-27:    def __init__(self, quote_fetcher: QuoteFetcher, max_candidates: int = 100,
-40:    def _scan(self, events: Sequence[MarketEvent], securities: Mapping[str, Security],
-154:    def scan(self, events: Sequence[MarketEvent], securities: Mapping[str, Security],
-163:    def scan_and_persist(
-192:    def scan_and_persist_with_run(
-
-===== 2. MarketRadar 核心扫描实现 =====
-2:"""Market opportunity radar orchestration layer."""
-11:from trendradar.market_data.cross_market_mapper import discover_sector_evidence, resolve_trusted_relations
-13:from trendradar.market_data.opportunity_ranker import rank_candidates, score_candidate
-14:from trendradar.market_data.quote_fetcher import QuoteFetcher
-17:from trendradar.market_data.sector_mapper import expand_by_sectors
-18:from trendradar.market_data.security_master import validate_security_master
-27:    def __init__(self, quote_fetcher: QuoteFetcher, max_candidates: int = 100,
-32:        self.quote_fetcher = quote_fetcher
-40:    def _scan(self, events: Sequence[MarketEvent], securities: Mapping[str, Security],
-49:                sector_codes = {item.target_code for event in events
-50:                    for item in discover_sector_evidence(event) if item.target_code.startswith("sector:")}
-51:                persisted = self.relation_store.trusted_relations_by_sector(sorted(sector_codes))
-52:                relation_map = {code.removeprefix("sector:"): evidence for code, evidence in persisted.items()}
-56:            for security in validate_security_master(securities.values())
-60:        target_sectors: set[str] = set()
-64:            event_evidence.extend(discover_sector_evidence(event))
-66:                if item.target_code.startswith("sector:"):
-67:                    target_sectors.add(item.target_code.removeprefix("sector:"))
-76:        # as provider and sector-expanded securities.
-84:        expanded = expand_by_sectors(
-87:            target_sectors,
-93:            return [], "empty_candidate_set", "", "success"
-95:        fetched = self.quote_fetcher.fetch([
-104:            quote_items, quote_source = fetched, getattr(self.quote_fetcher, "source_name", "")
-125:                evidence = [MappingEvidence(target_code=code, mapping_type="sector_expansion",
-152:        return rank_candidates(candidates, self.max_candidates if not limit_results else self.push_limit), quote_source, quote_data_at, quality_status
-154:    def scan(self, events: Sequence[MarketEvent], securities: Mapping[str, Security],
-160:        return candidates
-163:    def scan_and_persist(
-177:        """Persist ranked candidates and return the push selection."""
-190:        return selected
-192:    def scan_and_persist_with_run(
-206:        """Persist candidates and return the selection with its exact run ID."""
-249:            return selected, run_id
-
-===== 3. MarketRadar 文件完整实现 =====
-# 本文件兼容行情门面返回的(报价列表,来源名称)，并由扫描持久化流程记录实际来源及数据时间。
-"""Market opportunity radar orchestration layer."""
-
-from datetime import datetime
-from zoneinfo import ZoneInfo
-from time import perf_counter
-from typing import Callable, Mapping, Sequence
-import logging
-
-logger = logging.getLogger(__name__)
-from trendradar.market_data.cross_market_mapper import discover_sector_evidence, resolve_trusted_relations
-from trendradar.market_data.models import Candidate, MarketEvent, Security, MappingEvidence
-from trendradar.market_data.opportunity_ranker import rank_candidates, score_candidate
-from trendradar.market_data.quote_fetcher import QuoteFetcher
-from trendradar.market_data.relation_store import CrossMarketRelationStore
-from trendradar.market_data.result_store import RadarResultStore
-from trendradar.market_data.sector_mapper import expand_by_sectors
-from trendradar.market_data.security_master import validate_security_master
-
-
-_SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")
-
-
-class MarketRadar:
-    """Composable orchestration with optional persistent relation and result stores."""
-
-    def __init__(self, quote_fetcher: QuoteFetcher, max_candidates: int = 100,
-                 push_limit: int = 10, relation_store: CrossMarketRelationStore | None = None,
-                 result_store: RadarResultStore | None = None,
-                 max_quote_age_seconds: int = 900,
-                 clock: Callable[[], datetime] | None = None):
-        self.quote_fetcher = quote_fetcher
-        self.max_candidates = max(1, max_candidates)
-        self.push_limit = max(1, push_limit)
-        self.relation_store = relation_store
-        self.result_store = result_store
-        self.max_quote_age_seconds = max(1, max_quote_age_seconds)
-        self.clock = clock or (lambda: datetime.now(_SHANGHAI_TZ))
-
-    def _scan(self, events: Sequence[MarketEvent], securities: Mapping[str, Security],
-              trusted_relations: Mapping[str, Sequence[MappingEvidence]] | None = None,
-              direct_event_evidence: Mapping[str, Sequence[MappingEvidence]] | None = None,
-              limit_results: bool = True) -> tuple[list[Candidate], str, str, str]:
-        direct_event_evidence = direct_event_evidence or {}
-        relation_map = trusted_relations
-        if relation_map is None:
-            relation_map = {}
-            if self.relation_store is not None:
-                sector_codes = {item.target_code for event in events
-                    for item in discover_sector_evidence(event) if item.target_code.startswith("sector:")}
-                persisted = self.relation_store.trusted_relations_by_sector(sorted(sector_codes))
-                relation_map = {code.removeprefix("sector:"): evidence for code, evidence in persisted.items()}
-
-        eligible_security_map = {
-            security.code: security
-            for security in validate_security_master(securities.values())
-        }
-
-        all_evidence: dict[str, list[MappingEvidence]] = {}
-        target_sectors: set[str] = set()
-        direct_codes: set[str] = set()
-        for event in events:
-            event_evidence = list(direct_event_evidence.get(event.event_id, ()))
-            event_evidence.extend(discover_sector_evidence(event))
-            for item in event_evidence:
-                if item.target_code.startswith("sector:"):
-                    target_sectors.add(item.target_code.removeprefix("sector:"))
-                else:
-                    direct_codes.add(item.target_code)
-                    all_evidence.setdefault(item.target_code, []).append(item)
-            for item in resolve_trusted_relations(event_evidence, relation_map):
-                direct_codes.add(item.target_code)
-                all_evidence.setdefault(item.target_code, []).append(item)
-
-        # Direct event mappings must obey the same A-share universe rules
-        # as provider and sector-expanded securities.
-        direct_codes.intersection_update(eligible_security_map)
-        all_evidence = {
-            code: evidence
-            for code, evidence in all_evidence.items()
-            if code in eligible_security_map
-        }
-
-        expanded = expand_by_sectors(
-            direct_codes,
-            eligible_security_map,
-            target_sectors,
-        )
-        codes = list(
-            dict.fromkeys([*sorted(direct_codes), *expanded])
-        )[:self.max_candidates]
-        if not codes:
-            return [], "empty_candidate_set", "", "success"
-
-        fetched = self.quote_fetcher.fetch([
-            eligible_security_map[code]
-            for code in codes
-        ])
-        # QuoteFetcher facade returns (quotes, source); accept list-only providers
-        # as well for backward-compatible lightweight test doubles.
-        if isinstance(fetched, tuple) and len(fetched) == 2:
-            quote_items, quote_source = fetched
-        else:
-            quote_items, quote_source = fetched, getattr(self.quote_fetcher, "source_name", "")
-        quotes = {q.code: q for q in quote_items}
-        quote_data_at = max((
-            q.source_timestamp for q in quote_items
-            if q.timestamp_quality == "provider" and q.source_timestamp
-        ), default="")
-
-        candidates: list[Candidate] = []
-        eligible_security_count = sum(
-            1 for code in codes if code in eligible_security_map
-        )
-        scan_time = self.clock()
-        if scan_time.tzinfo is None:
-            scan_time = scan_time.replace(tzinfo=_SHANGHAI_TZ)
-
-        for code in codes:
-            security = eligible_security_map.get(code)
-            if security is None:
-                continue
-            evidence = all_evidence.get(code, [])
-            if code not in direct_codes:
-                evidence = [MappingEvidence(target_code=code, mapping_type="sector_expansion",
-                    confidence=0.4, evidence="由关联板块扩展得到，个股因果关联尚未证实",
-                    direction="neutral", verified=False)]
-            quote = quotes.get(code)
-            # Only provider-sourced timestamps may pass the production quote gate.
-            # Collection-time fallbacks and historical unknown timestamps are audit-only.
-            if quote is None or quote.timestamp_quality != "provider" or not quote.source_timestamp:
-                continue
-            # A relation alone must never make a stock push-eligible: require a usable quote.
-            if quote.price is None or quote.price <= 0:
-                continue
-            try:
-                quote_time = datetime.fromisoformat(quote.source_timestamp)
-                # Provider timestamps must carry an explicit timezone.
-                # Never infer a timezone for an ambiguous timestamp.
-                if quote_time.tzinfo is None or quote_time.utcoffset() is None:
-                    continue
-                quote_age = (scan_time - quote_time).total_seconds()
-            except (TypeError, ValueError):
-                continue
-            # Reject stale snapshots and timestamps implausibly in the future.
-            if quote_age > self.max_quote_age_seconds or quote_age < -120:
-                continue
-            if quote.change_pct is None or quote.turnover is None or quote.turnover < 0:
-                continue
-            candidates.append(score_candidate(security, evidence, quote))
-        quality_status = "success" if len(candidates) == eligible_security_count else "partial"
-        return rank_candidates(candidates, self.max_candidates if not limit_results else self.push_limit), quote_source, quote_data_at, quality_status
-
-    def scan(self, events: Sequence[MarketEvent], securities: Mapping[str, Security],
-             trusted_relations: Mapping[str, Sequence[MappingEvidence]] | None = None,
-             direct_event_evidence: Mapping[str, Sequence[MappingEvidence]] | None = None,
-             limit_results: bool = True) -> list[Candidate]:
-        """Return ranked candidates; set limit_results=False to retain full candidate list."""
-        candidates, _, _, _ = self._scan(events, securities, trusted_relations, direct_event_evidence, limit_results)
-        return candidates
-
-
-    def scan_and_persist(
-        self,
-        events: Sequence[MarketEvent],
-        securities: Mapping[str, Security],
-        *,
-        run_at: str | None = None,
-        run_type: str = "snapshot",
-        trusted_relations: Mapping[str, Sequence[MappingEvidence]] | None = None,
-        direct_event_evidence: Mapping[str, Sequence[MappingEvidence]] | None = None,
-        source_status: str = "",
-        quote_source: str = "",
-        quote_data_at: str = "",
-        notes: str = "",
-    ) -> list[Candidate]:
-        """Persist ranked candidates and return the push selection."""
-        selected, _ = self.scan_and_persist_with_run(
-            events,
-            securities,
-            run_at=run_at,
-            run_type=run_type,
-            trusted_relations=trusted_relations,
-            direct_event_evidence=direct_event_evidence,
-            source_status=source_status,
-            quote_source=quote_source,
-            quote_data_at=quote_data_at,
-            notes=notes,
-        )
-        return selected
-
-    def scan_and_persist_with_run(
-        self,
-        events: Sequence[MarketEvent],
-        securities: Mapping[str, Security],
-        *,
-        run_at: str | None = None,
-        run_type: str = "snapshot",
-        trusted_relations: Mapping[str, Sequence[MappingEvidence]] | None = None,
-        direct_event_evidence: Mapping[str, Sequence[MappingEvidence]] | None = None,
-        source_status: str = "",
-        quote_source: str = "",
-        quote_data_at: str = "",
-        notes: str = "",
-    ) -> tuple[list[Candidate], int]:
-        """Persist candidates and return the selection with its exact run ID."""
-        if self.result_store is None:
-            raise RuntimeError("result_store is required for scan_and_persist")
-
-        run_at = run_at or datetime.now(_SHANGHAI_TZ).isoformat(
-            timespec="seconds"
-        )
-
-        started = perf_counter()
-        run_id = self.result_store.start_run(run_at, run_type, notes)
-
-        try:
-            ranked, actual_source, actual_data_at, quality_status = self._scan(
-                events,
-                securities,
-                trusted_relations,
-                direct_event_evidence,
-                limit_results=False,
-            )
-
-            selected = ranked[:self.push_limit]
-
-            self.result_store.finish_run(
-                run_id,
-                ranked,
-                status=quality_status,
-                pushed_codes=[
-                    candidate.security.code for candidate in selected
-                ],
-                source_status=(
-                    source_status
-                    or (
-                        f"quote:{quality_status}:{actual_source}"
-                        if actual_source
-                        else "quote:empty"
-                    )
-                ),
-                quote_source=quote_source or actual_source,
-                quote_data_at=quote_data_at or actual_data_at,
-                duration_ms=int((perf_counter() - started) * 1000),
-                notes=notes,
-            )
-
-            return selected, run_id
-
-        except Exception as exc:
-            try:
-                self.result_store.finish_run(
-                    run_id,
-                    [],
-                    status="failed",
-                    source_status=(
-                        source_status
-                        or f"quote:failed:{type(exc).__name__}"
-                    ),
-                    quote_source=quote_source,
-                    quote_data_at=quote_data_at,
-                    duration_ms=int((perf_counter() - started) * 1000),
-                    notes=f"{notes} | {type(exc).__name__}: {exc}".strip(" |"),
-                )
-            except Exception:
-                logger.exception(
-                    "Failed to persist radar failure status for run %s",
-                    run_id,
-                )
-
-            raise
-===== 4. MarketRadar 被哪些生产模块调用 =====
-trendradar/market_data/market_radar.py:40:    def _scan(self, events: Sequence[MarketEvent], securities: Mapping[str, Security],
-trendradar/market_data/market_radar.py:159:        candidates, _, _, _ = self._scan(events, securities, trusted_relations, direct_event_evidence, limit_results)
-trendradar/market_data/market_radar.py:218:            ranked, actual_source, actual_data_at, quality_status = self._scan(
-trendradar/market_data/runner.py:68:    radar = MarketRadar(
-trendradar/market_data/workflow.py:398:        radar = MarketRadar(
-
-===== 5. 证券资格过滤函数 =====
-trendradar/market_data/models.py:22:class Security:
-trendradar/market_data/opportunity_data_adapter.py:45:class SecurityOpportunityObservation:
-trendradar/market_data/opportunity_models.py:35:class SecurityOpportunityInput:
-trendradar/market_data/opportunity_models.py:77:class SecurityOpportunityScore:
-trendradar/market_data/security_master.py:26:def validate_security_master(securities: Iterable[Security]) -> list[Security]:
-trendradar/market_data/security_master_provider.py:26:class SecurityMasterSourceError(RuntimeError):
-trendradar/market_data/security_master_provider.py:42:class SecurityMasterProvider(Protocol):
-trendradar/market_data/security_master_provider.py:47:class SecurityMasterRefreshResult:
-trendradar/market_data/security_master_provider.py:107:class EastmoneySecurityMasterProvider:
-trendradar/market_data/security_master_provider.py:201:class SecurityMasterUpdater:
-trendradar/market_data/security_opportunity_scorer.py:154:class SecurityOpportunityScorer:
-
-pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
-$ echo "===== 1. QuoteFetcher 定义和方法 ====="
-grep -n -E \
-  '^class QuoteFetcher|^    def |^def ' \
-  trendradar/market_data/quote_fetcher.py
-
-echo
-echo "===== 2. 行情获取完整实现 ====="
-sed -n '1,650p' trendradar/market_data/quote_fetcher.py
-
-echo
-echo "===== 3. 行情字段和停牌相关判断 ====="
-grep -R -n -i -E \
-  'suspend|停牌|复牌|trading_status|trade_status|quote_status|volume|amount|latest_price|price.*zero|zero.*price' \
-  trendradar/market_data --include='*.py' \
-  | grep -v '__pycache__' || true
-===== 1. QuoteFetcher 定义和方法 =====
-32:    def fetch_quotes(self, securities: Sequence[Security]) -> Sequence[QuoteSnapshot]: ...
-35:def eastmoney_secid(security: Security) -> str:
-44:def _parse_number(value: object, *, allow_zero: bool = True) -> float | None:
-58:def _is_finite_number(value: object) -> bool:
-65:def _provider_timestamp(value: object) -> tuple[str, str]:
-89:def _diff_records(diff: object) -> list[Mapping[str, object]]:
-110:    def __init__(
-124:    def close(self) -> None:
-133:    def _fetch_batch(self, secids: Sequence[str]) -> list[Mapping[str, object]]:
-154:    def fetch_quotes(self, securities: Sequence[Security]) -> Sequence[QuoteSnapshot]:
-221:class QuoteFetcher:
-224:    def __init__(self, providers: Iterable[QuoteProvider]):
-230:    def close(self) -> None:
-252:    def fetch(self, securities: Sequence[Security]) -> tuple[list[QuoteSnapshot], str]:
-
-===== 2. 行情获取完整实现 =====
-# 本文件负责候选A股批量行情获取、接口返回规范化、来源时间标记及主备行情源降级。
-"""Batch A-share quote providers and a failover facade.
-
-Eastmoney public endpoints are unofficial and do not provide a contractual SLA.
-"""
-
-from __future__ import annotations
-
-import math
-from dataclasses import replace
-from datetime import datetime, timezone
-from typing import Iterable, Mapping, Protocol, Sequence
-
-import requests
-import pytz
-
-from trendradar.market_data.models import QuoteSnapshot, Security
-from trendradar.market_data.security_master import normalize_security_code
-
-
-EASTMONEY_ULIST_URL = "https://push2.eastmoney.com/api/qt/ulist.np/get"
-EASTMONEY_FIELDS = "f2,f3,f4,f5,f6,f8,f10,f12,f13,f14,f15,f16,f17,f18,f124"
-
-
-class QuoteSourceError(RuntimeError):
-    """Raised when a quote source cannot return a valid candidate snapshot."""
-
-
-class QuoteProvider(Protocol):
-    source_name: str
-
-    def fetch_quotes(self, securities: Sequence[Security]) -> Sequence[QuoteSnapshot]: ...
-
-
-def eastmoney_secid(security: Security) -> str:
-    """Build Eastmoney secid for batch ulist requests."""
-    code = normalize_security_code(security.code)
-    if security.exchange == "SH" or code.startswith("6"):
-        return f"1.{code}"
-    # Eastmoney uses market id 0 for Shenzhen and BJ instruments in its quote list.
-    return f"0.{code}"
-
-
-def _parse_number(value: object, *, allow_zero: bool = True) -> float | None:
-    if value is None or value == "" or value == "-" or value == "—":
-        return None
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        return None
-    if parsed != parsed or parsed in (float("inf"), float("-inf")):
-        return None
-    if not allow_zero and parsed == 0:
-        return None
-    return parsed
-
-
-def _is_finite_number(value: object) -> bool:
-    try:
-        return math.isfinite(float(value))
-    except (TypeError, ValueError, OverflowError):
-        return False
-
-
-def _provider_timestamp(value: object) -> tuple[str, str]:
-    """Return a trustworthy provider timestamp and its quality classification."""
-    if value is None or value == "" or value == "-" or value == "—":
-        return "", "missing"
-    parsed = _parse_number(value, allow_zero=False)
-    if parsed is None:
-        return "", "invalid"
-    try:
-        if parsed > 10_000_000_000:
-            parsed /= 1000
-
-        # Allow minor clock skew, but reject provider timestamps
-        # that are more than 120 seconds ahead of local UTC time.
-        if parsed > datetime.now(timezone.utc).timestamp() + 120:
-            return "", "invalid"
-
-        timestamp = datetime.fromtimestamp(
-            parsed, timezone.utc
-        ).astimezone(pytz.timezone("Asia/Shanghai")).isoformat(timespec="seconds")
-        return timestamp, "provider"
-    except (OverflowError, OSError, ValueError):
-        return "", "invalid"
-
-
-def _diff_records(diff: object) -> list[Mapping[str, object]]:
-    if isinstance(diff, list):
-        values = diff
-    elif isinstance(diff, dict):
-        values = list(diff.values())
-    else:
-        raise QuoteSourceError("行情响应data.diff类型不合法")
-    if not all(isinstance(item, dict) for item in values):
-        raise QuoteSourceError("行情响应diff包含非对象记录")
-    return values
-
-
-class EastmoneyBatchQuoteProvider:
-    """Fetch quotes for only the supplied candidate securities in bounded batches.
-
-    This avoids whole-market pagination drift and makes request volume proportional
-    to the event-driven candidate pool, not to all listed A-share securities.
-    """
-
-    source_name = "eastmoney_ulist"
-
-    def __init__(
-        self,
-        session: requests.Session | None = None,
-        batch_size: int = 100,
-        timeout: tuple[float, float] = (5.0, 20.0),
-    ):
-        if batch_size < 1 or batch_size > 500:
-            raise ValueError("batch_size必须在1到500之间")
-        self._owns_session = session is None
-        self.session = session if session is not None else requests.Session()
-        self._closed = False
-        self.batch_size = batch_size
-        self.timeout = timeout
-
-    def close(self) -> None:
-        """关闭由当前 Provider 自己创建的 HTTP Session。"""
-        if self._closed:
-            return
-
-        self._closed = True
-        if self._owns_session:
-            self.session.close()
-
-    def _fetch_batch(self, secids: Sequence[str]) -> list[Mapping[str, object]]:
-        params = {
-            "fltt": "2",
-            "secids": ",".join(secids),
-            "fields": EASTMONEY_FIELDS,
-        }
-        try:
-            response = self.session.get(
-                EASTMONEY_ULIST_URL, params=params, timeout=self.timeout,
-                headers={"User-Agent": "TrendRadar-market-data/1.0"},
-            )
-            response.raise_for_status()
-            payload = response.json()
-        except (requests.RequestException, ValueError) as exc:
-            raise QuoteSourceError(f"东方财富批量行情请求失败: {exc}") from exc
-
-        data = payload.get("data") if isinstance(payload, dict) else None
-        if not isinstance(data, dict) or "diff" not in data:
-            raise QuoteSourceError("东方财富批量行情响应结构异常")
-        return _diff_records(data.get("diff"))
-
-    def fetch_quotes(self, securities: Sequence[Security]) -> Sequence[QuoteSnapshot]:
-        by_code: dict[str, Security] = {}
-        for security in securities:
-            code = normalize_security_code(security.code)
-            if code in by_code:
-                # Duplicate input should not inflate result counts or requests.
-                continue
-            by_code[code] = security
-        if not by_code:
-            return []
-
-        secid_to_code = {eastmoney_secid(item): code for code, item in by_code.items()}
-        secids = list(secid_to_code)
-        collected_at = datetime.now(timezone.utc).astimezone(pytz.timezone("Asia/Shanghai")).isoformat(timespec="seconds")
-        output: list[QuoteSnapshot] = []
-        seen: set[str] = set()
-
-        batch_errors: list[QuoteSourceError] = []
-        for start in range(0, len(secids), self.batch_size):
-            batch = secids[start:start + self.batch_size]
-            try:
-                records = self._fetch_batch(batch)
-            except QuoteSourceError as exc:
-                batch_errors.append(exc)
-                continue
-            for record in records:
-                code_raw = str(record.get("f12", "")).strip()
-                if not code_raw.isdigit():
-                    continue
-                code = normalize_security_code(code_raw)
-                if code not in by_code:
-                    continue
-                if code in seen:
-                    raise QuoteSourceError(f"行情响应重复证券代码: {code}")
-                seen.add(code)
-                price = _parse_number(record.get("f2"), allow_zero=False)
-                change_pct = _parse_number(record.get("f3"))
-                turnover = _parse_number(record.get("f6"))
-                # f10 is volume ratio in the clist endpoint; ulist payloads can
-                # omit it, so leave it unset unless supplied by the provider.
-                volume_ratio = _parse_number(record.get("f10"))
-                if price is None:
-                    # zero/missing latest price may indicate suspension or a
-                    # provider anomaly. It is omitted; callers can flag missing.
-                    continue
-                source_timestamp, timestamp_quality = _provider_timestamp(record.get("f124"))
-                output.append(QuoteSnapshot(
-                    code=code,
-                    timestamp=source_timestamp or collected_at,
-                    source_timestamp=source_timestamp,
-                    collected_at=collected_at,
-                    timestamp_quality=timestamp_quality,
-                    price=price,
-                    change_pct=change_pct,
-                    turnover=turnover,
-                    volume_ratio=volume_ratio,
-                    source=self.source_name,
-                    delayed=True,
-                ))
-
-        if not output:
-            if batch_errors:
-                raise QuoteSourceError("行情批次全部请求失败") from batch_errors[0]
-            raise QuoteSourceError("东方财富批量行情未返回可用候选报价")
-        return output
-
-
-class QuoteFetcher:
-    """Primary/fallback orchestration; a source failure does not crash news collection."""
-
-    def __init__(self, providers: Iterable[QuoteProvider]):
-        self.providers = tuple(providers)
-        if not self.providers:
-            raise ValueError("至少需要配置一个行情provider")
-        self._closed = False
-
-    def close(self) -> None:
-        """关闭当前 QuoteFetcher 持有的 Provider。"""
-        if self._closed:
-            return
-
-        self._closed = True
-        errors = []
-
-        for provider in self.providers:
-            close = getattr(provider, "close", None)
-            if not callable(close):
-                continue
-            try:
-                close()
-            except Exception as exc:
-                errors.append(exc)
-
-        if errors:
-            raise RuntimeError(
-                f"{len(errors)} 个行情 Provider 关闭失败"
-            ) from errors[0]
-
-    def fetch(self, securities: Sequence[Security]) -> tuple[list[QuoteSnapshot], str]:
-        if not securities:
-            return [], "empty_candidate_set"
-
-        requested_by_code: dict[str, Security] = {}
-        for security in securities:
-            code = normalize_security_code(security.code)
-            requested_by_code.setdefault(code, security)
-
-        collected: dict[str, QuoteSnapshot] = {}
-        successful_sources: list[str] = []
-        errors: list[str] = []
-
-        for provider in self.providers:
-            missing_codes = set(requested_by_code) - set(collected)
-            if not missing_codes:
-                break
-            missing_securities = [requested_by_code[code] for code in sorted(missing_codes)]
-            try:
-                quotes = list(provider.fetch_quotes(missing_securities))
-                if not quotes:
-                    raise QuoteSourceError("行情源返回零条候选报价")
-
-                source_quotes: dict[str, QuoteSnapshot] = {}
-                for quote in quotes:
-                    if not isinstance(quote, QuoteSnapshot):
-                        raise QuoteSourceError("行情源返回了非QuoteSnapshot记录")
-                    try:
-                        code = normalize_security_code(quote.code)
-                    except ValueError as exc:
-                        raise QuoteSourceError(f"行情源返回非法证券代码: {quote.code}") from exc
-                    if code not in missing_codes:
-                        raise QuoteSourceError(f"行情源返回非本次请求候选证券: {code}")
-                    if code in source_quotes:
-                        raise QuoteSourceError(f"行情源返回重复证券代码: {code}")
-
-                    if not _is_finite_number(quote.price) or float(quote.price) <= 0:
-                        raise QuoteSourceError(f"{code}行情价格缺失、非有限或非正数")
-
-                    if quote.change_pct is not None and not _is_finite_number(quote.change_pct):
-                        raise QuoteSourceError(f"{code}涨跌幅不是有限数值")
-
-                    for field in ("turnover", "volume_ratio"):
-                        value = getattr(quote, field)
-                        if value is not None and (
-                            not _is_finite_number(value) or float(value) < 0
-                        ):
-                            raise QuoteSourceError(f"{code}{field}不是有效非负数值")
-
-                    source_quotes[code] = quote if quote.code == code else replace(quote, code=code)
-
-                collected.update(source_quotes)
-                if source_quotes:
-                    successful_sources.append(provider.source_name)
-            except (QuoteSourceError, requests.RequestException) as exc:
-                errors.append(f"{provider.source_name}: {exc}")
-
-        if not collected:
-            raise QuoteSourceError("所有行情源均失败；" + " | ".join(errors))
-
-        # A partial quote set is still useful to the caller, which marks the
-        # radar run partial based on candidate coverage. Do not discard valid
-        # primary data because a fallback source failed.
-        source_label = "+".join(successful_sources) or "unknown_source"
-        if len(collected) < len(requested_by_code):
-            source_label += f":partial_{len(collected)}_of_{len(requested_by_code)}"
-            if errors:
-                source_label += ":fallback_errors"
-        return list(collected.values()), source_label
-
-===== 3. 行情字段和停牌相关判断 =====
-trendradar/market_data/industry_opportunity_scorer.py:55:    volume = _normalized(item.volume_ratio, 0.7, 2.5) * 5.0
-trendradar/market_data/industry_opportunity_scorer.py:64:    return price + volume + relative + breadth + leaders
-trendradar/market_data/lifecycle_evidence_parser.py:22:    ("suspension", ("暂停上市", "停牌", "暂停交易")),
-trendradar/market_data/lifecycle_evidence_parser.py:23:    ("resumption", ("恢复上市", "恢复交易", "复牌")),
-trendradar/market_data/lifecycle_evidence_parser.py:101:    if "复牌" in after or "恢复交易" in after:
-trendradar/market_data/models.py:38:    volume_ratio: Optional[float] = None
-trendradar/market_data/neeq_historical_evidence_register.py:57:        "evidence_guidance": "只表示公告日期，不代表决定日期、停复牌日期或终止生效日期。",
-trendradar/market_data/neeq_historical_evidence_register.py:70:        "category": "trading_status_event",
-trendradar/market_data/neeq_historical_evidence_register.py:75:        "category": "trading_status_event",
-trendradar/market_data/neeq_historical_evidence_register.py:76:        "description": "股票暂停转让或停牌生效日期。",
-trendradar/market_data/neeq_historical_evidence_register.py:80:        "category": "trading_status_event",
-trendradar/market_data/neeq_historical_evidence_register.py:81:        "description": "股票实际恢复转让或复牌日期。",
-trendradar/market_data/neeq_historical_evidence_register.py:85:        "category": "trading_status_event",
-trendradar/market_data/neeq_termination_notice_parser.py:368:        r"(?:于|自|已于)\s*" + _DATE + r"\s*(?:对[\s\S]{0,100}?)?(?:暂停转让|停牌)",
-trendradar/market_data/neeq_termination_notice_parser.py:372:        r"(?:" + _DATE + r"\s*起恢复转让|" + _DATE + r"\s*起复牌)",
-trendradar/market_data/opportunity_data_adapter.py:34:    volume_ratio: float | None
-trendradar/market_data/opportunity_data_adapter.py:54:    volume_ratio: float | None
-trendradar/market_data/opportunity_data_adapter.py:90:        volume_ratio=observation.volume_ratio,
-trendradar/market_data/opportunity_data_adapter.py:124:        volume_ratio=observation.volume_ratio,
-trendradar/market_data/opportunity_input_builder.py:87:    volume_ratio: float | None,
-trendradar/market_data/opportunity_input_builder.py:156:        volume_ratio=_normalize_optional_float(
-trendradar/market_data/opportunity_input_builder.py:157:            volume_ratio,
-trendradar/market_data/opportunity_input_builder.py:158:            "volume_ratio",
-trendradar/market_data/opportunity_input_builder.py:181:    volume_ratio: float | None,
-trendradar/market_data/opportunity_input_builder.py:222:        volume_ratio=_normalize_optional_float(
-trendradar/market_data/opportunity_input_builder.py:223:            volume_ratio,
-trendradar/market_data/opportunity_input_builder.py:224:            "volume_ratio",
-trendradar/market_data/opportunity_models.py:24:    volume_ratio: float | None
-trendradar/market_data/opportunity_models.py:48:    volume_ratio: float | None
-trendradar/market_data/opportunity_ranker.py:48:        if quote.volume_ratio is not None and quote.volume_ratio > 1:
-trendradar/market_data/opportunity_ranker.py:49:            score += min(10.0, (quote.volume_ratio - 1) * 3)
-trendradar/market_data/opportunity_ranker.py:50:            reasons.append(f"量比 {quote.volume_ratio:.2f}")
-trendradar/market_data/quote_fetcher.py:104:    This avoids whole-market pagination drift and makes request volume proportional
-trendradar/market_data/quote_fetcher.py:189:                price = _parse_number(record.get("f2"), allow_zero=False)
-trendradar/market_data/quote_fetcher.py:192:                # f10 is volume ratio in the clist endpoint; ulist payloads can
-trendradar/market_data/quote_fetcher.py:194:                volume_ratio = _parse_number(record.get("f10"))
-trendradar/market_data/quote_fetcher.py:196:                    # zero/missing latest price may indicate suspension or a
-trendradar/market_data/quote_fetcher.py:209:                    volume_ratio=volume_ratio,
-trendradar/market_data/quote_fetcher.py:294:                    for field in ("turnover", "volume_ratio"):
-trendradar/market_data/sector_data_provider.py:4:keeps refresh volume bounded while giving the radar useful, hierarchical
-trendradar/market_data/security_master.py:1:# 本文件提供A股证券主数据规范化、更新校验和风险/停牌过滤，属于逐文件开发清单第八项。
-trendradar/market_data/security_master_provider.py:91:        "suspended": "suspended", "停牌": "suspended",
-trendradar/market_data/security_master_provider.py:253:            if status not in {"active", "suspended", "delisted", "pending", "unknown"}:
-trendradar/market_data/security_opportunity_scorer.py:108:            item.volume_ratio,
-trendradar/market_data/storage.py:321:            volume_ratio REAL CHECK (volume_ratio IS NULL OR volume_ratio >= 0),
-trendradar/market_data/storage.py:345:             volume_ratio,source,delayed,collected_at,source_timestamp,timestamp_quality)
-trendradar/market_data/storage.py:349:                   volume_ratio,source,delayed,collected_at,source_timestamp,timestamp_quality
-trendradar/market_data/storage.py:1329:        allowed = {"active", "suspended", "delisted", "pending", "unknown"}
-trendradar/market_data/storage.py:1651:        suspended, delisted, pending and unknown records. Set eligible_only=True
-trendradar/market_data/storage.py:1873:            for field in ("change_pct", "turnover", "volume_ratio"):
-trendradar/market_data/storage.py:1897:                if field in ("turnover", "volume_ratio") and value < 0:
-trendradar/market_data/storage.py:1907:             q.volume_ratio, q.source, int(q.delayed), q.collected_at,
-trendradar/market_data/storage.py:1923:                (code,timestamp,price,change_pct,turnover,volume_ratio,source,delayed,
-trendradar/market_data/storage.py:1945:                volume_ratio=COALESCE(excluded.volume_ratio,market_snapshots.volume_ratio),
-trendradar/market_data/storage.py:2185:                """SELECT code,timestamp,price,change_pct,turnover,volume_ratio,
-trendradar/market_data/storage.py:2191:                    SELECT code,timestamp,price,change_pct,turnover,volume_ratio,
-trendradar/market_data/storage.py:2223:                volume_ratio=row["volume_ratio"], source=row["source"],
-trendradar/market_data/trading_status.py:83:            return result("unknown", "trading_status_unknown")
-trendradar/market_data/trading_status.py:115:                "suspended"
-trendradar/market_data/trading_status.py:122:            return result("unknown", "trading_status_unknown")
-trendradar/market_data/trading_status.py:171:                    "trading_status_conflict",
-trendradar/market_data/trading_status.py:180:            "trading_status_suspended"
-trendradar/market_data/trading_status.py:181:            if status == "suspended"
-
-pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
-$ echo "===== 1. 生命周期证据候选表建表语句 ====="
-grep -n -B 10 -A 85 \
-  'CREATE TABLE.*lifecycle_evidence_candidates' \
+$ echo "===== A1. 生命周期事件表结构 ====="
+grep -n -B 10 -A 100 \
+  'CREATE TABLE.*security_lifecycle_events' \
   trendradar/market_data/storage.py
 
 echo
-echo "===== 2. 候选证据保存实现 ====="
-grep -n -A 190 \
-  'def save_lifecycle_evidence_candidates' \
+echo "===== A2. 生命周期事件证据关联表结构 ====="
+grep -n -B 10 -A 100 \
+  'CREATE TABLE.*security_lifecycle_event_evidence' \
   trendradar/market_data/storage.py
 
 echo
-echo "===== 3. 候选证据查询实现 ====="
-grep -n -A 100 \
-  'def list_lifecycle_evidence_candidates' \
+echo "===== A3. 正式事件保存与证据关联实现 ====="
+grep -n -A 300 \
+  'def save_security_lifecycle_events' \
   trendradar/market_data/storage.py
 
 echo
-echo "===== 4. 生命周期事件与证据关联表 ====="
-grep -n -B 8 -A 65 \
-  'security_lifecycle_event_evidence' \
-  trendradar/market_data/storage.py | head -240
+echo "===== A4. 候选审核实现 ====="
+grep -n -A 220 \
+  'def review_lifecycle_evidence_candidate' \
+  trendradar/market_data/storage.py
+===== A1. 生命周期事件表结构 =====
 
-echo
-  trendradar/market_data/storage.pyNIQUE INDEX.*lifecycle|lifecycle_evidence_candi
-===== 1. 生命周期证据候选表建表语句 =====
+===== A2. 生命周期事件证据关联表结构 =====
 
-===== 2. 候选证据保存实现 =====
-4029:    def save_lifecycle_evidence_candidates(
-4030-
-4031-        self, candidates: Iterable[dict], *, connection: sqlite3.Connection | None = None,
-4032-
-4033-    ) -> int:
-4034-
-4035-        """保存待核验线索；采集行为绝不自动写入正式生命周期事实表。"""
-4036-
-4037-        kinds = {"event", "corporate_action", "relationship"}
-4038-
-4039-        date_statuses = {"confirmed", "approximate", "pending", "unknown"}
-4040-
-4041-        evidence_grades = {"official", "reliable_secondary", "unverified", "unknown"}
-4042-
-4043-        rows = []
-4044-
-4045-        for item in candidates:
-4046-
-4047-            candidate_id = str(item.get("candidate_id") or "").strip()
-4048-
-4049-            source_name = str(item.get("source_name") or "").strip()
-4050-
-4051-            source_title = str(item.get("source_title") or "").strip()
-4052-
-4053-            source_url = str(item.get("source_url") or "").strip()
-4054-
-4055-            retrieved_at = str(item.get("retrieved_at") or "").strip()
-4056-
-4057-            content_sha256 = str(item.get("content_sha256") or "").lower().strip()
-4058-
-4059-            if not all((candidate_id, source_name, source_title, source_url, retrieved_at)):
-4060-
-4061-                raise ValueError("candidate_id、来源名称、标题、URL和采集时间不能为空")
-4062-
-4063-            if len(content_sha256) != 64 or any(ch not in "0123456789abcdef" for ch in content_sha256):
-4064-
-4065-                raise ValueError("content_sha256 必须是64位十六进制SHA-256")
-4066-
-4067-            self._validate_enum(item.get("candidate_kind"), kinds, "candidate_kind")
-4068-
-4069-            self._validate_enum(item.get("date_status", "unknown"), date_statuses, "date_status")
-4070-
-4071-            self._validate_enum(item.get("evidence_grade", "unknown"), evidence_grades, "evidence_grade")
-4072-
-4073-            payload = item.get("payload_json", "{}")
-4074-
-4075-            if isinstance(payload, (dict, list)):
-4076-
-4077-                payload = json.dumps(payload, ensure_ascii=False, sort_keys=True)
-4078-
-4079-            try:
-4080-
-4081-                json.loads(payload)
-4082-
-4083-            except (TypeError, ValueError) as exc:
-4084-
-4085-                raise ValueError("payload_json 必须是有效JSON") from exc
-4086-
-4087-            rows.append((
-4088-
-4089-                candidate_id, item["candidate_kind"], item.get("security_code", ""),
-4090-
-4091-                item.get("related_security_code", ""), item.get("exchange", ""),
-4092-
-4093-                item.get("event_type", ""), item.get("action_type", ""),
-4094-
-4095-                item.get("relationship_type", ""), item.get("event_date", ""),
-4096-
-4097-                item.get("date_status", "unknown"), source_name, source_title, source_url,
-4098-
-4099-                item.get("source_published_at", ""), retrieved_at, content_sha256,
-4100-
-4101-                item.get("evidence_excerpt", ""), payload, item.get("evidence_grade", "unknown"),
-4102-
-4103-            ))
-4104-
-4105-        with self._connection_scope(connection) as connection:
-4106-
-4107-            # 已经支撑正式事件的证据候选视为冻结记录，防止后续更新改变历史证据含义。
-4108-
-4109-            immutable_columns = (
-4110-
-4111-                "candidate_kind", "security_code", "related_security_code", "exchange",
-4112-
-4113-                "event_type", "action_type", "relationship_type", "event_date", "date_status",
-4114-
-4115-                "source_name", "source_title", "source_url", "source_published_at",
-4116-
-4117-                "content_sha256", "evidence_excerpt", "payload_json", "evidence_grade",
-4118-
-4119-            )
-4120-
-4121-            for row in rows:
-4122-
-4123-                candidate_id = row[0]
-4124-
-4125-                existing = connection.execute(
-4126-
-4127-                    "SELECT " + ",".join(immutable_columns) +
-4128-
-4129-                    " FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-4130-
-4131-                    (candidate_id,),
-4132-
-4133-                ).fetchone()
-4134-
-4135-                if existing is None:
-4136-
-4137-                    continue
-4138-
-4139-                linked = connection.execute(
-4140-
-4141-                    """SELECT 1 FROM security_lifecycle_event_evidence
-4142-
-4143-                    WHERE candidate_id=?
-4144-
-4145-                    UNION ALL
-4146-
-4147-                    SELECT 1 FROM security_relationship_evidence
-4148-
-4149-                    WHERE candidate_id=?
-4150-
-4151-                    UNION ALL
-4152-
-4153-                    SELECT 1 FROM corporate_action_evidence
-4154-
-4155-                    WHERE candidate_id=? LIMIT 1""",
-4156-
-4157-                    (candidate_id, candidate_id, candidate_id),
-4158-
-4159-                ).fetchone()
-4160-
-4161-                incoming = (
-4162-
-4163-                    row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8],
-4164-
-4165-                    row[9], row[10], row[11], row[12], row[13], row[15], row[16], row[17], row[18],
-4166-
-4167-                )
-4168-
-4169-                if linked and tuple(existing) != incoming:
-4170-
-4171-                    raise ValueError("已被正式生命周期事件引用的证据候选不可修改证据内容")
-4172-
-4173-            connection.executemany(
-4174-
-4175-                """INSERT INTO lifecycle_evidence_candidates
-4176-
-4177-                (candidate_id,candidate_kind,security_code,related_security_code,exchange,
-4178-
-4179-                 event_type,action_type,relationship_type,event_date,date_status,source_name,
-4180-
-4181-                 source_title,source_url,source_published_at,retrieved_at,content_sha256,
-4182-
-4183-                 evidence_excerpt,payload_json,evidence_grade)
-4184-
-4185-                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-4186-
-4187-                ON CONFLICT(candidate_id) DO UPDATE SET
-4188-
-4189-                candidate_kind=excluded.candidate_kind,security_code=excluded.security_code,
-4190-
-4191-                related_security_code=excluded.related_security_code,exchange=excluded.exchange,
-4192-
-4193-                event_type=excluded.event_type,action_type=excluded.action_type,
-4194-
-4195-                relationship_type=excluded.relationship_type,event_date=excluded.event_date,
-4196-
-4197-                date_status=excluded.date_status,source_name=excluded.source_name,
-4198-
-4199-                source_title=excluded.source_title,source_url=excluded.source_url,
-4200-
-4201-                source_published_at=excluded.source_published_at,retrieved_at=excluded.retrieved_at,
-4202-
-4203-                evidence_excerpt=excluded.evidence_excerpt,payload_json=excluded.payload_json,
-4204-
-4205-                evidence_grade=excluded.evidence_grade,
-4206-
-4207-                review_status=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-4208-
-4209-                    OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-4210-
-4211-                    OR lifecycle_evidence_candidates.related_security_code IS NOT excluded.related_security_code
-4212-
-4213-                    OR lifecycle_evidence_candidates.exchange IS NOT excluded.exchange
-4214-
-4215-                    OR lifecycle_evidence_candidates.event_type IS NOT excluded.event_type
-4216-
-4217-                    OR lifecycle_evidence_candidates.action_type IS NOT excluded.action_type
-4218-
-4219-                    OR lifecycle_evidence_candidates.relationship_type IS NOT excluded.relationship_type
-
-===== 3. 候选证据查询实现 =====
-4361:    def list_lifecycle_evidence_candidates(
-4362-
-4363-        self, *, review_status: str | None = None, candidate_kind: str | None = None,
-4364-
-4365-        security_code: str | None = None, evidence_grade: str | None = None,
-4366-
-4367-        limit: int = 500,
-4368-
-4369-    ) -> list[dict]:
-4370-
-4371-        """按审核状态、类型、证券代码筛选候选线索。"""
-4372-
-4373-        if not 1 <= limit <= 5000:
-4374-
-4375-            raise ValueError("limit 必须在1到5000之间")
-4376-
-4377-        clauses, params = [], []
-4378-
-4379-        for field, value, allowed in (
-4380-
-4381-            ("review_status", review_status,
-4382-
-4383-             {"pending", "verified", "rejected", "needs_more_evidence"}),
-4384-
-4385-            ("candidate_kind", candidate_kind, {"event", "corporate_action", "relationship"}),
-4386-
-4387-            ("evidence_grade", evidence_grade,
-4388-
-4389-             {"official", "reliable_secondary", "unverified", "unknown"}),
-4390-
-4391-        ):
-4392-
-4393-            if value is not None:
-4394-
-4395-                self._validate_enum(value, allowed, field)
-4396-
-4397-                clauses.append(f"{field}=?")
-4398-
-4399-                params.append(value)
-4400-
-4401-        if security_code is not None:
-4402-
-4403-            clauses.append("security_code=?")
-4404-
-4405-            params.append(security_code)
-4406-
-4407-        where = " WHERE " + " AND ".join(clauses) if clauses else ""
-4408-
-4409-        with self.connect() as connection:
-4410-
-4411-            rows = connection.execute(
-4412-
-4413-                "SELECT * FROM lifecycle_evidence_candidates" + where +
-4414-
-4415-                " ORDER BY CASE review_status WHEN 'pending' THEN 0 "
-4416-
-4417-                "WHEN 'needs_more_evidence' THEN 1 ELSE 2 END, retrieved_at DESC, candidate_id LIMIT ?",
-4418-
-4419-                (*params, limit),
-4420-
-4421-            ).fetchall()
-4422-
-4423-            return [dict(row) for row in rows]
-4424-
-4425-
-4426-
-4427-    def review_lifecycle_evidence_candidate(
-4428-
-4429-        self, candidate_id: str, *, review_status: str, reviewer: str,
-4430-
-4431-        reviewed_at: str, review_notes: str = "",
-4432-
-4433-    ) -> None:
-4434-
-4435-        """只更新候选线索审核结果；verified 不等于自动晋升为正式事实。"""
-4436-
-4437-        self._validate_enum(
-4438-
-4439-            review_status, {"pending", "verified", "rejected", "needs_more_evidence"},
-4440-
-4441-            "review_status",
-4442-
-4443-        )
-4444-
-4445-        if not candidate_id or not reviewer.strip() or not reviewed_at.strip():
-4446-
-4447-            raise ValueError("candidate_id、审核人和审核时间不能为空")
-4448-
-4449-        with self.connect() as connection:
-4450-
-4451-            linked = connection.execute(
-4452-
-4453-                """SELECT 1 FROM security_lifecycle_event_evidence
-4454-
-4455-                WHERE candidate_id=?
-4456-
-4457-                UNION ALL
-4458-
-4459-                SELECT 1 FROM security_relationship_evidence
-4460-
-4461-                WHERE candidate_id=?
-
-===== 4. 生命周期事件与证据关联表 =====
+===== A3. 正式事件保存与证据关联实现 =====
+3183:    def save_security_lifecycle_events(self, events: Iterable[dict]) -> int:
+3184-
+3185-        """保存证券生命周期事件；外键和 CHECK 约束由 SQLite 最终兜底。"""
+3186-
+3187-        event_types = {"listing", "trading_suspension", "trading_resumption",
+3188-
+3189-                       "delisting_decision", "last_trading_day", "delisting_effective",
+3190-
+3191-                       "transfer_market_entry", "relisting", "code_change", "status_correction", "other"}
+3192-
+3193-        date_statuses = {"confirmed", "approximate", "pending", "unknown"}
+3194-
+3195-        evidence_grades = {"official", "reliable_secondary", "unverified", "unknown"}
+3196-
+3197-        events = list(events)
+3198-
+3199-        rows = []
+3200-
+3201-        for item in events:
+3202-
+3203-            event_id, code, event_type = item.get("event_id"), item.get("security_code"), item.get("event_type")
+3204-
+3205-            if not event_id or not code:
+3206-
+3207-                raise ValueError("event_id 和 security_code 不能为空")
+3208-
+3209-            self._validate_enum(event_type, event_types, "event_type")
+3210-
+3211-            if event_type == "delisting_effective":
+3212-
+3213-                self._validate_actual_delisting_event(item, code)
+3214-
+3215-            elif event_type == "relisting":
+3216-
+3217-                self._validate_actual_relisting_event(item, code)
+3218-
+3219-            self._validate_enum(item.get("date_status", "unknown"), date_statuses, "date_status")
+3220-
+3221-            self._validate_enum(item.get("evidence_grade", "unknown"), evidence_grades, "evidence_grade")
+3222-
+3223-            rows.append((
+3224-
+3225-                event_id, code, item.get("exchange", ""), event_type, item.get("event_date"),
+3226-
+3227-                item.get("decision_issued_date"), item.get("decision_received_date"),
+3228-
+3229-                item.get("last_trading_date"), item.get("delisting_effective_date"),
+3230-
+3231-                item.get("transfer_market_code"), item.get("transfer_market_start_date"),
+3232-
+3233-                item.get("date_status", "unknown"), item.get("evidence_grade", "unknown"),
+3234-
+3235-                item.get("source_title", ""), item.get("source_url", ""),
+3236-
+3237-                item.get("corporate_action_id"), item.get("notes", ""),
+3238-
+3239-            ))
+3240-
+3241-        with self.connect() as connection:
+3242-
+3243-            # 在正式写入事务内再次核验，避免候选审核状态在预校验后发生变化。
+3244-
+3245-            for item in events:
+3246-
+3247-                event_type = item.get("event_type")
+3248-
+3249-                if event_type == "delisting_effective":
+3250-
+3251-                    self._validate_actual_delisting_event(
+3252-
+3253-                        item, item.get("security_code"), connection=connection,
+3254-
+3255-                    )
+3256-
+3257-                elif event_type == "relisting":
+3258-
+3259-                    self._validate_actual_relisting_event(
+3260-
+3261-                        item, item.get("security_code"), connection=connection,
+3262-
+3263-                    )
+3264-
 3265-
 3266-
 3267-                # 只要正式事件已经关联证据候选，就不能通过改变传入事件类型
@@ -1113,7 +117,7 @@ echo
 3270-
 3271-                existing_link = connection.execute(
 3272-
-3273:                    """SELECT 1 FROM security_lifecycle_event_evidence
+3273-                    """SELECT 1 FROM security_lifecycle_event_evidence
 3274-
 3275-                    WHERE event_id=? LIMIT 1""",
 3276-
@@ -1179,7 +183,10 @@ echo
 3336-
 3337-                transfer_market_code=excluded.transfer_market_code,
 3338-
---
+3339-                transfer_market_start_date=excluded.transfer_market_start_date,
+3340-
+3341-                date_status=excluded.date_status,evidence_grade=excluded.evidence_grade,
+3342-
 3343-                source_title=excluded.source_title,source_url=excluded.source_url,
 3344-
 3345-                corporate_action_id=excluded.corporate_action_id,notes=excluded.notes,
@@ -1188,7 +195,7 @@ echo
 3348-
 3349-            connection.executemany(
 3350-
-3351:                """INSERT INTO security_lifecycle_event_evidence
+3351-                """INSERT INTO security_lifecycle_event_evidence
 3352-
 3353-                (event_id,candidate_id,relation_type)
 3354-
@@ -1254,7 +261,12 @@ echo
 3414-
 3415-        with self.connect() as connection:
 3416-
---
+3417-            rows = connection.execute(
+3418-
+3419-                "SELECT * FROM security_lifecycle_events" + where +
+3420-
+3421-                " ORDER BY COALESCE(event_date,'') DESC,event_id LIMIT ?",
+3422-
 3423-                (*params, limit),
 3424-
 3425-            ).fetchall()
@@ -1263,7 +275,7 @@ echo
 3428-
 3429-
 3430-
-3431:    def list_security_lifecycle_event_evidence(
+3431-    def list_security_lifecycle_event_evidence(
 3432-
 3433-        self, *, event_id: str | None = None, candidate_id: str | None = None,
 3434-
@@ -1291,7 +303,7 @@ echo
 3456-
 3457-            rows = connection.execute(
 3458-
-3459:                "SELECT * FROM security_lifecycle_event_evidence" + where +
+3459-                "SELECT * FROM security_lifecycle_event_evidence" + where +
 3460-
 3461-                " ORDER BY linked_at,event_id,candidate_id",
 3462-
@@ -1316,666 +328,1324 @@ echo
 3481-        successor = int(item.get("is_listed_successor", 0))
 3482-
 3483-        if rel_type != "delisted_then_relisted" and successor != 1:
-3484-
-3485-            return ""
-3486-
-3487-        if rel_type == "delisted_then_relisted" and successor != 1:
-3488-
-3489-            raise ValueError("delisted_then_relisted关系必须标记is_listed_successor=1")
-3490-
-3491-
-3492-
-3493-        candidate_id = str(item.get("evidence_candidate_id") or "").strip()
-3494-
-3495-        if not candidate_id:
-3496-
-3497-            raise ValueError("正式重新上市关系必须提供evidence_candidate_id")
-3498-
-3499-
-3500-
-3501-        row = connection.execute(
-3502-
-3503-            "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-3504-
-3505-            (candidate_id,),
-3506-
-3507-        ).fetchone()
-3508-
-3509-        if row is None:
-3510-
-3511-            raise ValueError("正式重新上市关系证据候选不存在")
-3512-
 
-===== 5. 生命周期证据相关索引 =====
-2341:                    "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-2351:                "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-2833:                    "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-2843:                "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-3007:                    "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-3017:                "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-3503:            "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-4029:    def save_lifecycle_evidence_candidates(
-4129:                    " FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-4175:                """INSERT INTO lifecycle_evidence_candidates
-4207:                review_status=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-4209:                    OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-4211:                    OR lifecycle_evidence_candidates.related_security_code IS NOT excluded.related_security_code
-4213:                    OR lifecycle_evidence_candidates.exchange IS NOT excluded.exchange
-4215:                    OR lifecycle_evidence_candidates.event_type IS NOT excluded.event_type
-4217:                    OR lifecycle_evidence_candidates.action_type IS NOT excluded.action_type
-4219:                    OR lifecycle_evidence_candidates.relationship_type IS NOT excluded.relationship_type
-4221:                    OR lifecycle_evidence_candidates.event_date IS NOT excluded.event_date
-4223:                    OR lifecycle_evidence_candidates.date_status IS NOT excluded.date_status
-4225:                    OR lifecycle_evidence_candidates.source_name IS NOT excluded.source_name
-4227:                    OR lifecycle_evidence_candidates.source_title IS NOT excluded.source_title
-4229:                    OR lifecycle_evidence_candidates.source_url IS NOT excluded.source_url
-4231:                    OR lifecycle_evidence_candidates.source_published_at IS NOT excluded.source_published_at
-4233:                    OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
-4235:                    OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
-4237:                    OR lifecycle_evidence_candidates.payload_json IS NOT excluded.payload_json
-4239:                    OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
-4241:                    THEN 'pending' ELSE lifecycle_evidence_candidates.review_status END,
-4243:                reviewer=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-4245:                    OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-4247:                    OR lifecycle_evidence_candidates.related_security_code IS NOT excluded.related_security_code
-4249:                    OR lifecycle_evidence_candidates.exchange IS NOT excluded.exchange
-4251:                    OR lifecycle_evidence_candidates.event_type IS NOT excluded.event_type
-4253:                    OR lifecycle_evidence_candidates.action_type IS NOT excluded.action_type
-4255:                    OR lifecycle_evidence_candidates.relationship_type IS NOT excluded.relationship_type
-4257:                    OR lifecycle_evidence_candidates.event_date IS NOT excluded.event_date
-4259:                    OR lifecycle_evidence_candidates.date_status IS NOT excluded.date_status
-4261:                    OR lifecycle_evidence_candidates.source_name IS NOT excluded.source_name
-4263:                    OR lifecycle_evidence_candidates.source_title IS NOT excluded.source_title
-4265:                    OR lifecycle_evidence_candidates.source_url IS NOT excluded.source_url
-4267:                    OR lifecycle_evidence_candidates.source_published_at IS NOT excluded.source_published_at
-4269:                    OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
-4271:                    OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
-4273:                    OR lifecycle_evidence_candidates.payload_json IS NOT excluded.payload_json
-4275:                    OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
-4277:                    THEN '' ELSE lifecycle_evidence_candidates.reviewer END,
-4279:                reviewed_at=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-4281:                    OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-4283:                    OR lifecycle_evidence_candidates.related_security_code IS NOT excluded.related_security_code
-4285:                    OR lifecycle_evidence_candidates.exchange IS NOT excluded.exchange
-4287:                    OR lifecycle_evidence_candidates.event_type IS NOT excluded.event_type
-4289:                    OR lifecycle_evidence_candidates.action_type IS NOT excluded.action_type
-4291:                    OR lifecycle_evidence_candidates.relationship_type IS NOT excluded.relationship_type
-4293:                    OR lifecycle_evidence_candidates.event_date IS NOT excluded.event_date
-4295:                    OR lifecycle_evidence_candidates.date_status IS NOT excluded.date_status
-4297:                    OR lifecycle_evidence_candidates.source_name IS NOT excluded.source_name
-4299:                    OR lifecycle_evidence_candidates.source_title IS NOT excluded.source_title
-4301:                    OR lifecycle_evidence_candidates.source_url IS NOT excluded.source_url
-4303:                    OR lifecycle_evidence_candidates.source_published_at IS NOT excluded.source_published_at
-4305:                    OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
-4307:                    OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
-4309:                    OR lifecycle_evidence_candidates.payload_json IS NOT excluded.payload_json
-4311:                    OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
-4313:                    THEN '' ELSE lifecycle_evidence_candidates.reviewed_at END,
-4315:                review_notes=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-4317:                    OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-4319:                    OR lifecycle_evidence_candidates.related_security_code IS NOT excluded.related_security_code
-4321:                    OR lifecycle_evidence_candidates.exchange IS NOT excluded.exchange
-4323:                    OR lifecycle_evidence_candidates.event_type IS NOT excluded.event_type
-4325:                    OR lifecycle_evidence_candidates.action_type IS NOT excluded.action_type
-4327:                    OR lifecycle_evidence_candidates.relationship_type IS NOT excluded.relationship_type
-4329:                    OR lifecycle_evidence_candidates.event_date IS NOT excluded.event_date
-4331:                    OR lifecycle_evidence_candidates.date_status IS NOT excluded.date_status
-4333:                    OR lifecycle_evidence_candidates.source_name IS NOT excluded.source_name
-4335:                    OR lifecycle_evidence_candidates.source_title IS NOT excluded.source_title
-4337:                    OR lifecycle_evidence_candidates.source_url IS NOT excluded.source_url
-4339:                    OR lifecycle_evidence_candidates.source_published_at IS NOT excluded.source_published_at
-4341:                    OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
-4343:                    OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
-4345:                    OR lifecycle_evidence_candidates.payload_json IS NOT excluded.payload_json
-4347:                    OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
-4349:                    THEN '' ELSE lifecycle_evidence_candidates.review_notes END,
-4361:    def list_lifecycle_evidence_candidates(
-4413:                "SELECT * FROM lifecycle_evidence_candidates" + where +
-4479:                """UPDATE lifecycle_evidence_candidates SET review_status=?,reviewer=?,
-4637:            lifecycle_saved = self.save_lifecycle_evidence_candidates(
-4647:                ("lifecycle_evidence_candidates", "candidate_id", lifecycle_ids),
-4683:                ("lifecycle_evidence_candidates", "candidate_id", lifecycle_ids),
+===== A4. 候选审核实现 =====
+4427:    def review_lifecycle_evidence_candidate(
+4428-
+4429-        self, candidate_id: str, *, review_status: str, reviewer: str,
+4430-
+4431-        reviewed_at: str, review_notes: str = "",
+4432-
+4433-    ) -> None:
+4434-
+4435-        """只更新候选线索审核结果；verified 不等于自动晋升为正式事实。"""
+4436-
+4437-        self._validate_enum(
+4438-
+4439-            review_status, {"pending", "verified", "rejected", "needs_more_evidence"},
+4440-
+4441-            "review_status",
+4442-
+4443-        )
+4444-
+4445-        if not candidate_id or not reviewer.strip() or not reviewed_at.strip():
+4446-
+4447-            raise ValueError("candidate_id、审核人和审核时间不能为空")
+4448-
+4449-        with self.connect() as connection:
+4450-
+4451-            linked = connection.execute(
+4452-
+4453-                """SELECT 1 FROM security_lifecycle_event_evidence
+4454-
+4455-                WHERE candidate_id=?
+4456-
+4457-                UNION ALL
+4458-
+4459-                SELECT 1 FROM security_relationship_evidence
+4460-
+4461-                WHERE candidate_id=?
+4462-
+4463-                UNION ALL
+4464-
+4465-                SELECT 1 FROM corporate_action_evidence
+4466-
+4467-                WHERE candidate_id=? LIMIT 1""",
+4468-
+4469-                (candidate_id, candidate_id, candidate_id),
+4470-
+4471-            ).fetchone()
+4472-
+4473-            if linked and review_status != "verified":
+4474-
+4475-                raise ValueError("已被正式生命周期事件引用的证据候选不得降级或撤销verified状态")
+4476-
+4477-            cursor = connection.execute(
+4478-
+4479-                """UPDATE lifecycle_evidence_candidates SET review_status=?,reviewer=?,
+4480-
+4481-                reviewed_at=?,review_notes=?,updated_at=CURRENT_TIMESTAMP
+4482-
+4483-                WHERE candidate_id=?""",
+4484-
+4485-                (review_status, reviewer.strip(), reviewed_at.strip(), review_notes, candidate_id),
+4486-
+4487-            )
+4488-
+4489-            if cursor.rowcount != 1:
+4490-
+4491-                raise ValueError(f"生命周期证据候选不存在: {candidate_id}")
+4492-
+4493-
+4494-
+4495-    def save_neeq_issuer_identity_candidates(
+4496-
+4497-        self, candidates: Iterable[dict], *, connection: sqlite3.Connection | None = None,
+4498-
+4499-    ) -> int:
+4500-
+4501-        """保存NEEQ公告元数据身份候选；即使审核为verified也不自动创建发行人主档。"""
+4502-
+4503-        rows = []
+4504-
+4505-        for item in candidates:
+4506-
+4507-            candidate_id = str(item.get("identity_candidate_id") or "").strip()
+4508-
+4509-            company_code = str(item.get("company_code") or "").strip()
+4510-
+4511-            company_name = str(item.get("company_name") or "").strip()
+4512-
+4513-            attachment_url = str(item.get("attachment_url") or "").strip()
+4514-
+4515-            metadata_source_url = str(item.get("metadata_source_url") or "").strip()
+4516-
+4517-            response_hash = str(item.get("metadata_response_sha256") or "").lower().strip()
+4518-
+4519-            retrieved_at = str(item.get("retrieved_at") or "").strip()
+4520-
+4521-            if not candidate_id or len(company_code) != 6 or not company_code.isdigit():
+4522-
+4523-                raise ValueError("身份候选必须提供候选ID和六位数字company_code")
+4524-
+4525-            if not company_name or not attachment_url.startswith("https://") or not metadata_source_url.startswith("https://"):
+4526-
+4527-                raise ValueError("身份候选必须提供企业名称和HTTPS附件/元数据来源URL")
+4528-
+4529-            if len(response_hash) != 64 or any(ch not in "0123456789abcdef" for ch in response_hash):
+4530-
+4531-                raise ValueError("metadata_response_sha256 必须是64位十六进制SHA-256")
+4532-
+4533-            if not retrieved_at:
+4534-
+4535-                raise ValueError("retrieved_at 不能为空")
+4536-
+4537-            raw_record = item.get("raw_record", {})
+4538-
+4539-            if not isinstance(raw_record, dict):
+4540-
+4541-                raise ValueError("raw_record 必须是对象")
+4542-
+4543-            rows.append((
+4544-
+4545-                candidate_id, company_code, company_name,
+4546-
+4547-                str(item.get("disclosure_title") or ""),
+4548-
+4549-                str(item.get("publish_date") or ""), attachment_url,
+4550-
+4551-                metadata_source_url, response_hash, retrieved_at,
+4552-
+4553-                json.dumps(raw_record, ensure_ascii=False, sort_keys=True),
+4554-
+4555-            ))
+4556-
+4557-        with self._connection_scope(connection) as connection:
+4558-
+4559-            connection.executemany(
+4560-
+4561-                """INSERT INTO neeq_issuer_identity_candidates
+4562-
+4563-                (identity_candidate_id,company_code,company_name,disclosure_title,publish_date,
+4564-
+4565-                 attachment_url,metadata_source_url,metadata_response_sha256,retrieved_at,raw_record_json)
+4566-
+4567-                VALUES(?,?,?,?,?,?,?,?,?,?)
+4568-
+4569-                ON CONFLICT(identity_candidate_id) DO UPDATE SET
+4570-
+4571-                company_code=excluded.company_code,company_name=excluded.company_name,
+4572-
+4573-                disclosure_title=excluded.disclosure_title,publish_date=excluded.publish_date,
+4574-
+4575-                attachment_url=excluded.attachment_url,metadata_source_url=excluded.metadata_source_url,
+4576-
+4577-                metadata_response_sha256=excluded.metadata_response_sha256,
+4578-
+4579-                retrieved_at=excluded.retrieved_at,raw_record_json=excluded.raw_record_json,
+4580-
+4581-                review_status=CASE WHEN neeq_issuer_identity_candidates.metadata_response_sha256
+4582-
+4583-                    <> excluded.metadata_response_sha256 THEN 'pending'
+4584-
+4585-                    ELSE neeq_issuer_identity_candidates.review_status END,
+4586-
+4587-                reviewer=CASE WHEN neeq_issuer_identity_candidates.metadata_response_sha256
+4588-
+4589-                    <> excluded.metadata_response_sha256 THEN '' ELSE neeq_issuer_identity_candidates.reviewer END,
+4590-
+4591-                reviewed_at=CASE WHEN neeq_issuer_identity_candidates.metadata_response_sha256
+4592-
+4593-                    <> excluded.metadata_response_sha256 THEN '' ELSE neeq_issuer_identity_candidates.reviewed_at END,
+4594-
+4595-                review_notes=CASE WHEN neeq_issuer_identity_candidates.metadata_response_sha256
+4596-
+4597-                    <> excluded.metadata_response_sha256 THEN '' ELSE neeq_issuer_identity_candidates.review_notes END,
+4598-
+4599-                updated_at=CURRENT_TIMESTAMP""", rows)
+4600-
+4601-        return len(rows)
+4602-
+4603-
+4604-
+4605-    def save_neeq_lifecycle_candidate_batch(
+4606-
+4607-        self, identity_candidates: Iterable[dict],
+4608-
+4609-        lifecycle_candidates: Iterable[dict],
+4610-
+4611-    ) -> dict[str, int | bool]:
+4612-
+4613-        """Atomically persist both NEEQ review queues and verify committed rows by ID."""
+4614-
+4615-        identity_rows = list(identity_candidates)
+4616-
+4617-        lifecycle_rows = list(lifecycle_candidates)
+4618-
+4619-        identity_ids = [str(row.get("identity_candidate_id") or "").strip() for row in identity_rows]
+4620-
+4621-        lifecycle_ids = [str(row.get("candidate_id") or "").strip() for row in lifecycle_rows]
+4622-
+4623-        if any(not value for value in identity_ids + lifecycle_ids):
+4624-
+4625-            raise ValueError("NEEQ候选批次中的候选ID不得为空")
+4626-
+4627-
+4628-
+4629-        with self.connect() as connection:
+4630-
+4631-            identity_saved = self.save_neeq_issuer_identity_candidates(
+4632-
+4633-                identity_rows, connection=connection,
+4634-
+4635-            )
+4636-
+4637-            lifecycle_saved = self.save_lifecycle_evidence_candidates(
+4638-
+4639-                lifecycle_rows, connection=connection,
+4640-
+4641-            )
+4642-
+4643-            for table, column, expected_ids in (
+4644-
+4645-                ("neeq_issuer_identity_candidates", "identity_candidate_id", identity_ids),
+4646-
+4647-                ("lifecycle_evidence_candidates", "candidate_id", lifecycle_ids),
 
 pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
-$ echo "===== 1. Runner 扫描执行位置 ====="
-grep -n -B 15 -A 35 -E \
-  'MarketRadar|run_once|scan|opportunity' \
+$ echo "===== B1. TradingStatusEvidence 和 Result ====="
+sed -n '1,220p' \
+  trendradar/market_data/trading_status.py
+
+echo
+echo "===== B2. Evaluator 完整实现 ====="
+sed -n '220,620p' \
+  trendradar/market_data/trading_status.py
+
+echo
+echo "===== B3. TradingStatus 测试目录和测试方法 ====="
+grep -n -E \
+  '^class |^    def test_' \
+  tests/market_data/test_trading_status.py
+
+echo
+echo "===== B4. 全仓库状态型证据来源线索 ====="
+grep -R -n -i -E \
+  'trade_status|trading_status|交易状态|正常交易|交易中|停牌状态|status.*security|security.*status' \
+  trendradar/market_data --include='*.py' \
+  | grep -v '__pycache__' || true
+===== B1. TradingStatusEvidence 和 Result =====
+"""Independent intraday trading-status evaluation."""
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+
+_ALLOWED_LEVELS = {"P0": 0, "P1": 1, "P2": 2}
+_SUPPORTED_EVENTS = {"suspension", "trading", "resumption"}
+
+
+@dataclass(frozen=True)
+class TradingStatusEvidence:
+    security_code: str
+    source: str
+    evidence_level: str
+    event_type: str
+    effective_from: str
+    effective_until: str
+    event_status: str
+    source_published_at: str
+    retrieved_at: str
+    raw_payload: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class TradingStatusResult:
+    security_code: str
+    status: str
+    evaluated_at: str
+    exclusion_reason: str | None = None
+    conflict_detected: bool = False
+    evidence: tuple[TradingStatusEvidence, ...] = ()
+
+
+def _parse_aware_datetime(value: str) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return None
+    return parsed
+
+
+class TradingStatusEvaluator:
+    """Evaluate a security's status at a timezone-aware point in time."""
+
+    def evaluate(
+        self,
+        *,
+        security_code: str,
+        evaluated_at: str,
+        evidences: list[TradingStatusEvidence],
+        listing_status: str = "active",
+    ) -> TradingStatusResult:
+        evaluated = _parse_aware_datetime(evaluated_at)
+        if evaluated is None:
+            raise ValueError("evaluated_at 必须是带时区的 ISO 8601 时间")
+        if not isinstance(security_code, str) or not security_code.strip():
+            raise ValueError("security_code 不能为空")
+        if not isinstance(evidences, (list, tuple)):
+            raise TypeError("evidences 必须是列表或元组")
+
+        def result(status, reason=None, conflict=False, selected=()):
+            return TradingStatusResult(
+                security_code=security_code,
+                status=status,
+                evaluated_at=evaluated_at,
+                exclusion_reason=reason,
+                conflict_detected=conflict,
+                evidence=tuple(selected),
+            )
+
+        if listing_status in {"not_yet_listed", "pending"}:
+            return result("not_yet_listed", "security_not_yet_listed")
+        if listing_status in {"delisted", "terminated"}:
+            return result("delisted", "security_delisted")
+
+        if listing_status != "active":
+            return result("unknown", "trading_status_unknown")
+
+        eligible = []
+
+        for item in evidences:
+            if not isinstance(item, TradingStatusEvidence):
+                raise TypeError("evidences 中的每项必须是 TradingStatusEvidence")
+            if item.security_code != security_code:
+                continue
+            if item.evidence_level not in _ALLOWED_LEVELS:
+                continue
+            if item.event_type not in _SUPPORTED_EVENTS:
+                continue
+            if item.event_status != "active":
+                continue
+
+            published = _parse_aware_datetime(item.source_published_at)
+            if published is None or published > evaluated:
+                continue
+
+            retrieved = _parse_aware_datetime(item.retrieved_at)
+            if retrieved is None or retrieved > evaluated:
+                continue
+
+            start = _parse_aware_datetime(item.effective_from)
+            end = _parse_aware_datetime(item.effective_until)
+            if start is None or end is None or end < start:
+                continue
+            if not (start <= evaluated <= end):
+                continue
+
+            event_result = (
+                "suspended"
+                if item.event_type == "suspension"
+                else "trading"
+            )
+            eligible.append((item, event_result, published, start))
+
+        if not eligible:
+            return result("unknown", "trading_status_unknown")
+
+        best_level = min(
+            _ALLOWED_LEVELS[item.evidence_level]
+            for item, _, _, _ in eligible
+        )
+        highest = [
+            entry
+            for entry in eligible
+            if _ALLOWED_LEVELS[entry[0].evidence_level] == best_level
+        ]
+
+        statuses = {status for _, status, _, _ in highest}
+        selected = tuple(item for item, _, _, _ in highest)
+
+        if len(statuses) != 1:
+            latest_published = max(
+                published for _, _, published, _ in highest
+            )
+            latest_entries = [
+                entry for entry in highest
+                if entry[2] == latest_published
+            ]
+            latest_statuses = {
+                status for _, status, _, _ in latest_entries
+            }
+
+            resolved_status = None
+
+            if len(latest_statuses) == 1:
+                candidate_status = next(iter(latest_statuses))
+                latest_effective_from = max(
+                    start for _, _, _, start in latest_entries
+                )
+                opposite_entries = [
+                    entry for entry in highest
+                    if entry[1] != candidate_status
+                ]
+
+                if opposite_entries and all(
+                    published < latest_published
+                    and start < latest_effective_from
+                    for _, _, published, start in opposite_entries
+                ):
+                    resolved_status = candidate_status
+
+            if resolved_status is None:
+                return result(
+                    "unknown",
+                    "trading_status_conflict",
+                    conflict=True,
+                    selected=selected,
+                )
+
+            status = resolved_status
+        else:
+            status = next(iter(statuses))
+        reason = (
+            "trading_status_suspended"
+            if status == "suspended"
+            else None
+        )
+        return result(status, reason, selected=selected)
+
+===== B2. Evaluator 完整实现 =====
+
+===== B3. TradingStatus 测试目录和测试方法 =====
+11:class TradingStatusEvaluatorTests(unittest.TestCase):
+48:    def test_no_evidence_returns_unknown(self):
+53:    def test_p0_confirms_normal_trading(self):
+65:    def test_p0_confirms_suspension(self):
+77:    def test_active_all_day_exchange_announcement_confirms_suspension(self):
+86:    def test_afternoon_suspension_is_effective_at_1433(self):
+95:    def test_future_suspension_does_not_apply_early(self):
+105:    def test_cancelled_suspension_does_not_apply(self):
+110:    def test_third_party_evidence_cannot_confirm_suspension(self):
+118:    def test_official_quote_hint_cannot_confirm_suspension_alone(self):
+127:    def test_expired_suspension_does_not_confirm_current_suspension(self):
+137:    def test_same_level_conflicting_evidence_returns_unknown(self):
+149:    def test_higher_level_evidence_takes_precedence(self):
+166:    def test_incomplete_suspension_end_time_returns_unknown(self):
+174:    def test_not_yet_listed_security_is_excluded(self):
+182:    def test_delisted_security_is_excluded(self):
+191:    def test_s16_active_resumption_confirms_normal_trading(self):
+201:    def test_s17_future_resumption_does_not_confirm_trading_early(self):
+212:    def test_s18_suspension_is_effective_at_exact_start_time(self):
+220:    def test_s19_suspension_is_effective_at_exact_end_time(self):
+228:    def test_s20_evidence_for_another_security_is_ignored(self):
+238:    def test_s21_evaluated_at_without_timezone_is_rejected(self):
+246:    def test_s22_invalid_evidence_time_cannot_confirm_status(self):
+255:    def test_s23_unknown_evidence_level_cannot_confirm_trading(self):
+264:    def test_s24_unknown_listing_status_cannot_confirm_trading(self):
+277:    def test_s25_same_level_suspension_and_resumption_conflict_returns_unknown(self):
+293:    def test_s26_suspended_listing_status_cannot_be_overridden_by_p0_trading(self):
+307:    def test_s27_official_resumption_ends_prior_suspension(self):
+334:    def test_s28_future_resumption_keeps_current_suspension(self):
+355:    def test_s30_evidence_published_after_evaluation_is_not_used(self):
+373:    def test_s31_adjacent_suspensions_use_the_event_covering_evaluation_time(self):
+392:    def test_s32_date_only_effective_time_cannot_confirm_resumption(self):
+405:    def test_s33_newer_suspension_after_resumption_takes_effect(self):
+432:    def test_s34_same_publication_time_conflict_returns_unknown(self):
+457:    def test_s35_lower_level_resumption_cannot_override_official_suspension(self):
+478:    def test_s36_late_retrieval_is_excluded_from_realtime_decision(self):
+500:    def test_s37_different_sources_with_same_time_conflict_return_unknown(self):
+528:    def test_s38_missing_retrieved_at_is_excluded(self):
+541:    def test_s39_invalid_retrieved_at_is_excluded(self):
+554:    def test_s40_timezone_naive_retrieved_at_is_excluded(self):
+567:    def test_s41_retrieved_after_evaluation_is_excluded(self):
+580:    def test_s42_retrieved_exactly_at_evaluation_is_accepted(self):
+
+===== B4. 全仓库状态型证据来源线索 =====
+trendradar/market_data/market_radar.py:151:        quality_status = "success" if len(candidates) == eligible_security_count else "partial"
+trendradar/market_data/neeq_followup_evidence_tracker.py:63:            unlinked.append({"input_record": row, "link_status": "rejected_missing_security_code"})
+trendradar/market_data/neeq_followup_evidence_tracker.py:72:            unlinked.append({"input_record": row, "link_status": "no_matching_security_notice_case"})
+trendradar/market_data/neeq_historical_evidence_register.py:70:        "category": "trading_status_event",
+trendradar/market_data/neeq_historical_evidence_register.py:75:        "category": "trading_status_event",
+trendradar/market_data/neeq_historical_evidence_register.py:80:        "category": "trading_status_event",
+trendradar/market_data/neeq_historical_evidence_register.py:85:        "category": "trading_status_event",
+trendradar/market_data/neeq_historical_evidence_register.py:87:        "evidence_guidance": "需要交易场所交易状态或可核验交易记录；不得与暂停日或终止挂牌生效日混同。",
+trendradar/market_data/neeq_historical_evidence_register.py:189:            unlinked.append({"input_record": row, "link_status": "no_matching_security_notice_task"})
+trendradar/market_data/opportunity_market_observations.py:57:        freshness_by_code[item.security_code] = item.status
+trendradar/market_data/relation_store.py:47:            conn.execute("CREATE INDEX IF NOT EXISTS idx_relation_cn ON cross_market_map(cn_security_code,status)")
+trendradar/market_data/relation_store.py:77:                (us_entity,us_ticker,cn_security_code,sector_code,mapping_type,direction,confidence,evidence,source,source_url,status)
+trendradar/market_data/result_store.py:140:                run_id, c.security.code, c.tier, float(c.score), c.causal_status,
+trendradar/market_data/result_store.py:149:                (status, len(candidates), len(pushed.intersection({c.security.code for c in candidates})),
+trendradar/market_data/security_master.py:39:            security.listing_status != "active"
+trendradar/market_data/security_master.py:61:            listing_status=security.listing_status,
+trendradar/market_data/security_master_provider.py:254:                raise SecurityMasterSourceError(f"上市状态不合法: {code}/{status}")
+trendradar/market_data/storage.py:723:                    """UPDATE security_master SET listing_status='unknown',
+trendradar/market_data/storage.py:1279:                """INSERT INTO security_master(code,name,exchange,listing_status,risk_flag)
+trendradar/market_data/storage.py:1299:                    WHEN security_master.listing_status='delisted'
+trendradar/market_data/storage.py:1301:                    THEN security_master.listing_status
+trendradar/market_data/storage.py:1305:                        OR security_master.listing_status_source<>''
+trendradar/market_data/storage.py:1307:                    THEN security_master.listing_status
+trendradar/market_data/storage.py:1445:                        "SELECT listing_status FROM security_master WHERE code=? AND exchange=?",
+trendradar/market_data/storage.py:1485:                        """UPDATE security_master SET listing_status=?,
+trendradar/market_data/storage.py:1501:                    "SELECT code, listing_status FROM security_master WHERE exchange=?",
+trendradar/market_data/storage.py:1549:                            """UPDATE security_master SET listing_status='unknown',
+trendradar/market_data/trading_status.py:49:    """Evaluate a security's status at a timezone-aware point in time."""
+trendradar/market_data/trading_status.py:83:            return result("unknown", "trading_status_unknown")
+trendradar/market_data/trading_status.py:122:            return result("unknown", "trading_status_unknown")
+trendradar/market_data/trading_status.py:171:                    "trading_status_conflict",
+trendradar/market_data/trading_status.py:180:            "trading_status_suspended"
+
+pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
+$ echo "===== C1. RadarResultStore 定义 ====="
+grep -n -E \
+  '^class RadarResultStore|^    def |^def ' \
+  trendradar/market_data/result_store.py
+
+echo
+echo "===== C2. RadarResultStore 完整实现 ====="
+sed -n '1,620p' \
+  trendradar/market_data/result_store.py
+
+echo
+echo "===== C3. 扫描运行表结构 ====="
+grep -n -B 10 -A 120 \
+  'CREATE TABLE.*radar_runs' \
+  trendradar/market_data/storage.py
+
+echo
+echo "===== C4. 机会结果表结构 ====="
+grep -n -B 10 -A 120 \
+  'CREATE TABLE.*radar_candidates' \
+  trendradar/market_data/storage.py
+===== C1. RadarResultStore 定义 =====
+13:class RadarResultStore:
+16:    def __init__(self, db_path: str = "output/market/market.db"):
+63:    def connect(self) -> Iterator[sqlite3.Connection]:
+77:    def start_run(
+112:    def _evidence_json(candidate: Candidate) -> str:
+124:    def finish_run(self, run_id: int, candidates: Sequence[Candidate], *, status: str,
+152:    def get_run(self, run_id: int) -> dict:
+161:    def get_latest_run(self) -> dict | None:
+
+===== C2. RadarResultStore 完整实现 =====
+# 本文件持久化市场雷达每次运行的状态、全量排序候选、评分证据与推送标记，供历史复盘和质量评估使用。
+"""SQLite persistence for radar runs and complete candidate snapshots."""
+
+import json
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Iterator, Sequence
+
+from trendradar.market_data.models import Candidate
+
+
+class RadarResultStore:
+    """Persist run metadata and all ranked candidates, not only push selections."""
+
+    def __init__(self, db_path: str = "output/market/market.db"):
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        with self.connect() as conn:
+            conn.execute("""CREATE TABLE IF NOT EXISTS radar_runs (
+                run_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                run_at TEXT NOT NULL,
+                run_type TEXT NOT NULL DEFAULT 'snapshot' CHECK(run_type IN ('snapshot','intraday','backfill','manual','scheduled')),
+                status TEXT NOT NULL DEFAULT 'started' CHECK(status IN ('started','success','partial','failed')),
+                candidate_count INTEGER NOT NULL DEFAULT 0,
+                pushed_count INTEGER NOT NULL DEFAULT 0,
+                source_status TEXT NOT NULL DEFAULT '',
+                quote_source TEXT NOT NULL DEFAULT '',
+                quote_data_at TEXT NOT NULL DEFAULT '',
+                duration_ms INTEGER NOT NULL DEFAULT 0 CHECK(duration_ms >= 0),
+                notes TEXT NOT NULL DEFAULT ''
+            )""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS radar_candidates (
+                run_id INTEGER NOT NULL,
+                code TEXT NOT NULL,
+                tier TEXT NOT NULL CHECK(tier IN ('A','B','C')),
+                score REAL NOT NULL DEFAULT 0,
+                causal_status TEXT NOT NULL DEFAULT 'unverified',
+                reasons TEXT NOT NULL DEFAULT '',
+                evidence_json TEXT NOT NULL DEFAULT '[]',
+                quote_timestamp TEXT NOT NULL DEFAULT '',
+                quote_source_timestamp TEXT NOT NULL DEFAULT '',
+                quote_timestamp_quality TEXT NOT NULL DEFAULT 'legacy_unknown',
+                pushed INTEGER NOT NULL DEFAULT 0 CHECK(pushed IN (0,1)),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(run_id,code),
+                FOREIGN KEY(run_id) REFERENCES radar_runs(run_id) ON DELETE CASCADE
+            )""")
+            columns = {row["name"] for row in conn.execute("PRAGMA table_info(radar_candidates)")}
+            if "quote_source_timestamp" not in columns:
+                conn.execute(
+                    "ALTER TABLE radar_candidates ADD COLUMN quote_source_timestamp TEXT NOT NULL DEFAULT ''"
+                )
+            if "quote_timestamp_quality" not in columns:
+                conn.execute(
+                    "ALTER TABLE radar_candidates ADD COLUMN quote_timestamp_quality TEXT NOT NULL DEFAULT 'legacy_unknown'"
+                )
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_radar_runs_time_status ON radar_runs(run_at DESC,status)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_radar_candidates_code_run ON radar_candidates(code,run_id DESC)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_radar_candidates_run_score ON radar_candidates(run_id,score DESC)")
+
+    @contextmanager
+    def connect(self) -> Iterator[sqlite3.Connection]:
+        conn = sqlite3.connect(str(self.db_path), timeout=20)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA busy_timeout=20000")
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def start_run(
+        self,
+        run_at: str,
+        run_type: str = "snapshot",
+        notes: str = "",
+    ) -> int:
+        valid_run_types = {
+            "snapshot",
+            "intraday",
+            "backfill",
+            "manual",
+            "scheduled",
+        }
+
+        if not run_at.strip() or run_type not in valid_run_types:
+            raise ValueError("run_at and a valid run_type are required")
+
+        with self.connect() as conn:
+            row = conn.execute(
+                """
+                INSERT INTO radar_runs(
+                    run_at,
+                    run_type,
+                    status,
+                    notes
+                )
+                VALUES (?, ?, 'started', ?)
+                RETURNING run_id
+                """,
+                (run_at.strip(), run_type, notes.strip()),
+            ).fetchone()
+
+            return int(row["run_id"])
+
+    @staticmethod
+    def _evidence_json(candidate: Candidate) -> str:
+        return json.dumps([{
+            "target_code": item.target_code,
+            "mapping_type": item.mapping_type,
+            "confidence": item.confidence,
+            "evidence": item.evidence,
+            "source": item.source,
+            "source_url": item.source_url,
+            "direction": item.direction,
+            "verified": item.verified,
+        } for item in candidate.evidence], ensure_ascii=False, separators=(",", ":"))
+
+    def finish_run(self, run_id: int, candidates: Sequence[Candidate], *, status: str,
+                   pushed_codes: Sequence[str] = (), source_status: str = "",
+                   quote_source: str = "", quote_data_at: str = "", duration_ms: int = 0,
+                   notes: str = "") -> None:
+        if status not in {"success", "partial", "failed"} or duration_ms < 0:
+            raise ValueError("invalid run status or duration")
+        pushed = set(pushed_codes)
+        with self.connect() as conn:
+            exists = conn.execute("SELECT run_id FROM radar_runs WHERE run_id=?", (run_id,)).fetchone()
+            if exists is None:
+                raise LookupError(f"radar run {run_id} not found")
+            conn.execute("DELETE FROM radar_candidates WHERE run_id=?", (run_id,))
+            conn.executemany("""INSERT INTO radar_candidates
+                (run_id,code,tier,score,causal_status,reasons,evidence_json,quote_timestamp,
+                 quote_source_timestamp,quote_timestamp_quality,pushed)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?)""", [(
+                run_id, c.security.code, c.tier, float(c.score), c.causal_status,
+                " | ".join(c.reasons), self._evidence_json(c),
+                c.quote.timestamp if c.quote else "",
+                c.quote.source_timestamp if c.quote else "",
+                c.quote.timestamp_quality if c.quote else "legacy_unknown",
+                int(c.security.code in pushed),
+            ) for c in candidates])
+            conn.execute("""UPDATE radar_runs SET status=?,candidate_count=?,pushed_count=?,source_status=?,
+                quote_source=?,quote_data_at=?,duration_ms=?,notes=? WHERE run_id=?""",
+                (status, len(candidates), len(pushed.intersection({c.security.code for c in candidates})),
+                 source_status, quote_source, quote_data_at, duration_ms, notes, run_id))
+
+    def get_run(self, run_id: int) -> dict:
+        with self.connect() as conn:
+            run = conn.execute("SELECT * FROM radar_runs WHERE run_id=?", (run_id,)).fetchone()
+            if run is None:
+                raise LookupError(f"radar run {run_id} not found")
+            candidates = conn.execute("SELECT * FROM radar_candidates WHERE run_id=? ORDER BY score DESC,code",
+                                     (run_id,)).fetchall()
+        return {"run": dict(run), "candidates": [dict(row) for row in candidates]}
+
+    def get_latest_run(self) -> dict | None:
+        """Return the most recently created radar run and its candidates."""
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT run_id FROM radar_runs ORDER BY run_id DESC LIMIT 1"
+            ).fetchone()
+
+        if row is None:
+            return None
+
+        return self.get_run(int(row["run_id"]))
+===== C3. 扫描运行表结构 =====
+559-                """
+560-
+561-            )
+562-
+563-        ]
+564-
+565-
+566-
+567-        connection.execute("""
+568-
+569:            CREATE TABLE radar_runs_v19 (
+570-
+571-                run_id INTEGER PRIMARY KEY AUTOINCREMENT,
+572-
+573-                run_at TEXT NOT NULL,
+574-
+575-                run_type TEXT NOT NULL DEFAULT 'snapshot'
+576-
+577-                    CHECK (run_type IN (
+578-
+579-                        'snapshot','intraday','backfill','manual','scheduled'
+580-
+581-                    )),
+582-
+583-                status TEXT NOT NULL DEFAULT 'started'
+584-
+585-                    CHECK (status IN ('started','success','partial','failed')),
+586-
+587-                candidate_count INTEGER NOT NULL DEFAULT 0,
+588-
+589-                pushed_count INTEGER NOT NULL DEFAULT 0,
+590-
+591-                source_status TEXT NOT NULL DEFAULT '',
+592-
+593-                quote_source TEXT NOT NULL DEFAULT '',
+594-
+595-                quote_data_at TEXT NOT NULL DEFAULT '',
+596-
+597-                duration_ms INTEGER NOT NULL DEFAULT 0 CHECK (duration_ms >= 0),
+598-
+599-                notes TEXT NOT NULL DEFAULT ''
+600-
+601-            )
+602-
+603-        """)
+604-
+605-
+606-
+607-        columns = (
+608-
+609-            "run_id, run_at, run_type, status, candidate_count, pushed_count, "
+610-
+611-            "source_status, quote_source, quote_data_at, duration_ms, notes"
+612-
+613-        )
+614-
+615-        connection.execute(
+616-
+617-            f"INSERT INTO radar_runs_v19 ({columns}) "
+618-
+619-            f"SELECT {columns} FROM radar_runs"
+620-
+621-        )
+622-
+623-
+624-
+625-        # 不重命名旧父表，避免 SQLite 自动改写子表外键目标。
+626-
+627-        connection.execute("DROP TABLE radar_runs")
+628-
+629-        connection.execute(
+630-
+631-            "ALTER TABLE radar_runs_v19 RENAME TO radar_runs"
+632-
+633-        )
+634-
+635-
+636-
+637-        for index_sql in indexes:
+638-
+639-            connection.execute(index_sql)
+640-
+641-
+642-
+643-        return True
+644-
+645-
+646-
+647-    @staticmethod
+648-    def _migrate_trading_calendar_v21(connection: sqlite3.Connection) -> None:
+649-        """Add raw official response storage to existing v20 calendar snapshots."""
+650-        exists = connection.execute(
+651-            "SELECT 1 FROM sqlite_master "
+652-            "WHERE type='table' AND name='trading_calendar_snapshots'"
+653-        ).fetchone()
+654-        if not exists:
+655-            return
+656-
+657-        columns = {
+658-            row["name"]
+659-            for row in connection.execute(
+660-                "PRAGMA table_info(trading_calendar_snapshots)"
+661-            ).fetchall()
+662-        }
+663-        if "raw_response" not in columns:
+664-            connection.execute(
+665-                "ALTER TABLE trading_calendar_snapshots "
+666-                "ADD COLUMN raw_response BLOB"
+667-            )
+668-
+669-    def _initialize(self) -> None:
+670-
+671-        schema_path = Path(__file__).resolve().parent.parent / "storage" / "market_schema.sql"
+672-
+673-        schema_script = schema_path.read_text(encoding="utf-8")
+674-
+675-
+676-
+677-        with self.connect() as connection:
+678-
+679-            # 必须在事务开始前关闭外键，避免重建父表触发级联删除。
+680-
+681-            connection.execute("PRAGMA foreign_keys=OFF")
+682-
+683-            try:
+684-
+685-                connection.execute("BEGIN IMMEDIATE")
+686-
+687-
+688-
+689-                self._migrate_corporate_action_trigger_v17(connection)
+
+===== C4. 机会结果表结构 =====
+
+pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
+$ echo "===== D1. Runner 初始化 ====="
+sed -n '1,180p' \
   trendradar/market_data/runner.py
 
 echo
-echo "===== 2. Workflow 扫描执行位置 ====="
-grep -n -B 15 -A 40 -E \
-  'MarketRadar|scan|opportunity|QuoteFetcher' \
+echo "===== D2. Workflow 初始化 ====="
+sed -n '330,460p' \
   trendradar/market_data/workflow.py
 
 echo
-echo "===== 3. 机会结果及排除原因字段 ====="
+echo "===== D3. 两个入口的 MarketRadar 构造 ====="
+grep -n -B 25 -A 35 \
+  'MarketRadar(' \
+  trendradar/market_data/runner.py \
+  trendradar/market_data/workflow.py
+
+echo
+echo "===== D4. 数据库生命周期和 Storage 初始化 ====="
 grep -R -n -E \
-  'exclusion_reason|excluded_reason|scan_result|opportunity_score|eligible_securities|excluded_securities' \
+  'MarketDatabaseLifecycle|MarketStorage\\(|RadarResultStore\\(' \
+  trendradar/market_data/runner.py \
+  trendradar/market_data/workflow.py \
   trendradar/market_data --include='*.py' \
   | grep -v '__pycache__' || true
-===== 1. Runner 扫描执行位置 =====
-1:"""Runnable entry point for one complete market-opportunity radar scan.
-2-
-3-Run with:
-4-    python -m trendradar.market_data.runner
-5-    python -m trendradar.market_data.runner --refresh-universe
-6-"""
-7-from __future__ import annotations
-8-
-9-import argparse
-10-import json
-11-from datetime import datetime
-12-from zoneinfo import ZoneInfo
-13-from pathlib import Path
-14-from typing import Sequence
-15-_SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")
-16-
-17-from trendradar.market_data.macro_event_fetcher import MacroEventFetcher
-18:from trendradar.market_data.market_radar import MarketRadar
-19-from trendradar.market_data.models import MarketEvent
-20-from trendradar.market_data.quote_fetcher import EastmoneyBatchQuoteProvider, QuoteFetcher
-21-from trendradar.market_data.relation_store import CrossMarketRelationStore
-22-from trendradar.market_data.result_store import RadarResultStore
-23-from trendradar.market_data.security_master_provider import (
-24-    DataSourceStatusRecordingError,
-25-    EastmoneySecurityMasterProvider,
-26-    SecurityMasterUpdater,
-27-)
-28-from trendradar.market_data.storage import MarketStorage
-29-from trendradar.market_data.database_lifecycle import (
-30-    MarketDatabaseLifecycle,
-31-)
-32-from trendradar.market_data.us_event_fetcher import USEventFetcher
-33-from trendradar.market_data.listing_status_provider import (
-34-    ExchangeListingStatusUpdater,
-35-)
-36-from trendradar.market_data.sector_data_provider import (
-37-    AkShareShenwanProvider, SectorDataUpdater,
-38-)
-39-
-40-
-41-
-42:def run_once(
-43-    *,
-44-    db_path: str = "output/market/market.db",
-45-    events: Sequence[MarketEvent],
-46-    quote_fetcher: object,
-47-    run_type: str = "manual",
-48-    max_candidates: int = 100,
-49-    push_limit: int = 10,
-50-    storage: MarketStorage | None = None,
-51-) -> dict:
-52:    """Run and persist one scan; dependencies are injectable for offline tests."""
-53-    if storage is None:
-54-        storage = MarketStorage(db_path)
-55-    else:
-56-        expected_path = Path(db_path).resolve()
-57-        actual_path = Path(storage.db_path).resolve()
-58-
-59-        if expected_path != actual_path:
-60-            raise ValueError(
-61-                "db_path must match the injected MarketStorage database path"
-62-            )
-63-    event_list = list(events)
-64-    storage.save_events(event_list)
-65-    securities = {item.code: item for item in storage.load_securities()}
-66-    result_store = RadarResultStore(db_path)
-67-    relation_store = CrossMarketRelationStore(db_path)
-68:    radar = MarketRadar(
-69-        quote_fetcher=quote_fetcher,
-70-        max_candidates=max_candidates,
-71-        push_limit=push_limit,
-72-        relation_store=relation_store,
-73-        result_store=result_store,
-74-    )
-75:    selected, radar_run_id = radar.scan_and_persist_with_run(
-76-        event_list,
-77-        securities,
-78-        run_type=run_type,
-79-        source_status=f"events:loaded:{len(event_list)}",
-80-        notes=f"events={len(event_list)}; securities={len(securities)}",
-81-    )
-82-
-83-    persisted = result_store.get_run(radar_run_id)
-84-    if persisted is None:
-85-        raise RuntimeError(
-86-            f"Radar run {radar_run_id} completed without a persisted record"
-87-        )
-88-    return {
-89-        "status": persisted["run"]["status"],
-90-        "run": persisted["run"],
-91-        "event_count": len(event_list),
-92-        "security_count": len(securities),
-93-        "selected_count": len(selected),
-94-        "candidates": persisted["candidates"],
-95-    }
-96-
-97-
-98-
-99-
-100-def _close_resource_safely(resource: object, label: str) -> None:
-101-    """Best-effort cleanup: resource cleanup must not override business results."""
-102-    close = getattr(resource, "close", None)
-103-    if not callable(close):
-104-        return
-105-
-106-    try:
-107-        close()
-108-    except Exception as exc:
-109-        print(
-110-            f"[Market Cleanup] {label} 关闭失败: "
---
-197-    events = [
-198-        *USEventFetcher().fetch(limit_per_feed=limit_per_feed),
-199-        *MacroEventFetcher().fetch(limit_per_feed=limit_per_feed),
-200-    ]
-201-    # Stable event IDs make this deterministic and avoid duplicate feed entries.
-202-    unique: dict[str, MarketEvent] = {}
-203-    for event in events:
-204-        unique[event.event_id] = event
-205-    return list(unique.values())
-206-
-207-
-208-
-209-def main(argv: list[str] | None = None) -> int:
-210-    """CLI entrypoint with exclusive market database lifecycle locking."""
-211-    parser = argparse.ArgumentParser(
-212:        description="Run one TrendRadar market-opportunity scan"
-213-    )
-214-    parser.add_argument(
-215-        "--db",
-216-        default="output/market/market.db",
-217-        help="Market SQLite path",
-218-    )
-219-    parser.add_argument(
-220-        "--report",
-221-        default="output/market/latest_radar_report.json",
-222-        help="JSON report output path",
-223-    )
-224-    parser.add_argument("--events-limit", type=int, default=30)
-225-    parser.add_argument("--max-candidates", type=int, default=100)
-226-    parser.add_argument("--push-limit", type=int, default=10)
-227-    parser.add_argument(
-228-        "--refresh-universe",
-229-        action="store_true",
-230-        help="Refresh security master, SH/SZ listing snapshots, and Shenwan industries",
-231-    )
-232-    parser.add_argument(
-233-        "--refresh-sectors",
-234-        action="store_true",
-235-        help="Refresh Shenwan Level-1/2 industry master and memberships only",
-236-    )
-237-
-238-    args = parser.parse_args(argv)
-239-
-240-    lifecycle: MarketDatabaseLifecycle | None = None
-241-    lifecycle_started = False
-242-    quote_fetcher: QuoteFetcher | None = None
-243-
-244-    try:
-245-        # All Runner modes share the same database lock as the market workflow.
-246-        lifecycle = MarketDatabaseLifecycle(
-247-            args.db,
---
-259-
-260-        refresh_results = None
-261-
-262-        if args.refresh_universe or args.refresh_sectors:
-263-            if args.refresh_universe:
-264-                # Explicit refresh remains forced and fails fast.
-265-                _refresh_security_master(storage)
-266-                _refresh_listing_status(storage)
-267-
-268-            sector_result = SectorDataUpdater(
-269-                AkShareShenwanProvider(),
-270-                storage,
-271-            ).update()
-272-
-273-            if args.refresh_sectors and not args.refresh_universe:
-274:                # Sector-only mode does not run the radar scan.
-275-                finish_result = lifecycle.finish()
-276-                lifecycle_started = False
-277-
-278-                print(json.dumps({
-279-                    "status": "success",
-280-                    "provider": sector_result.provider,
-281-                    "sector_count": sector_result.sector_count,
-282-                    "membership_count": sector_result.membership_count,
-283-                    "matched_security_count": sector_result.matched_security_count,
-284-                    "unmatched_security_count": sector_result.unmatched_security_count,
-285-                    "excluded_security_count": sector_result.excluded_security_count,
-286-                    "database": finish_result,
-287-                }, ensure_ascii=False, indent=2))
-288-
-289-                return 0
-290-
-291-        else:
-292-            # Normal runs refresh each universe source independently when due.
-293-            refresh_results = _refresh_universe_if_due(storage)
-294-
-295-            print(json.dumps({
-296-                "universe_refresh": refresh_results,
-297-            }, ensure_ascii=False, indent=2))
-298-
-299-        # Event collection and radar execution remain inside the lock.
-300-        events = _collect_events(args.events_limit)
-301-        quote_fetcher = QuoteFetcher(
-302-            [EastmoneyBatchQuoteProvider()]
-303-        )
-304-
-305:        report = run_once(
-306-            db_path=args.db,
-307-            events=events,
-308-            quote_fetcher=quote_fetcher,
-309-            run_type="manual",
-310-            max_candidates=args.max_candidates,
-311-            push_limit=args.push_limit,
-312-            storage=storage,
-313-        )
-314-
-315-        report["generated_at"] = datetime.now(
-316-            _SHANGHAI_TZ
-317-        ).isoformat(timespec="seconds")
-318-
-319-        if refresh_results is not None:
-320-            report["universe_refresh"] = refresh_results
-321-
-322-        # Persist all database changes before releasing exclusive ownership.
-323-        finish_result = lifecycle.finish()
-324-        lifecycle_started = False
-325-
-326-        report["database"] = {
-327-            "start": start_result,
-328-            "finish": finish_result,
-329-        }
-330-
-331-        report_path = Path(args.report)
-332-
-333-        try:
-334-            report_path.parent.mkdir(parents=True, exist_ok=True)
-335-            report_path.write_text(
-336-                json.dumps(report, ensure_ascii=False, indent=2),
-337-                encoding="utf-8",
-338-            )
-339-        except OSError as exc:
-340-            print(json.dumps({
+===== D1. Runner 初始化 =====
+"""Runnable entry point for one complete market-opportunity radar scan.
 
-===== 2. Workflow 扫描执行位置 =====
-1:"""Independent orchestration entrypoint for the market opportunity radar."""
-2-
-3-from __future__ import annotations
-4-
-5-import json
-6-import logging
-7-from datetime import datetime
-8-from zoneinfo import ZoneInfo
-9-from typing import Any, Callable, Iterable, Sequence
-10-
-11-from trendradar.market_data.database_lifecycle import MarketDatabaseLifecycle
-12-from trendradar.market_data.event_review_pipeline import (
-13-    review_persisted_market_event_with_runtime,
-14-)
-15-from trendradar.market_data.event_review_repository import EventReviewRepository
-16-from trendradar.market_data.macro_event_fetcher import MacroEventFetcher
-17:from trendradar.market_data.market_radar import MarketRadar
-18-from trendradar.market_data.models import MarketEvent
-19-from trendradar.market_data.quote_fetcher import (
-20-    EastmoneyBatchQuoteProvider,
-21:    QuoteFetcher,
-22-)
-23-from trendradar.market_data.relation_store import CrossMarketRelationStore
-24-from trendradar.market_data.result_store import RadarResultStore
-25-from trendradar.market_data.us_event_fetcher import USEventFetcher
-26-from trendradar.market_data.workflow_context import MarketWorkflowContext
-27-from trendradar.market_data.workflow_report import (
-28-    MarketWorkflowReport,
-29-    WorkflowStageResult,
-30-)
-31-
-32-logger = logging.getLogger(__name__)
-33-
-34-
-35-_SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")
-36-
-37-
-38-def _now() -> str:
-39-    return datetime.now(_SHANGHAI_TZ).isoformat(timespec="seconds")
-40-
-41-
-42-def _stage(
-43-    report: MarketWorkflowReport,
-44-    name: str,
-45-    status: str,
-46-    *,
-47-    started_at: str,
-48-    message: str = "",
-49-    metrics: dict[str, Any] | None = None,
-50-    error: Exception | None = None,
-51-) -> None:
-52-    report.add_stage(
-53-        WorkflowStageResult(
-54-            name=name,
-55-            status=status,
-56-            started_at=started_at,
-57-            completed_at=_now(),
-58-            message=message,
-59-            metrics=metrics or {},
-60-            error_type=type(error).__name__ if error else "",
-61-            error_message=str(error) if error else "",
---
-356-                "skipped_adjudicated": review_result["skipped_adjudicated"],
-357-                "failed": review_result["failed"],
-358-                "guard_denied": review_result["guard_denied"],
-359-            },
-360-        )
-361-
-362-        if review_result["errors"]:
-363-            report.errors.extend(
-364-                {
-365-                    "stage": "event_review",
-366-                    **error,
-367-                }
-368-                for error in review_result["errors"]
-369-            )
-370-
-371:        # Stage 4: load the persisted security universe and scan.
-372-        security_started_at = _now()
-373-        securities = {
-374-            item.code: item
-375-            for item in storage.load_securities(eligible_only=True)
-376-        }
-377-        _stage(
-378-            report,
-379-            "security_universe",
-380-            "success" if securities else "partial",
-381-            started_at=security_started_at,
-382-            metrics={"security_count": len(securities)},
-383-            message=(
-384-                "" if securities
-385:                else "No persisted securities are available for scanning"
-386-            ),
-387-        )
-388-
-389-        if quote_fetcher is None:
-390:            quote_fetcher = QuoteFetcher(
-391-                [EastmoneyBatchQuoteProvider()]
-392-            )
-393-
-394-        radar_started_at = _now()
-395-        result_store = RadarResultStore(str(context.db_path))
-396-        relation_store = CrossMarketRelationStore(str(context.db_path))
-397-
-398:        radar = MarketRadar(
-399-            quote_fetcher=quote_fetcher,
-400-            max_candidates=max_candidates,
-401-            push_limit=push_limit,
-402-            relation_store=relation_store,
-403-            result_store=result_store,
-404-        )
-405-
-406-        try:
-407:            selected, radar_run_id = radar.scan_and_persist_with_run(
-408-                events,
-409-                securities,
-410-                run_at=_now(),
-411-                run_type=run_type,
-412-            )
-413-
-414-            persisted_run = result_store.get_run(radar_run_id)
-415-            run_record = (
-416-                persisted_run.get("run")
-417-                if isinstance(persisted_run, dict)
-418-                else None
-419-            )
-420-
-421-            radar_status = (
-422-                run_record.get("status", "")
-423-                if isinstance(run_record, dict)
-424-                else ""
-425-            )
-426-
-427-            message = ""
-428-            if radar_status not in {"success", "partial", "failed"}:
-429-                radar_status = "partial"
-430-                message = (
-431:                    "Radar scan returned without a valid persisted run record"
-432-                )
-433-
-434-            metrics = {
-435-                "selected_count": len(selected),
-436-            }
-437-
-438-            if isinstance(run_record, dict):
-439-                metrics.update({
-440-                    "run_id": run_record.get("run_id"),
-441-                    "candidate_count": run_record.get("candidate_count", 0),
-442-                    "pushed_count": run_record.get("pushed_count", 0),
-443-                })
-444-
-445-            _stage(
-446-                report,
-447:                "radar_scan",
-448-                radar_status,
-449-                started_at=radar_started_at,
-450-                message=message,
-451-                metrics=metrics,
-452-            )
-453-
-454-        except Exception as exc:
-455:            logger.exception("Market radar scan failed")
-456:            report.add_error(stage="radar_scan", error=exc)
-457-
-458-            _stage(
-459-                report,
-460:                "radar_scan",
-461-                "failed",
-462-                started_at=radar_started_at,
-463:                message="Quote collection or radar scan failed",
-464-                error=exc,
-465-            )
-466-
-467-        # Stage 5: finish database persistence.
-468-        database_finish_started_at = _now()
-469-
-470-        try:
-471-            finish_result = lifecycle.finish()
-472-            lifecycle_started = False
-473-            report.database["finish"] = finish_result
-474-
-475-            _stage(
-476-                report,
-477-                "database_finish",
-478-                "success",
-479-                started_at=database_finish_started_at,
-480-                metrics={
-481-                    "persistence": finish_result.get("persistence", ""),
-482-                },
-483-            )
-484-
-485-        except Exception as exc:
-486-            # Record the precise failure stage before propagating.
-487-            # The outer handler remains responsible for workflow failure
-488-            # and lifecycle cleanup.
-489-            _stage(
-490-                report,
-491-                "database_finish",
-492-                "failed",
-493-                started_at=database_finish_started_at,
-494-                message="Database persistence could not be completed",
-495-                error=exc,
-496-            )
-497-            raise
-498-
-499-    except Exception as exc:
-500-        logger.exception("Market workflow failed")
-501-        report.add_error(stage="workflow", error=exc)
-502-
-503-        _stage(
---
-514-                lifecycle.abort()
-515-            except Exception as abort_error:
-516-                report.add_error(
-517-                    stage="database_abort",
-518-                    error=abort_error,
-519-                )
-520-            finally:
-521-                lifecycle_started = False
-522-
-523-    finally:
-524-        if quote_fetcher_owned and quote_fetcher is not None:
-525-            try:
-526-                quote_fetcher.close()
-527-            except Exception:
-528-                logger.exception(
-529:                    "Failed to close workflow-owned QuoteFetcher"
-530-                )
-531-
-532-        if lifecycle is not None and lifecycle_started:
-533-            try:
-534-                lifecycle.abort()
-535-            except Exception as abort_error:
-536-                report.add_error(
-537-                    stage="database_abort",
-538-                    error=abort_error,
-539-                )
-540-
-541-    report.finalize(completed_at=_now())
-542-    return report.to_dict()
-543-
-544-
-545-def main() -> int:
-546-    """CLI entrypoint."""
-547-    from trendradar.market_data.workflow_context import MarketWorkflowContext
-548-
-549-    context = MarketWorkflowContext.from_config()
-550-    report = run_market_workflow(context=context)
-551-
-552-    print(json.dumps(report, ensure_ascii=False, indent=2))
-553-
-554-    return 0 if report["status"] in {"success", "partial", "skipped"} else 1
-555-
-556-
-557-if __name__ == "__main__":
-558-    raise SystemExit(main())
+Run with:
+    python -m trendradar.market_data.runner
+    python -m trendradar.market_data.runner --refresh-universe
+"""
+from __future__ import annotations
 
-===== 3. 机会结果及排除原因字段 =====
-trendradar/market_data/opportunity_data_provider.py:59:    eligible_securities: tuple[Security, ...]
-trendradar/market_data/opportunity_data_provider.py:236:            warnings.append("no_eligible_securities")
-trendradar/market_data/opportunity_data_provider.py:240:            warnings.append(f"quotes_missing_for_{missing_quote_count}_eligible_securities")
-trendradar/market_data/opportunity_data_provider.py:254:            eligible_securities=securities,
-trendradar/market_data/opportunity_market_observations.py:40:    Only securities in snapshot.eligible_securities contribute to the
-trendradar/market_data/opportunity_market_observations.py:44:    eligible_codes = {item.code for item in snapshot.eligible_securities}
-trendradar/market_data/opportunity_models.py:87:    industry_opportunity_score: float
-trendradar/market_data/opportunity_radar.py:10:from .industry_opportunity_scorer import score_industry_opportunity
-trendradar/market_data/opportunity_radar.py:21:from .security_opportunity_scorer import score_security_opportunity
-trendradar/market_data/sector_mapper.py:49:def filter_eligible_securities(securities: Sequence[Security]) -> list[Security]:
-trendradar/market_data/security_master_provider.py:350:def eligible_securities(securities: Iterable[Security]) -> list[Security]:
-trendradar/market_data/security_opportunity_scorer.py:70:            industry_opportunity_score=0.0,
-trendradar/market_data/security_opportunity_scorer.py:143:        industry_opportunity_score=industry_score,
-trendradar/market_data/storage.py:1655:        the STAR Market in line with eligible_securities().
-trendradar/market_data/trading_status.py:31:    exclusion_reason: str | None = None
-trendradar/market_data/trading_status.py:72:                exclusion_reason=reason,
+import argparse
+import json
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from pathlib import Path
+from typing import Sequence
+_SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")
+
+from trendradar.market_data.macro_event_fetcher import MacroEventFetcher
+from trendradar.market_data.market_radar import MarketRadar
+from trendradar.market_data.models import MarketEvent
+from trendradar.market_data.quote_fetcher import EastmoneyBatchQuoteProvider, QuoteFetcher
+from trendradar.market_data.relation_store import CrossMarketRelationStore
+from trendradar.market_data.result_store import RadarResultStore
+from trendradar.market_data.security_master_provider import (
+    DataSourceStatusRecordingError,
+    EastmoneySecurityMasterProvider,
+    SecurityMasterUpdater,
+)
+from trendradar.market_data.storage import MarketStorage
+from trendradar.market_data.database_lifecycle import (
+    MarketDatabaseLifecycle,
+)
+from trendradar.market_data.us_event_fetcher import USEventFetcher
+from trendradar.market_data.listing_status_provider import (
+    ExchangeListingStatusUpdater,
+)
+from trendradar.market_data.sector_data_provider import (
+    AkShareShenwanProvider, SectorDataUpdater,
+)
+
+
+
+def run_once(
+    *,
+    db_path: str = "output/market/market.db",
+    events: Sequence[MarketEvent],
+    quote_fetcher: object,
+    run_type: str = "manual",
+    max_candidates: int = 100,
+    push_limit: int = 10,
+    storage: MarketStorage | None = None,
+) -> dict:
+    """Run and persist one scan; dependencies are injectable for offline tests."""
+    if storage is None:
+        storage = MarketStorage(db_path)
+    else:
+        expected_path = Path(db_path).resolve()
+        actual_path = Path(storage.db_path).resolve()
+
+        if expected_path != actual_path:
+            raise ValueError(
+                "db_path must match the injected MarketStorage database path"
+            )
+    event_list = list(events)
+    storage.save_events(event_list)
+    securities = {item.code: item for item in storage.load_securities()}
+    result_store = RadarResultStore(db_path)
+    relation_store = CrossMarketRelationStore(db_path)
+    radar = MarketRadar(
+        quote_fetcher=quote_fetcher,
+        max_candidates=max_candidates,
+        push_limit=push_limit,
+        relation_store=relation_store,
+        result_store=result_store,
+    )
+    selected, radar_run_id = radar.scan_and_persist_with_run(
+        event_list,
+        securities,
+        run_type=run_type,
+        source_status=f"events:loaded:{len(event_list)}",
+        notes=f"events={len(event_list)}; securities={len(securities)}",
+    )
+
+    persisted = result_store.get_run(radar_run_id)
+    if persisted is None:
+        raise RuntimeError(
+            f"Radar run {radar_run_id} completed without a persisted record"
+        )
+    return {
+        "status": persisted["run"]["status"],
+        "run": persisted["run"],
+        "event_count": len(event_list),
+        "security_count": len(securities),
+        "selected_count": len(selected),
+        "candidates": persisted["candidates"],
+    }
+
+
+
+
+def _close_resource_safely(resource: object, label: str) -> None:
+    """Best-effort cleanup: resource cleanup must not override business results."""
+    close = getattr(resource, "close", None)
+    if not callable(close):
+        return
+
+    try:
+        close()
+    except Exception as exc:
+        print(
+            f"[Market Cleanup] {label} 关闭失败: "
+            f"{type(exc).__name__}: {exc}"
+        )
+
+
+def _refresh_security_master(storage: MarketStorage) -> object:
+    """Refresh security master and always close the locally owned Provider."""
+    provider = EastmoneySecurityMasterProvider()
+    try:
+        return SecurityMasterUpdater(provider, storage).update()
+    finally:
+        _close_resource_safely(provider, "SecurityMasterProvider")
+
+
+def _refresh_listing_status(storage: MarketStorage) -> object:
+    """Refresh listing status and always close the locally owned Updater."""
+    updater = ExchangeListingStatusUpdater(storage)
+    try:
+        return updater.update()
+    finally:
+        _close_resource_safely(updater, "ExchangeListingStatusUpdater")
+
+
+def _refresh_universe_if_due(storage: MarketStorage) -> dict:
+    """Refresh enabled security sources independently when due."""
+    results = {}
+
+    refresh_tasks = (
+        (
+            "security_master",
+            "eastmoney_security_master",
+            lambda: _refresh_security_master(storage),
+        ),
+        (
+            "listing_status",
+            "exchange_listing_status",
+            lambda: _refresh_listing_status(storage),
+        ),
+    )
+
+    for task_name, source_id, refresh in refresh_tasks:
+        try:
+            source = storage.get_data_source(source_id)
+
+            # A registered but disabled source must not be refreshed.
+            # An unregistered source remains eligible for its first refresh.
+            if source is not None and not bool(source.get("enabled", True)):
+                results[task_name] = {
+                    "status": "skipped",
+                    "reason": "disabled",
+                }
+                continue
+
+            if not storage.is_data_source_refresh_due(
+                source_id,
+                interval_hours=24,
+            ):
+                results[task_name] = {
+                    "status": "skipped",
+                    "reason": "not_due",
+                }
+                continue
+
+            refresh()
+            results[task_name] = {"status": "success"}
+
+        except DataSourceStatusRecordingError as exc:
+            # 业务数据已经成功写入，只是数据源成功状态记录失败。
+            # 不应将已完成的业务刷新误报为失败。
+            results[task_name] = {
+                "status": "partial",
+
+===== D2. Workflow 初始化 =====
+                "collected_count": len(events),
+                "saved_count": saved_count,
+            },
+        )
+
+        # Stage 3: optional AI review.
+        review_started_at = _now()
+        repository = EventReviewRepository(storage)
+
+        review_result = _review_events(
+            storage=storage,
+            repository=repository,
+            context=context,
+            events=events,
+        )
+
+        report.metadata["event_review"] = review_result
+
+        _stage(
+            report,
+            "event_review",
+            review_result["status"],
+            started_at=review_started_at,
+            message=review_result.get("message", ""),
+            metrics={
+                "reviewed": review_result["reviewed"],
+                "skipped_adjudicated": review_result["skipped_adjudicated"],
+                "failed": review_result["failed"],
+                "guard_denied": review_result["guard_denied"],
+            },
+        )
+
+        if review_result["errors"]:
+            report.errors.extend(
+                {
+                    "stage": "event_review",
+                    **error,
+                }
+                for error in review_result["errors"]
+            )
+
+        # Stage 4: load the persisted security universe and scan.
+        security_started_at = _now()
+        securities = {
+            item.code: item
+            for item in storage.load_securities(eligible_only=True)
+        }
+        _stage(
+            report,
+            "security_universe",
+            "success" if securities else "partial",
+            started_at=security_started_at,
+            metrics={"security_count": len(securities)},
+            message=(
+                "" if securities
+                else "No persisted securities are available for scanning"
+            ),
+        )
+
+        if quote_fetcher is None:
+            quote_fetcher = QuoteFetcher(
+                [EastmoneyBatchQuoteProvider()]
+            )
+
+        radar_started_at = _now()
+        result_store = RadarResultStore(str(context.db_path))
+        relation_store = CrossMarketRelationStore(str(context.db_path))
+
+        radar = MarketRadar(
+            quote_fetcher=quote_fetcher,
+            max_candidates=max_candidates,
+            push_limit=push_limit,
+            relation_store=relation_store,
+            result_store=result_store,
+        )
+
+        try:
+            selected, radar_run_id = radar.scan_and_persist_with_run(
+                events,
+                securities,
+                run_at=_now(),
+                run_type=run_type,
+            )
+
+            persisted_run = result_store.get_run(radar_run_id)
+            run_record = (
+                persisted_run.get("run")
+                if isinstance(persisted_run, dict)
+                else None
+            )
+
+            radar_status = (
+                run_record.get("status", "")
+                if isinstance(run_record, dict)
+                else ""
+            )
+
+            message = ""
+            if radar_status not in {"success", "partial", "failed"}:
+                radar_status = "partial"
+                message = (
+                    "Radar scan returned without a valid persisted run record"
+                )
+
+            metrics = {
+                "selected_count": len(selected),
+            }
+
+            if isinstance(run_record, dict):
+                metrics.update({
+                    "run_id": run_record.get("run_id"),
+                    "candidate_count": run_record.get("candidate_count", 0),
+                    "pushed_count": run_record.get("pushed_count", 0),
+                })
+
+            _stage(
+                report,
+                "radar_scan",
+                radar_status,
+                started_at=radar_started_at,
+                message=message,
+                metrics=metrics,
+            )
+
+        except Exception as exc:
+            logger.exception("Market radar scan failed")
+            report.add_error(stage="radar_scan", error=exc)
+
+            _stage(
+                report,
+                "radar_scan",
+
+===== D3. 两个入口的 MarketRadar 构造 =====
+trendradar/market_data/runner.py-43-    *,
+trendradar/market_data/runner.py-44-    db_path: str = "output/market/market.db",
+trendradar/market_data/runner.py-45-    events: Sequence[MarketEvent],
+trendradar/market_data/runner.py-46-    quote_fetcher: object,
+trendradar/market_data/runner.py-47-    run_type: str = "manual",
+trendradar/market_data/runner.py-48-    max_candidates: int = 100,
+trendradar/market_data/runner.py-49-    push_limit: int = 10,
+trendradar/market_data/runner.py-50-    storage: MarketStorage | None = None,
+trendradar/market_data/runner.py-51-) -> dict:
+trendradar/market_data/runner.py-52-    """Run and persist one scan; dependencies are injectable for offline tests."""
+trendradar/market_data/runner.py-53-    if storage is None:
+trendradar/market_data/runner.py-54-        storage = MarketStorage(db_path)
+trendradar/market_data/runner.py-55-    else:
+trendradar/market_data/runner.py-56-        expected_path = Path(db_path).resolve()
+trendradar/market_data/runner.py-57-        actual_path = Path(storage.db_path).resolve()
+trendradar/market_data/runner.py-58-
+trendradar/market_data/runner.py-59-        if expected_path != actual_path:
+trendradar/market_data/runner.py-60-            raise ValueError(
+trendradar/market_data/runner.py-61-                "db_path must match the injected MarketStorage database path"
+trendradar/market_data/runner.py-62-            )
+trendradar/market_data/runner.py-63-    event_list = list(events)
+trendradar/market_data/runner.py-64-    storage.save_events(event_list)
+trendradar/market_data/runner.py-65-    securities = {item.code: item for item in storage.load_securities()}
+trendradar/market_data/runner.py-66-    result_store = RadarResultStore(db_path)
+trendradar/market_data/runner.py-67-    relation_store = CrossMarketRelationStore(db_path)
+trendradar/market_data/runner.py:68:    radar = MarketRadar(
+trendradar/market_data/runner.py-69-        quote_fetcher=quote_fetcher,
+trendradar/market_data/runner.py-70-        max_candidates=max_candidates,
+trendradar/market_data/runner.py-71-        push_limit=push_limit,
+trendradar/market_data/runner.py-72-        relation_store=relation_store,
+trendradar/market_data/runner.py-73-        result_store=result_store,
+trendradar/market_data/runner.py-74-    )
+trendradar/market_data/runner.py-75-    selected, radar_run_id = radar.scan_and_persist_with_run(
+trendradar/market_data/runner.py-76-        event_list,
+trendradar/market_data/runner.py-77-        securities,
+trendradar/market_data/runner.py-78-        run_type=run_type,
+trendradar/market_data/runner.py-79-        source_status=f"events:loaded:{len(event_list)}",
+trendradar/market_data/runner.py-80-        notes=f"events={len(event_list)}; securities={len(securities)}",
+trendradar/market_data/runner.py-81-    )
+trendradar/market_data/runner.py-82-
+trendradar/market_data/runner.py-83-    persisted = result_store.get_run(radar_run_id)
+trendradar/market_data/runner.py-84-    if persisted is None:
+trendradar/market_data/runner.py-85-        raise RuntimeError(
+trendradar/market_data/runner.py-86-            f"Radar run {radar_run_id} completed without a persisted record"
+trendradar/market_data/runner.py-87-        )
+trendradar/market_data/runner.py-88-    return {
+trendradar/market_data/runner.py-89-        "status": persisted["run"]["status"],
+trendradar/market_data/runner.py-90-        "run": persisted["run"],
+trendradar/market_data/runner.py-91-        "event_count": len(event_list),
+trendradar/market_data/runner.py-92-        "security_count": len(securities),
+trendradar/market_data/runner.py-93-        "selected_count": len(selected),
+trendradar/market_data/runner.py-94-        "candidates": persisted["candidates"],
+trendradar/market_data/runner.py-95-    }
+trendradar/market_data/runner.py-96-
+trendradar/market_data/runner.py-97-
+trendradar/market_data/runner.py-98-
+trendradar/market_data/runner.py-99-
+trendradar/market_data/runner.py-100-def _close_resource_safely(resource: object, label: str) -> None:
+trendradar/market_data/runner.py-101-    """Best-effort cleanup: resource cleanup must not override business results."""
+trendradar/market_data/runner.py-102-    close = getattr(resource, "close", None)
+trendradar/market_data/runner.py-103-    if not callable(close):
+--
+trendradar/market_data/workflow.py-373-        securities = {
+trendradar/market_data/workflow.py-374-            item.code: item
+trendradar/market_data/workflow.py-375-            for item in storage.load_securities(eligible_only=True)
+trendradar/market_data/workflow.py-376-        }
+trendradar/market_data/workflow.py-377-        _stage(
+trendradar/market_data/workflow.py-378-            report,
+trendradar/market_data/workflow.py-379-            "security_universe",
+trendradar/market_data/workflow.py-380-            "success" if securities else "partial",
+trendradar/market_data/workflow.py-381-            started_at=security_started_at,
+trendradar/market_data/workflow.py-382-            metrics={"security_count": len(securities)},
+trendradar/market_data/workflow.py-383-            message=(
+trendradar/market_data/workflow.py-384-                "" if securities
+trendradar/market_data/workflow.py-385-                else "No persisted securities are available for scanning"
+trendradar/market_data/workflow.py-386-            ),
+trendradar/market_data/workflow.py-387-        )
+trendradar/market_data/workflow.py-388-
+trendradar/market_data/workflow.py-389-        if quote_fetcher is None:
+trendradar/market_data/workflow.py-390-            quote_fetcher = QuoteFetcher(
+trendradar/market_data/workflow.py-391-                [EastmoneyBatchQuoteProvider()]
+trendradar/market_data/workflow.py-392-            )
+trendradar/market_data/workflow.py-393-
+trendradar/market_data/workflow.py-394-        radar_started_at = _now()
+trendradar/market_data/workflow.py-395-        result_store = RadarResultStore(str(context.db_path))
+trendradar/market_data/workflow.py-396-        relation_store = CrossMarketRelationStore(str(context.db_path))
+trendradar/market_data/workflow.py-397-
+trendradar/market_data/workflow.py:398:        radar = MarketRadar(
+trendradar/market_data/workflow.py-399-            quote_fetcher=quote_fetcher,
+trendradar/market_data/workflow.py-400-            max_candidates=max_candidates,
+trendradar/market_data/workflow.py-401-            push_limit=push_limit,
+trendradar/market_data/workflow.py-402-            relation_store=relation_store,
+trendradar/market_data/workflow.py-403-            result_store=result_store,
+trendradar/market_data/workflow.py-404-        )
+trendradar/market_data/workflow.py-405-
+trendradar/market_data/workflow.py-406-        try:
+trendradar/market_data/workflow.py-407-            selected, radar_run_id = radar.scan_and_persist_with_run(
+trendradar/market_data/workflow.py-408-                events,
+trendradar/market_data/workflow.py-409-                securities,
+trendradar/market_data/workflow.py-410-                run_at=_now(),
+trendradar/market_data/workflow.py-411-                run_type=run_type,
+trendradar/market_data/workflow.py-412-            )
+trendradar/market_data/workflow.py-413-
+trendradar/market_data/workflow.py-414-            persisted_run = result_store.get_run(radar_run_id)
+trendradar/market_data/workflow.py-415-            run_record = (
+trendradar/market_data/workflow.py-416-                persisted_run.get("run")
+trendradar/market_data/workflow.py-417-                if isinstance(persisted_run, dict)
+trendradar/market_data/workflow.py-418-                else None
+trendradar/market_data/workflow.py-419-            )
+trendradar/market_data/workflow.py-420-
+trendradar/market_data/workflow.py-421-            radar_status = (
+trendradar/market_data/workflow.py-422-                run_record.get("status", "")
+trendradar/market_data/workflow.py-423-                if isinstance(run_record, dict)
+trendradar/market_data/workflow.py-424-                else ""
+trendradar/market_data/workflow.py-425-            )
+trendradar/market_data/workflow.py-426-
+trendradar/market_data/workflow.py-427-            message = ""
+trendradar/market_data/workflow.py-428-            if radar_status not in {"success", "partial", "failed"}:
+trendradar/market_data/workflow.py-429-                radar_status = "partial"
+trendradar/market_data/workflow.py-430-                message = (
+trendradar/market_data/workflow.py-431-                    "Radar scan returned without a valid persisted run record"
+trendradar/market_data/workflow.py-432-                )
+trendradar/market_data/workflow.py-433-
+
+===== D4. 数据库生命周期和 Storage 初始化 =====
+grep: Unmatched ( or \(
 
 pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
 $
