@@ -1,0 +1,776 @@
+
+pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
+$ grep -n -E "^    def |^    @|^class MarketStorage" trendradar/market_data/storage.py
+
+grep -n -A100 -B5 "CREATE TABLE IF NOT EXISTS trading_calendar_snapshots" trendradar/storage/market_schema.sql
+
+grep -n -A65 -B5 "CREATE TABLE IF NOT EXISTS trading_calendar_days" trendradar/storage/market_schema.sql
+
+grep -R -n -E "insert.*snapshot|save.*snapshot|content_sha256|raw_response" tests/market_data
+35:class MarketStorage:
+45:    def __init__(self, db_path: str = "output/market/market.db"):
+55:    @contextmanager
+57:    def connect(self) -> Iterator[sqlite3.Connection]:
+91:    @contextmanager
+93:    def _connection_scope(
+113:    @staticmethod
+115:    def _columns(connection: sqlite3.Connection, table: str) -> set[str]:
+121:    @classmethod
+123:    def _add_missing_columns(cls, connection: sqlite3.Connection, table: str,
+137:    @classmethod
+139:    def _preflight_legacy_schema(cls, connection: sqlite3.Connection) -> None:
+281:    @classmethod
+283:    def _migrate_snapshot_uniqueness(cls, connection: sqlite3.Connection) -> None:
+363:    def _ensure_lifecycle_columns(self, connection: sqlite3.Connection) -> None:
+401:    @staticmethod
+403:    def _execute_schema_script(
+447:    @staticmethod
+449:    def _migrate_corporate_action_trigger_v17(
+497:    @staticmethod
+499:    def _migrate_radar_runs_v19(connection: sqlite3.Connection) -> bool:
+647:    @staticmethod
+648:    def _migrate_trading_calendar_v21(connection: sqlite3.Connection) -> None:
+669:    def _initialize(self) -> None:
+767:    @staticmethod
+769:    def _normalize_data_source_time(value: datetime | str | None = None) -> str:
+817:    def ensure_data_source(
+961:    def get_data_source(self, source_id: str) -> dict | None:
+989:    def mark_data_source_success(
+1043:    def mark_data_source_failure(
+1107:    def is_data_source_refresh_due(
+1193:    def count_securities(self) -> int:
+1203:    def upsert_securities(self, securities: Iterable[Security]) -> int:
+1325:    def apply_listing_status_snapshots(self, snapshots: list[dict]) -> dict[str, int]:
+1565:    def apply_listing_status_snapshot(
+1595:    def load_industry_sectors(self, *, provider: str = "akshare_sw") -> list[dict[str, str]]:
+1643:    def load_securities(self, *, eligible_only: bool = False) -> list[Security]:
+1755:    def save_events(self, events: Iterable[MarketEvent]) -> int:
+1783:    def save_mapping_evidence(self, event_id: str, evidence: Iterable[MappingEvidence]) -> int:
+1841:    def save_quotes(self, quotes: Iterable[QuoteSnapshot]) -> int:
+1989:    def load_market_events(
+2063:    def load_event_mapping_evidence(
+2145:    def load_latest_quotes(
+2237:    def load_security_sector_codes(
+2301:    @staticmethod
+2303:    def _validate_enum(value: str, allowed: set[str], field: str) -> None:
+2311:    def _validate_relisting_corporate_action(
+2543:    def save_corporate_actions(self, actions: Iterable[dict]) -> int:
+2737:    def get_corporate_action(self, corporate_action_id: str) -> dict | None:
+2753:    def list_corporate_actions(self, *, action_type: str | None = None,
+2805:    def _validate_actual_delisting_event(
+2977:    def _validate_actual_relisting_event(
+3183:    def save_security_lifecycle_events(self, events: Iterable[dict]) -> int:
+3375:    def list_security_lifecycle_events(self, *, security_code: str | None = None,
+3431:    def list_security_lifecycle_event_evidence(
+3471:    def _validate_listed_successor_relationship(
+3663:    def save_security_relationships(self, relationships: Iterable[dict]) -> int:
+3881:    def list_security_relationships(self, *, from_security_code: str | None = None,
+3945:    def list_security_relationship_evidence(
+3987:    def list_corporate_action_evidence(
+4029:    def save_lifecycle_evidence_candidates(
+4361:    def list_lifecycle_evidence_candidates(
+4427:    def review_lifecycle_evidence_candidate(
+4495:    def save_neeq_issuer_identity_candidates(
+4605:    def save_neeq_lifecycle_candidate_batch(
+4723:    def list_neeq_issuer_identity_candidates(
+4781:    def review_neeq_issuer_identity_candidate(
+4823:    def upsert_neeq_issuer_master(self, issuers: Iterable[dict]) -> int:
+4893:    def save_neeq_issuer_aliases(self, aliases: Iterable[dict]) -> int:
+4953:    def list_neeq_issuer_aliases(
+5003:    def get_neeq_issuer(self, company_code: str) -> dict | None:
+5023:    @staticmethod
+5025:    def _neeq_sha256(value: str) -> str:
+5033:    @staticmethod
+5035:    def _neeq_json(value: object) -> str:
+5041:    def save_neeq_termination_cases(
+5155:    def save_neeq_termination_evidence(
+5289:    def save_neeq_termination_procedures(
+5381:    def link_neeq_termination_evidence(
+5459:    def record_neeq_termination_evidence_search(
+5575:    def list_neeq_termination_evidence_searches(
+5641:    def record_neeq_termination_review(self, review: dict) -> int:
+5693:    def list_neeq_termination_cases(
+5757:    def save_radar_run(self, run_at: str, candidate_count: int, pushed_count: int,
+1008-    SELECT RAISE(ABORT, 'official corporate action evidence grade cannot be downgraded');
+1009-END;
+1010-
+1011-
+1012--- v20: 交易所交易日历采集批次。
+1013:CREATE TABLE IF NOT EXISTS trading_calendar_snapshots (
+1014-    snapshot_id TEXT PRIMARY KEY,
+1015-    exchange TEXT NOT NULL
+1016-        CHECK (exchange IN ('SSE', 'SZSE')),
+1017-    calendar_month TEXT NOT NULL,
+1018-    source_name TEXT NOT NULL,
+1019-    source_url TEXT NOT NULL,
+1020-    retrieved_at TEXT NOT NULL,
+1021-    source_nowdate TEXT,
+1022-    http_status INTEGER,
+1023-    record_count INTEGER NOT NULL DEFAULT 0
+1024-        CHECK (record_count >= 0),
+1025-    content_sha256 TEXT,
+1026-    raw_response BLOB,
+1027-    validation_status TEXT NOT NULL DEFAULT 'pending'
+1028-        CHECK (
+1029-            validation_status IN (
+1030-                'pending', 'valid', 'invalid',
+1031-                'unavailable', 'source_error'
+1032-            )
+1033-        ),
+1034-    mapping_rule_version TEXT NOT NULL,
+1035-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+1036-);
+1037-
+1038-CREATE INDEX IF NOT EXISTS idx_trading_calendar_snapshots_month
+1039-    ON trading_calendar_snapshots(
+1040-        exchange, calendar_month, retrieved_at
+1041-    );
+1042-
+1043--- v20: 交易日历逐日明细。原始标志必须保留；
+1044--- 未知标志允许 is_trading_day 为空，禁止猜测。
+1045-CREATE TABLE IF NOT EXISTS trading_calendar_days (
+1046-    snapshot_id TEXT NOT NULL,
+1047-    trade_date TEXT NOT NULL,
+1048-    raw_flag TEXT NOT NULL,
+1049-    is_trading_day INTEGER
+1050-        CHECK (is_trading_day IS NULL OR is_trading_day IN (0, 1)),
+1051-    mapping_rule_version TEXT NOT NULL,
+1052-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+1053-    PRIMARY KEY (snapshot_id, trade_date),
+1054-    FOREIGN KEY (snapshot_id)
+1055-        REFERENCES trading_calendar_snapshots(snapshot_id)
+1056-        ON DELETE RESTRICT
+1057-);
+1058-
+1059-CREATE INDEX IF NOT EXISTS idx_trading_calendar_days_date
+1060-    ON trading_calendar_days(trade_date);
+1061-
+1062--- v21: 交易日历快照和逐日明细采用追加式审计保护。
+1063-CREATE TRIGGER IF NOT EXISTS trg_trading_calendar_snapshots_no_update
+1064-BEFORE UPDATE ON trading_calendar_snapshots
+1065-BEGIN
+1066-    SELECT RAISE(ABORT, 'trading calendar snapshots are immutable');
+1067-END;
+1068-
+1069-CREATE TRIGGER IF NOT EXISTS trg_trading_calendar_snapshots_no_delete
+1070-BEFORE DELETE ON trading_calendar_snapshots
+1071-BEGIN
+1072-    SELECT RAISE(ABORT, 'trading calendar snapshots are immutable');
+1073-END;
+1074-
+1075-CREATE TRIGGER IF NOT EXISTS trg_trading_calendar_days_no_update
+1076-BEFORE UPDATE ON trading_calendar_days
+1077-BEGIN
+1078-    SELECT RAISE(ABORT, 'trading calendar days are immutable');
+1079-END;
+1080-
+1081-CREATE TRIGGER IF NOT EXISTS trg_trading_calendar_days_no_delete
+1082-BEFORE DELETE ON trading_calendar_days
+1083-BEGIN
+1084-    SELECT RAISE(ABORT, 'trading calendar days are immutable');
+1085-END;
+1086-
+1087-
+1040-        exchange, calendar_month, retrieved_at
+1041-    );
+1042-
+1043--- v20: 交易日历逐日明细。原始标志必须保留；
+1044--- 未知标志允许 is_trading_day 为空，禁止猜测。
+1045:CREATE TABLE IF NOT EXISTS trading_calendar_days (
+1046-    snapshot_id TEXT NOT NULL,
+1047-    trade_date TEXT NOT NULL,
+1048-    raw_flag TEXT NOT NULL,
+1049-    is_trading_day INTEGER
+1050-        CHECK (is_trading_day IS NULL OR is_trading_day IN (0, 1)),
+1051-    mapping_rule_version TEXT NOT NULL,
+1052-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+1053-    PRIMARY KEY (snapshot_id, trade_date),
+1054-    FOREIGN KEY (snapshot_id)
+1055-        REFERENCES trading_calendar_snapshots(snapshot_id)
+1056-        ON DELETE RESTRICT
+1057-);
+1058-
+1059-CREATE INDEX IF NOT EXISTS idx_trading_calendar_days_date
+1060-    ON trading_calendar_days(trade_date);
+1061-
+1062--- v21: 交易日历快照和逐日明细采用追加式审计保护。
+1063-CREATE TRIGGER IF NOT EXISTS trg_trading_calendar_snapshots_no_update
+1064-BEFORE UPDATE ON trading_calendar_snapshots
+1065-BEGIN
+1066-    SELECT RAISE(ABORT, 'trading calendar snapshots are immutable');
+1067-END;
+1068-
+1069-CREATE TRIGGER IF NOT EXISTS trg_trading_calendar_snapshots_no_delete
+1070-BEFORE DELETE ON trading_calendar_snapshots
+1071-BEGIN
+1072-    SELECT RAISE(ABORT, 'trading calendar snapshots are immutable');
+1073-END;
+1074-
+1075-CREATE TRIGGER IF NOT EXISTS trg_trading_calendar_days_no_update
+1076-BEFORE UPDATE ON trading_calendar_days
+1077-BEGIN
+1078-    SELECT RAISE(ABORT, 'trading calendar days are immutable');
+1079-END;
+1080-
+1081-CREATE TRIGGER IF NOT EXISTS trg_trading_calendar_days_no_delete
+1082-BEFORE DELETE ON trading_calendar_days
+1083-BEGIN
+1084-    SELECT RAISE(ABORT, 'trading calendar days are immutable');
+1085-END;
+1086-
+1087-
+tests/market_data/test_lifecycle_candidate_builder.py:24:            content_sha256=hashlib.sha256(body).hexdigest(),
+tests/market_data/test_lifecycle_candidate_builder.py:42:        self.assertEqual(row["content_sha256"], document.content_sha256)
+tests/market_data/test_lifecycle_candidate_builder.py:120:            **{**document.__dict__, "content_sha256": "0" * 64}
+tests/market_data/test_lifecycle_candidate_integration.py:37:            content_sha256=hashlib.sha256(body).hexdigest(),
+tests/market_data/test_lifecycle_candidate_integration.py:76:        self.assertEqual(saved[0]["content_sha256"], rows[0]["content_sha256"])
+tests/market_data/test_lifecycle_candidate_integration.py:99:        self.assertNotEqual(revised_rows[0]["content_sha256"], rows[0]["content_sha256"])
+tests/market_data/test_lifecycle_candidate_integration.py:108:        self.assertEqual(revised["content_sha256"], revised_rows[0]["content_sha256"])
+tests/market_data/test_lifecycle_document_text.py:22:        content_sha256=hashlib.sha256(body).hexdigest(),
+tests/market_data/test_lifecycle_document_text.py:188:            failed.content_type, failed.body, failed.content_sha256,
+tests/market_data/test_lifecycle_evidence_fetcher.py:73:        self.assertEqual(result.content_sha256, hashlib.sha256(body).hexdigest())
+tests/market_data/test_lifecycle_source_inspector.py:24:            content_sha256=hashlib.sha256(body).hexdigest(),
+tests/market_data/test_lifecycle_source_inspector.py:125:                    content_sha256=hashlib.sha256(source).hexdigest(),
+tests/market_data/test_lifecycle_source_inspector.py:172:                    content_sha256=hashlib.sha256(body).hexdigest(),
+tests/market_data/test_lifecycle_write_guard.py:46:            "content_sha256": hashlib.sha256(candidate_id.encode()).hexdigest(),
+tests/market_data/test_lifecycle_write_guard.py:162:            content_sha256=hashlib.sha256(b"evidence-actual-002").hexdigest(),
+tests/market_data/test_lifecycle_write_guard.py:245:            "content_sha256": hashlib.sha256(candidate_id.encode()).hexdigest(),
+tests/market_data/test_lifecycle_write_guard.py:379:            "content_sha256": hashlib.sha256(candidate_id.encode()).hexdigest(),
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:148:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:171:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:195:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:226:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:230:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:1092:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:1344:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:1368:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:1437:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:1455:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:1512:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:1692:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:1733:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:1787:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:1844:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:1938:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:1987:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:2011:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:2083:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_20261128_223410.bak:2181:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_tests_20261128_223021.bak:148:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_tests_20261128_223021.bak:171:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.pre_candidate_db_guard_tests_20261128_223021.bak:195:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_tests_20261128_223021.bak:226:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.pre_candidate_db_guard_tests_20261128_223021.bak:230:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.pre_candidate_db_guard_tests_20261128_223021.bak:1092:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_tests_20261128_223021.bak:1344:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_tests_20261128_223021.bak:1524:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_tests_20261128_223021.bak:1565:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_tests_20261128_223021.bak:1619:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_tests_20261128_223021.bak:1676:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_tests_20261128_223021.bak:1770:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_tests_20261128_223021.bak:1819:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.pre_candidate_db_guard_tests_20261128_223021.bak:1843:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.pre_candidate_db_guard_tests_20261128_223021.bak:1915:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.pre_candidate_db_guard_tests_20261128_223021.bak:2013:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py:379:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py:425:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py:473:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py:535:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py:543:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py:2333:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py:2837:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py:2885:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py:3023:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py:3059:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py:3329:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py:3817:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py:3899:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py:4007:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py:4121:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py:4309:            "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py:4503:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py:4601:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py:4649:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py:4793:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py:4989:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:189:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:212:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:236:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:267:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:271:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:1166:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:1418:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:1442:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:1511:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:1529:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:1664:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:1908:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:1949:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:2003:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:2060:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:2154:            "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:2251:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:2300:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:2324:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:2396:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261129_195723_511298.bak:2494:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:190:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:213:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:237:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:268:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:272:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:1167:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:1419:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:1443:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:1512:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:1530:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:1665:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:1909:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:1950:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:2004:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:2061:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:2155:            "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:2252:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:2301:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:2325:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:2397:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261129_200646_837654.bak:2495:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:190:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:213:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:237:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:268:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:272:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:1167:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:1419:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:1443:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:1512:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:1530:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:1665:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:1909:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:1950:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:2004:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:2061:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:2155:            "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:2252:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:2301:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:2325:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:2397:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261129_201529_724154.bak:2495:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:190:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:213:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:237:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:268:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:272:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:1167:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:1419:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:1443:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:1512:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:1530:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:1665:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:1909:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:1950:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:2004:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:2061:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:2155:            "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:2252:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:2301:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:2325:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:2397:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261129_203703_784943.bak:2495:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:379:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:425:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:473:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:535:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:543:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:2333:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:2837:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:2885:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:3023:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:3059:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:3329:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:3817:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:3899:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:4007:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:4121:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:4309:            "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:4503:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:4601:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:4649:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:4793:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261129_204018_709214.bak:4989:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.20261130_091643.bak:379:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261130_091643.bak:425:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.20261130_091643.bak:473:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261130_091643.bak:535:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.20261130_091643.bak:543:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.20261130_091643.bak:2333:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261130_091643.bak:2837:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261130_091643.bak:2885:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py.20261130_091643.bak:3023:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py.20261130_091643.bak:3059:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py.20261130_091643.bak:3329:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261130_091643.bak:3817:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261130_091643.bak:3899:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.20261130_091643.bak:4007:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261130_091643.bak:4121:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261130_091643.bak:4309:            "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261130_091643.bak:4503:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261130_091643.bak:4601:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261130_091643.bak:4649:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.20261130_091643.bak:4793:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261130_091643.bak:4989:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.20261130_091955.bak:379:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261130_091955.bak:425:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.20261130_091955.bak:473:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261130_091955.bak:535:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.20261130_091955.bak:543:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.20261130_091955.bak:2333:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261130_091955.bak:2837:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261130_091955.bak:2885:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py.20261130_091955.bak:3023:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py.20261130_091955.bak:3059:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py.20261130_091955.bak:3329:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261130_091955.bak:3817:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261130_091955.bak:3899:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.20261130_091955.bak:4007:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261130_091955.bak:4121:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261130_091955.bak:4309:            "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261130_091955.bak:4503:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261130_091955.bak:4601:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261130_091955.bak:4649:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.20261130_091955.bak:4793:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261130_091955.bak:4989:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.20261130_092147.bak:379:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261130_092147.bak:425:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.20261130_092147.bak:473:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261130_092147.bak:535:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.20261130_092147.bak:543:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.20261130_092147.bak:2333:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261130_092147.bak:2837:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261130_092147.bak:2885:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py.20261130_092147.bak:3023:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py.20261130_092147.bak:3059:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py.20261130_092147.bak:3329:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261130_092147.bak:3817:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261130_092147.bak:3899:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.20261130_092147.bak:4007:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261130_092147.bak:4121:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261130_092147.bak:4309:            "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261130_092147.bak:4503:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261130_092147.bak:4601:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261130_092147.bak:4649:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.20261130_092147.bak:4793:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261130_092147.bak:4989:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.20261130_100810.bak:379:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261130_100810.bak:425:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.20261130_100810.bak:473:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261130_100810.bak:535:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.20261130_100810.bak:543:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.20261130_100810.bak:2333:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261130_100810.bak:2837:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261130_100810.bak:2885:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py.20261130_100810.bak:3023:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py.20261130_100810.bak:3059:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py.20261130_100810.bak:3329:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261130_100810.bak:3817:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261130_100810.bak:3899:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.20261130_100810.bak:4007:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261130_100810.bak:4121:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.20261130_100810.bak:4309:            "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.20261130_100810.bak:4503:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.20261130_100810.bak:4601:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.20261130_100810.bak:4649:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.20261130_100810.bak:4793:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.20261130_100810.bak:4989:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.before_listing_status_boundary_tests.bak:117:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.before_listing_status_boundary_tests.bak:140:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.before_listing_status_boundary_tests.bak:164:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.before_listing_status_boundary_tests.bak:195:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.before_listing_status_boundary_tests.bak:199:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:148:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:171:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:195:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:226:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:230:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:1092:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:1344:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:1368:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:1437:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:1455:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:1534:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:1714:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:1755:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:1809:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:1866:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:1960:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:2009:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:2033:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:2105:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak:2203:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:189:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:212:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:236:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:267:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:271:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:1133:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:1385:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:1409:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:1478:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:1496:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:1631:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:1875:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:1916:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:1970:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:2027:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:2121:            "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:2218:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:2267:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:2291:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:2363:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_filter_red_20261129.bak:2461:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:189:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:212:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:236:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:267:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:271:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:1153:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:1405:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:1429:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:1498:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:1516:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:1651:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:1895:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:1936:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:1990:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:2047:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:2141:            "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:2238:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:2287:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:2311:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:2383:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_storage_st_name_red_20261129_093421_333913.bak:2481:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.pre_v16_20261128_221556.bak:148:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v16_20261128_221556.bak:171:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.pre_v16_20261128_221556.bak:195:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_v16_20261128_221556.bak:226:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.pre_v16_20261128_221556.bak:230:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.pre_v16_20261128_221556.bak:1092:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_v16_20261128_221556.bak:1344:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v16_20261128_221556.bak:1524:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v16_20261128_221556.bak:1565:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.pre_v16_20261128_221556.bak:1619:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_v16_20261128_221556.bak:1676:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_v16_20261128_221556.bak:1770:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v16_20261128_221556.bak:1819:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_v16_20261128_221556.bak:1843:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.pre_v16_20261128_221556.bak:1915:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_v16_20261128_221556.bak:2013:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.pre_v16_assertion_fix_20261128_221818.bak:148:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v16_assertion_fix_20261128_221818.bak:171:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.pre_v16_assertion_fix_20261128_221818.bak:195:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_v16_assertion_fix_20261128_221818.bak:226:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.pre_v16_assertion_fix_20261128_221818.bak:230:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.pre_v16_assertion_fix_20261128_221818.bak:1092:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_v16_assertion_fix_20261128_221818.bak:1344:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v16_assertion_fix_20261128_221818.bak:1524:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v16_assertion_fix_20261128_221818.bak:1565:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.pre_v16_assertion_fix_20261128_221818.bak:1619:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_v16_assertion_fix_20261128_221818.bak:1676:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_v16_assertion_fix_20261128_221818.bak:1770:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v16_assertion_fix_20261128_221818.bak:1819:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_v16_assertion_fix_20261128_221818.bak:1843:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.pre_v16_assertion_fix_20261128_221818.bak:1915:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_v16_assertion_fix_20261128_221818.bak:2013:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.pre_v16_fixture_fix.bak:148:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v16_fixture_fix.bak:171:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.pre_v16_fixture_fix.bak:195:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_v16_fixture_fix.bak:226:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.pre_v16_fixture_fix.bak:230:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.pre_v16_fixture_fix.bak:1092:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_v16_fixture_fix.bak:1344:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v16_fixture_fix.bak:1524:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v16_fixture_fix.bak:1565:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.pre_v16_fixture_fix.bak:1619:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_v16_fixture_fix.bak:1676:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_v16_fixture_fix.bak:1770:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v16_fixture_fix.bak:1819:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_v16_fixture_fix.bak:1843:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.pre_v16_fixture_fix.bak:1915:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_v16_fixture_fix.bak:1997:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:148:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:171:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:195:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:226:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:230:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:1092:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:1344:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:1368:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:1437:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:1455:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:1590:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:1770:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:1811:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:1865:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:1922:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:2016:            "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:2113:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:2162:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:2186:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:2258:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_20261128_224634.bak:2356:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:148:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:171:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:195:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:226:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:230:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:1092:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:1344:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:1368:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:1437:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:1455:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:1534:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:1714:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:1755:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:1809:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:1866:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:1960:            "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:2057:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:2106:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:2130:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:2202:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_v17_migration_test_20261128_224526.bak:2300:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:148:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:171:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:195:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:226:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:230:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:1092:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:1344:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:1368:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:1437:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:1455:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:1590:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:1770:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:1811:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:1865:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:1922:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:2016:            "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:2113:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:2162:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:2186:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:2258:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_v17_red_20261128_230232_073477.bak:2356:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:148:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:171:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:195:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:226:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:230:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:1092:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:1344:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:1368:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:1437:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:1455:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:1590:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:1834:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:1875:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:1929:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:1986:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:2080:            "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:2177:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:2226:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:2250:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:2322:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_v18_20261128_230806_013879.bak:2420:                "content_sha256": "e" * 64,
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:148:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:171:            changed = dict(candidate, content_sha256="b" * 64)
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:195:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:226:                "content_sha256": "not-a-hash",
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:230:            base["content_sha256"] = "c" * 64
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:1092:            "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:1344:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:1368:            self.assertEqual(saved["content_sha256"], "f" * 64)
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:1437:                    SET source_url=?, content_sha256=?, payload_json=?
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:1455:            self.assertEqual(saved["content_sha256"], "c" * 64)
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:1590:                    "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:1834:                "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:1875:                "content_sha256": "b" * 64,
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:1929:                "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:1986:                "content_sha256": "f" * 64,
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:2080:            "content_sha256": "c" * 64,
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:2177:            "content_sha256": "a" * 64,
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:2226:                ("content_sha256", "b" * 64),
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:2250:            self.assertEqual(rows[0]["content_sha256"], original["content_sha256"])
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:2322:                "content_sha256": "d" * 64,
+tests/market_data/test_market_storage.py.pre_v18_migration_test_20261128_231439_331154.bak:2420:                "content_sha256": "e" * 64,
+tests/market_data/test_neeq_attachment_downloader.py:60:            self.assertEqual(item["content_sha256"], hashlib.sha256(body).hexdigest())
+tests/market_data/test_neeq_lifecycle_case_review.py:134:                        "raw_response_sha256": (str(index) * 64)[:64],
+tests/market_data/test_neeq_lifecycle_case_review.py:138:                        "raw_response_file": f"raw/{code}_page_0.jsonp",
+tests/market_data/test_neeq_lifecycle_pipeline.py:29:            content_sha256=hashlib.sha256(self.body).hexdigest(),
+tests/market_data/test_neeq_runtime_probe.py:78:        self.assertEqual(result["content_sha256"], hashlib.sha256(body).hexdigest())
+tests/market_data/test_neeq_targeted_result_audit.py:30:            rejected_record_details=(), raw_response_body=body,
+tests/market_data/test_neeq_targeted_result_audit.py:35:    def test_saves_raw_response_and_records_candidate_date_without_confirmation(self):
+tests/market_data/test_neeq_targeted_result_audit.py:45:                provider, security_codes=["834502"], raw_response_dir=tmp,
+tests/market_data/test_neeq_targeted_result_audit.py:49:            raw_file = Path(case["pages"][0]["raw_response_file"])
+tests/market_data/test_neeq_targeted_result_audit.py:62:                provider, security_codes=["834606"], raw_response_dir=tmp,
+tests/market_data/test_neeq_targeted_result_audit.py:77:                provider, security_codes=["834904"], raw_response_dir=tmp,
+tests/market_data/test_neeq_targeted_result_audit.py:86:                    FakeProvider({}), security_codes=["83460"], raw_response_dir=tmp,
+tests/market_data/test_neeq_targeted_result_audit.py:89:    def test_rejects_missing_raw_response_bytes(self):
+tests/market_data/test_neeq_targeted_result_audit.py:97:            page.raw_response_body = b""
+tests/market_data/test_neeq_targeted_result_audit.py:103:                    provider, security_codes=["834502"], raw_response_dir=tmp,
+tests/market_data/test_neeq_termination_promotion.py:42:            "content_sha256": self.pdf_hash, "evidence_excerpt": "公司股票将于2026年11月4日终止挂牌",
+tests/market_data/test_neeq_termination_result_pipeline.py:26:            content_sha256=hashlib.sha256(self.body).hexdigest(),
+tests/market_data/test_neeq_termination_result_provider.py:63:        self.assertEqual(page.raw_response_body, body)
+tests/market_data/test_trading_calendar_provider.py:37:    def test_fetches_official_month_and_preserves_raw_response(self):
+tests/market_data/test_trading_calendar_provider.py:55:        self.assertEqual(result.raw_response, response.content)
+tests/market_data/test_trading_calendar_provider.py:57:            result.content_sha256,
+tests/market_data/test_trading_calendar_provider.py.20261130_094435.bak:37:    def test_fetches_official_month_and_preserves_raw_response(self):
+tests/market_data/test_trading_calendar_provider.py.20261130_094435.bak:55:        self.assertEqual(result.raw_response, response.content)
+tests/market_data/test_trading_calendar_provider.py.20261130_094435.bak:57:            result.content_sha256,
+tests/market_data/test_trading_calendar_provider.py.20261130_094525.bak:37:    def test_fetches_official_month_and_preserves_raw_response(self):
+tests/market_data/test_trading_calendar_provider.py.20261130_094525.bak:55:        self.assertEqual(result.raw_response, response.content)
+tests/market_data/test_trading_calendar_provider.py.20261130_094525.bak:57:            result.content_sha256,
+tests/market_data/test_trading_calendar_storage.py:21:    def test_v20_database_migrates_to_v21_with_raw_response(self):
+tests/market_data/test_trading_calendar_storage.py:43:            if "raw_response" in columns:
+tests/market_data/test_trading_calendar_storage.py:45:                    "ALTER TABLE trading_calendar_snapshots DROP COLUMN raw_response"
+tests/market_data/test_trading_calendar_storage.py:64:        self.assertNotIn("raw_response", columns)
+tests/market_data/test_trading_calendar_storage.py:81:        self.assertIn("raw_response", columns)
+tests/market_data/test_trading_calendar_storage.py:83:    def _insert_snapshot_and_day(self):
+tests/market_data/test_trading_calendar_storage.py:91:                    content_sha256, validation_status,
+tests/market_data/test_trading_calendar_storage.py:118:        self._insert_snapshot_and_day()
+tests/market_data/test_trading_calendar_storage.py:140:        self._insert_snapshot_and_day()
+tests/market_data/test_trading_calendar_storage.py.20261130_100255.bak:21:    def test_v20_database_migrates_to_v21_with_raw_response(self):
+tests/market_data/test_trading_calendar_storage.py.20261130_100255.bak:34:        self.assertNotIn("raw_response", columns)
+tests/market_data/test_trading_calendar_storage.py.20261130_100255.bak:51:        self.assertIn("raw_response", columns)
+tests/market_data/test_trading_calendar_storage.py.20261130_100255.bak:53:    def _insert_snapshot_and_day(self):
+tests/market_data/test_trading_calendar_storage.py.20261130_100255.bak:61:                    content_sha256, validation_status,
+tests/market_data/test_trading_calendar_storage.py.20261130_100255.bak:88:        self._insert_snapshot_and_day()
+tests/market_data/test_trading_calendar_storage.py.20261130_100255.bak:110:        self._insert_snapshot_and_day()
+tests/market_data/test_trading_calendar_storage.py.20261130_100335.bak:38:            if "raw_response" in columns:
+tests/market_data/test_trading_calendar_storage.py.20261130_100335.bak:40:                    "ALTER TABLE trading_calendar_snapshots DROP COLUMN raw_response"
+tests/market_data/test_trading_calendar_storage.py.20261130_100335.bak:50:    def test_v20_database_migrates_to_v21_with_raw_response(self):
+tests/market_data/test_trading_calendar_storage.py.20261130_100335.bak:63:        self.assertNotIn("raw_response", columns)
+tests/market_data/test_trading_calendar_storage.py.20261130_100335.bak:80:        self.assertIn("raw_response", columns)
+tests/market_data/test_trading_calendar_storage.py.20261130_100335.bak:82:    def _insert_snapshot_and_day(self):
+tests/market_data/test_trading_calendar_storage.py.20261130_100335.bak:90:                    content_sha256, validation_status,
+tests/market_data/test_trading_calendar_storage.py.20261130_100335.bak:117:        self._insert_snapshot_and_day()
+tests/market_data/test_trading_calendar_storage.py.20261130_100335.bak:139:        self._insert_snapshot_and_day()
+Binary file tests/market_data/__pycache__/test_lifecycle_candidate_builder.cpython-313.pyc matches
+Binary file tests/market_data/__pycache__/test_lifecycle_candidate_integration.cpython-313.pyc matches
+Binary file tests/market_data/__pycache__/test_lifecycle_document_text.cpython-313.pyc matches
+Binary file tests/market_data/__pycache__/test_lifecycle_evidence_fetcher.cpython-313.pyc matches
+Binary file tests/market_data/__pycache__/test_lifecycle_source_inspector.cpython-313.pyc matches
+Binary file tests/market_data/__pycache__/test_lifecycle_write_guard.cpython-313.pyc matches
+Binary file tests/market_data/__pycache__/test_market_storage.cpython-313.pyc matches
+Binary file tests/market_data/__pycache__/test_neeq_attachment_downloader.cpython-313.pyc matches
+Binary file tests/market_data/__pycache__/test_neeq_lifecycle_case_review.cpython-313.pyc matches
+Binary file tests/market_data/__pycache__/test_neeq_lifecycle_pipeline.cpython-313.pyc matches
+Binary file tests/market_data/__pycache__/test_neeq_runtime_probe.cpython-313.pyc matches
+Binary file tests/market_data/__pycache__/test_neeq_targeted_result_audit.cpython-313.pyc matches
+Binary file tests/market_data/__pycache__/test_neeq_termination_promotion.cpython-313.pyc matches
+Binary file tests/market_data/__pycache__/test_neeq_termination_result_pipeline.cpython-313.pyc matches
+Binary file tests/market_data/__pycache__/test_neeq_termination_result_provider.cpython-313.pyc matches
+Binary file tests/market_data/__pycache__/test_trading_calendar_provider.cpython-313.pyc matches
+Binary file tests/market_data/__pycache__/test_trading_calendar_storage.cpython-313.pyc matches
+
+pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
+$
