@@ -1,1103 +1,1082 @@
 
 pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
-$ echo "===== 1. 停复牌相关文件 ====="
-find trendradar/market_data tests/market_data -type f \
-  | grep -Ei 'suspension|trading_status|lifecycle|evidence|listing_status' || true
+$ echo "===== 1. 生命周期来源注册表 ====="
+sed -n '1,240p' trendradar/market_data/lifecycle_source_registry.py
 
 echo
-echo "===== 2. 生命周期证据解析器 ====="
-if [ -f trendradar/market_data/lifecycle_evidence_parser.py ]; then
-  sed -n '1,320p' trendradar/market_data/lifecycle_evidence_parser.py
-else
-  echo "lifecycle_evidence_parser.py NOT FOUND"
-fi
+echo "===== 2. 生命周期候选构建器 ====="
+sed -n '1,340p' trendradar/market_data/lifecycle_candidate_builder.py
 
 echo
-echo "===== 3. 停复牌相关生产代码引用 ====="
-grep -R -n -i -E \
-  '停牌|复牌|暂停交易|恢复交易|suspension|resumption|trading_status' \
-  trendradar/market_data --include='*.py' || true
+echo "===== 3. NEEQ 生命周期采集流水线 ====="
+sed -n '1,230p' trendradar/market_data/neeq_lifecycle_pipeline.py
 
 echo
-echo "===== 4. 来源等级定义与映射 ====="
+echo "===== 4. 生命周期人工审核逻辑 ====="
+sed -n '1,240p' trendradar/market_data/neeq_lifecycle_review.py
+
+echo
+echo "===== 5. 正式生命周期事件提升逻辑 ====="
+sed -n '1,230p' trendradar/market_data/neeq_termination_promotion.py
+
+echo
+echo "===== 6. P0/P1/P2 在整个市场数据模块中的实际定义 ====="
 grep -R -n -E \
-  'P0|P1|P2|evidence_level|source_registry' \
-  scripts trendradar/market_data --include='*.py' || trueluate\(|lifecycle_evidenc
-===== 1. 停复牌相关文件 =====
-trendradar/market_data/database_lifecycle.py
-trendradar/market_data/database_lifecycle.py.20261129_212206_144332.bak
-trendradar/market_data/database_lifecycle.py.20261130_093906.bak
-trendradar/market_data/database_lifecycle.py.20261130_100956.bak
-trendradar/market_data/database_lifecycle.py.pre_v16_20261128_221556.bak
-trendradar/market_data/database_lifecycle.py.pre_v17_alignment_20261128_225407.bak
-trendradar/market_data/database_lifecycle.py.pre_v18_20261128_230806_013879.bak
-trendradar/market_data/lifecycle_candidate_builder.py
-trendradar/market_data/lifecycle_document_text.py
-trendradar/market_data/lifecycle_evidence_fetcher.py
-trendradar/market_data/lifecycle_evidence_parser.py
-trendradar/market_data/lifecycle_source_inspector.py
-trendradar/market_data/lifecycle_source_registry.py
-trendradar/market_data/listing_status_provider.py
-trendradar/market_data/listing_status_provider.py.indent_repair_20261126_170945.bak
-trendradar/market_data/listing_status_provider.py.manager_cleanup_20261126_171626.bak
-trendradar/market_data/listing_status_provider.py.session_cleanup_20261126_170721.bak
-trendradar/market_data/neeq_followup_evidence_tracker.py
-trendradar/market_data/neeq_historical_evidence_register.py
-trendradar/market_data/neeq_lifecycle_case_review.py
-trendradar/market_data/neeq_lifecycle_collector.py
-trendradar/market_data/neeq_lifecycle_event_aggregator.py
-trendradar/market_data/neeq_lifecycle_pipeline.py
-trendradar/market_data/neeq_lifecycle_review.py
-trendradar/market_data/neeq_lifecycle_scanner.py
-trendradar/market_data/neeq_termination_evidence.py
-trendradar/market_data/sec_edgar_fetcher.py.lifecycle_20261126_173017.bak
-trendradar/market_data/trading_status.py
-trendradar/market_data/trading_status.py.20261129_214343_097433.bak
-trendradar/market_data/trading_status.py.20261129_215229_855991.bak
-trendradar/market_data/trading_status.py.20261130_082130_588121.bak
-trendradar/market_data/trading_status.py.20261130_083413_509420.bak
-trendradar/market_data/__pycache__/database_lifecycle.cpython-313.pyc
-trendradar/market_data/__pycache__/lifecycle_candidate_builder.cpython-313.pyc
-trendradar/market_data/__pycache__/lifecycle_document_text.cpython-313.pyc
-trendradar/market_data/__pycache__/lifecycle_evidence_fetcher.cpython-313.pyc
-trendradar/market_data/__pycache__/lifecycle_evidence_parser.cpython-313.pyc
-trendradar/market_data/__pycache__/lifecycle_source_inspector.cpython-313.pyc
-trendradar/market_data/__pycache__/lifecycle_source_registry.cpython-313.pyc
-trendradar/market_data/__pycache__/listing_status_provider.cpython-313.pyc
-trendradar/market_data/__pycache__/neeq_followup_evidence_tracker.cpython-313.pyc
-trendradar/market_data/__pycache__/neeq_historical_evidence_register.cpython-313.pyc
-trendradar/market_data/__pycache__/neeq_lifecycle_case_review.cpython-313.pyc
-trendradar/market_data/__pycache__/neeq_lifecycle_collector.cpython-313.pyc
-trendradar/market_data/__pycache__/neeq_lifecycle_event_aggregator.cpython-313.pyc
-trendradar/market_data/__pycache__/neeq_lifecycle_pipeline.cpython-313.pyc
-trendradar/market_data/__pycache__/neeq_lifecycle_review.cpython-313.pyc
-trendradar/market_data/__pycache__/neeq_lifecycle_scanner.cpython-313.pyc
-trendradar/market_data/__pycache__/neeq_termination_evidence.cpython-313.pyc
-trendradar/market_data/__pycache__/trading_status.cpython-313.pyc
-tests/market_data/test_database_lifecycle.py
-tests/market_data/test_database_lifecycle.py.20261129_211826_583727.bak
-tests/market_data/test_database_lifecycle.py.20261130_093355.bak
-tests/market_data/test_database_lifecycle.py.20261130_093654.bak
-tests/market_data/test_database_lifecycle.py.20261130_093906.bak
-tests/market_data/test_database_lifecycle.py.20261130_100810.bak
-tests/market_data/test_database_lifecycle.py.pre_v16_20261128_221556.bak
-tests/market_data/test_database_lifecycle.py.pre_v17_alignment_20261128_225407.bak
-tests/market_data/test_database_lifecycle.py.pre_v18_20261128_230806_013879.bak
-tests/market_data/test_lifecycle_candidate_builder.py
-tests/market_data/test_lifecycle_candidate_integration.py
-tests/market_data/test_lifecycle_document_text.py
-tests/market_data/test_lifecycle_evidence_fetcher.py
-tests/market_data/test_lifecycle_evidence_parser.py
-tests/market_data/test_lifecycle_source_inspector.py
-tests/market_data/test_lifecycle_write_guard.py
-tests/market_data/test_listing_status_provider.py
-tests/market_data/test_market_storage.py.before_listing_status_boundary_tests.bak
-tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak
-tests/market_data/test_neeq_followup_evidence_tracker.py
-tests/market_data/test_neeq_historical_evidence_register.py
-tests/market_data/test_neeq_lifecycle_case_review.py
-tests/market_data/test_neeq_lifecycle_collector.py
-tests/market_data/test_neeq_lifecycle_event_aggregator.py
-tests/market_data/test_neeq_lifecycle_ingestion_cli.py
-tests/market_data/test_neeq_lifecycle_pipeline.py
-tests/market_data/test_neeq_lifecycle_review.py
-tests/market_data/test_neeq_lifecycle_scanner.py
-tests/market_data/test_neeq_p0_evidence_registration.py
-tests/market_data/test_neeq_termination_evidence.py
-tests/market_data/test_provider_lifecycle.py
-tests/market_data/test_sec_edgar_fetcher.py.lifecycle_20261126_173017.bak
-tests/market_data/test_trading_status.py
-tests/market_data/test_trading_status.py.20261129_214635_249610.bak
-tests/market_data/test_trading_status.py.20261129_215155_903561.bak
-tests/market_data/test_trading_status.py.20261130_081904_568735.bak
-tests/market_data/test_trading_status.py.20261130_082311_447443.bak
-tests/market_data/test_trading_status.py.20261130_083240_282504.bak
-tests/market_data/test_trading_status.py.20261130_083539_451494.bak
-tests/market_data/test_workflow.py.quote_lifecycle_20261126_172615.bak
-tests/market_data/__pycache__/test_database_lifecycle.cpython-313.pyc
-tests/market_data/__pycache__/test_lifecycle_candidate_builder.cpython-313.pyc
-tests/market_data/__pycache__/test_lifecycle_candidate_integration.cpython-313.pyc
-tests/market_data/__pycache__/test_lifecycle_document_text.cpython-313.pyc
-tests/market_data/__pycache__/test_lifecycle_evidence_fetcher.cpython-313.pyc
-tests/market_data/__pycache__/test_lifecycle_evidence_parser.cpython-313.pyc
-tests/market_data/__pycache__/test_lifecycle_source_inspector.cpython-313.pyc
-tests/market_data/__pycache__/test_lifecycle_write_guard.cpython-313.pyc
-tests/market_data/__pycache__/test_listing_status_provider.cpython-313.pyc
-tests/market_data/__pycache__/test_neeq_followup_evidence_tracker.cpython-313.pyc
-tests/market_data/__pycache__/test_neeq_historical_evidence_register.cpython-313.pyc
-tests/market_data/__pycache__/test_neeq_lifecycle_case_review.cpython-313.pyc
-tests/market_data/__pycache__/test_neeq_lifecycle_collector.cpython-313.pyc
-tests/market_data/__pycache__/test_neeq_lifecycle_event_aggregator.cpython-313.pyc
-tests/market_data/__pycache__/test_neeq_lifecycle_ingestion_cli.cpython-313.pyc
-tests/market_data/__pycache__/test_neeq_lifecycle_pipeline.cpython-313.pyc
-tests/market_data/__pycache__/test_neeq_lifecycle_review.cpython-313.pyc
-tests/market_data/__pycache__/test_neeq_lifecycle_scanner.cpython-313.pyc
-tests/market_data/__pycache__/test_neeq_p0_evidence_registration.cpython-313.pyc
-tests/market_data/__pycache__/test_neeq_termination_evidence.cpython-313.pyc
-tests/market_data/__pycache__/test_provider_lifecycle.cpython-313.pyc
-tests/market_data/__pycache__/test_trading_status.cpython-313.pyc
+  'P0|P1|P2|evidence_level|evidence_grade|verified' \
+  trendradar/market_data --include='*.py' \
+  || truedar/market_data/trading_status.py \_builder.py \
+===== 1. 生命周期来源注册表 =====
+# 本文件定义 A 股证券生命周期历史资料的官方来源登记表与域名白名单。
+"""Registry of authoritative public sources for Chinese security lifecycle evidence."""
 
-===== 2. 生命周期证据解析器 =====
-# 本文件从公告文本中提取证券代码、生命周期事件及带语义标签的日期证据。
-"""Rule-based extraction of lifecycle facts from Chinese exchange announcement text."""
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class LifecycleSource:
+    source_id: str
+    name: str
+    base_url: str
+    allowed_hosts: tuple[str, ...]
+    source_type: str
+    priority: int
+    description: str
+
+
+SOURCES: tuple[LifecycleSource, ...] = (
+    LifecycleSource(
+        source_id="sse",
+        name="上海证券交易所",
+        base_url="https://www.sse.com.cn/",
+        allowed_hosts=("sse.com.cn", "www.sse.com.cn"),
+        source_type="exchange",
+        priority=1,
+        description="沪市上市、暂停上市、恢复上市、终止上市及公司行动公告",
+    ),
+    LifecycleSource(
+        source_id="szse",
+        name="深圳证券交易所",
+        base_url="https://www.szse.cn/",
+        allowed_hosts=("szse.cn", "www.szse.cn"),
+        source_type="exchange",
+        priority=1,
+        description="深市主板、创业板上市状态及公司行动公告",
+    ),
+    LifecycleSource(
+        source_id="csrc",
+        name="中国证券监督管理委员会",
+        base_url="https://www.csrc.gov.cn/",
+        allowed_hosts=("csrc.gov.cn", "www.csrc.gov.cn"),
+        source_type="regulator",
+        priority=1,
+        description="行政决定、监管文件及重大资产重组相关公告",
+    ),
+    LifecycleSource(
+        source_id="neeq",
+        name="全国中小企业股份转让系统",
+        base_url="https://www.neeq.com.cn/",
+        allowed_hosts=("neeq.com.cn", "www.neeq.com.cn"),
+        source_type="transfer_market",
+        priority=2,
+        description="两网及退市板块、挂牌和转让相关公开资料",
+    ),
+)
+
+_SOURCE_BY_ID = {source.source_id: source for source in SOURCES}
+
+
+def get_source(source_id: str) -> LifecycleSource:
+    """Return one configured source; unknown IDs fail closed."""
+    try:
+        return _SOURCE_BY_ID[source_id]
+    except KeyError as exc:
+        raise ValueError(f"未知生命周期资料来源: {source_id}") from exc
+
+
+def list_sources() -> tuple[LifecycleSource, ...]:
+    """Return sources in configured priority order."""
+    return tuple(sorted(SOURCES, key=lambda source: (source.priority, source.source_id)))
+
+
+def is_allowed_url(source_id: str, url: str) -> bool:
+    """Allow HTTPS URLs only on the source's explicitly registered hosts."""
+    from urllib.parse import urlparse
+
+    source = get_source(source_id)
+    parsed = urlparse(url)
+    return (
+        parsed.scheme == "https"
+        and parsed.hostname is not None
+        and parsed.hostname.lower() in source.allowed_hosts
+        and parsed.username is None
+        and parsed.password is None
+    )
+
+===== 2. 生命周期候选构建器 =====
+# 本文件将官方公告抓取结果与解析证据转换为待人工审核的生命周期候选记录。
+"""Build review-only lifecycle evidence candidate rows from fetched documents."""
 
 from __future__ import annotations
 
-import re
-from dataclasses import asdict, dataclass
-from datetime import date
+import hashlib
+import json
+from datetime import datetime, timezone
+from typing import Iterable
+from urllib.parse import urljoin, urlsplit
+
+from trendradar.market_data.lifecycle_evidence_fetcher import FetchedDocument
+from trendradar.market_data.lifecycle_evidence_parser import ParsedLifecycleEvidence
+from trendradar.market_data.lifecycle_source_registry import get_source, is_allowed_url
 
 
-CODE_RE = re.compile(r"(?<!\d)(\d{6})(?!\d)")
-# PDF 文本层常在数字与年月日单位之间插入空格，日期正则需兼容该格式。
-DATE_PATTERNS = (
-    re.compile(r"(?P<year>20\d{2})\s*年\s*(?P<month>\d{1,2})\s*月\s*(?P<day>\d{1,2})\s*日?"),
-    re.compile(r"(?P<year>20\d{2})\s*[-/.]\s*(?P<month>\d{1,2})\s*[-/.]\s*(?P<day>\d{1,2})"),
-)
-
-EVENT_RULES = (
-    ("delisting", ("终止上市", "终止挂牌", "摘牌", "退市")),
-    ("delisting_decision", ("终止挂牌决定", "终止上市决定", "终止挂牌的决定", "终止上市的决定", "决定终止挂牌", "决定终止上市")),
-    ("delisting_arrangement_period", ("摘牌整理期", "退市整理期")),
-    ("suspension", ("暂停上市", "停牌", "暂停交易")),
-    ("resumption", ("恢复上市", "恢复交易", "复牌")),
-    ("listing", ("首次公开发行", "上市交易", "上市公告书", "正式上市")),
-    ("relisting", ("重新上市",)),
-    ("transfer_to_neeq", ("退市板块", "两网及退市公司", "转入全国股转系统")),
-    ("cash_tender_offer", ("现金选择权", "现金要约收购", "要约收购")),
-    ("reorganization", ("破产重整", "重整计划", "司法重整")),
-    ("merger", ("吸收合并", "合并实施")),
-)
-
-DATE_LABEL_RULES = (
-    ("last_trading_date", ("最后交易日", "最后一个交易日", "终止上市前最后交易日")),
-    ("delisting_date", ("摘牌日", "终止上市日", "终止上市日期")),
-    ("decision_date", ("决定日期", "作出决定之日", "核准日期", "批复日期")),
-    ("effective_date", ("生效日", "实施日", "正式生效")),
-    ("transfer_start_date", ("开始转让日", "转让起始日", "挂牌转让日")),
-    ("announcement_date", ("公告日期", "公告日", "发布日期", "发布于")),
-    ("decision_date", ("收到终止挂牌决定", "收到终止上市决定")),
-    ("review_result_date", ("未提出复核申请", "未提交复核申请", "复核申请")),
-    ("arrangement_start_date", ("进入摘牌整理期", "进入退市整理期")),
-    ("delisting_date", ("终止挂牌", "终止上市", "将于")),
-)
+EXCHANGE_BY_SOURCE = {"sse": "SSE", "szse": "SZSE", "neeq": "NEEQ"}
+CORPORATE_ACTION_TYPES = {
+    "cash_tender_offer": "cash_tender_offer",
+    "reorganization": "reorganization",
+    "merger": "merger",
+    "relisting": "delisted_then_relisted",
+}
+RELATIONSHIP_TYPES = {
+    "merger_into", "spin_off", "restructuring_successor", "other",
+}
 
 
-@dataclass(frozen=True)
-class DateEvidence:
-    value: str
-    date_type: str
-    date_status: str
-    context: str
+def _candidate_id(
+    source_id: str,
+    source_url: str,
+    candidate_kind: str,
+    security_code: str,
+    related_security_code: str,
+    event_type: str,
+    action_type: str,
+    relationship_type: str,
+) -> str:
+    identity = "|".join((
+        source_id, source_url, candidate_kind,
+        security_code, related_security_code,
+        event_type, action_type, relationship_type,
+    ))
+    digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:32]
+    return f"life-{digest}"
 
 
-@dataclass(frozen=True)
-class ParsedLifecycleEvidence:
-    security_codes: tuple[str, ...]
-    event_types: tuple[str, ...]
-    date_evidence: tuple[DateEvidence, ...]
-    matched_terms: tuple[str, ...]
+def build_lifecycle_evidence_candidates(
+    document: FetchedDocument,
+    parsed: ParsedLifecycleEvidence,
+    *,
+    source_title: str,
+    source_published_at: str = "",
+    retrieved_at: str | None = None,
+    relationship_hints: Iterable[dict] = (),
+    announcement_metadata: dict | None = None,
+    source_text: str | None = None,
+) -> list[dict]:
+    """Build pending review rows; relationship direction must be supplied explicitly.
 
-    def to_dict(self) -> dict:
-        return {
-            "security_codes": list(self.security_codes),
-            "event_types": list(self.event_types),
-            "date_evidence": [asdict(item) for item in self.date_evidence],
-            "matched_terms": list(self.matched_terms),
+    The parser deliberately does not infer successor direction from code order.
+    Optional relationship_hints are therefore caller-supplied evidence proposals,
+    never inferred from the sorted security-code list.
+    """
+    if not isinstance(document, FetchedDocument):
+        raise TypeError("document 必须是 FetchedDocument")
+    if not isinstance(parsed, ParsedLifecycleEvidence):
+        raise TypeError("parsed 必须是 ParsedLifecycleEvidence")
+    if not source_title or not source_title.strip():
+        raise ValueError("source_title 不能为空")
+
+    source = get_source(document.source_id)
+    if (
+        document.status_code != 200
+        or not is_allowed_url(document.source_id, document.requested_url)
+        or not is_allowed_url(document.source_id, document.final_url)
+    ):
+        raise ValueError("只有成功获取且请求/最终URL均在官方白名单内的文档才能构建候选")
+
+    actual_hash = hashlib.sha256(document.body).hexdigest()
+    if actual_hash != document.content_sha256:
+        raise ValueError("FetchedDocument 的 content_sha256 与原文不一致")
+
+    retrieved = retrieved_at or datetime.now(timezone.utc).isoformat()
+    issuer_identity_hint = None
+    if announcement_metadata is not None:
+        if document.source_id != "neeq" or not isinstance(announcement_metadata, dict):
+            raise ValueError("announcement_metadata 仅允许用于 NEEQ 公告，且必须是 dict")
+        record = announcement_metadata.get("record")
+        if not isinstance(record, dict):
+            raise ValueError("announcement_metadata.record 必须是公告列表原始记录")
+        company_code = str(record.get("companyCd") or "").strip()
+        company_name = str(record.get("companyName") or "").strip()
+        attachment_path = str(record.get("destFilePath") or "").strip()
+        metadata_source_url = str(announcement_metadata.get("source_url") or "").strip()
+        metadata_hash = str(announcement_metadata.get("response_sha256") or "").lower().strip()
+        metadata_retrieved_at = str(announcement_metadata.get("retrieved_at") or "").strip()
+        if not (len(company_code) == 6 and company_code.isdigit() and company_name and attachment_path):
+            raise ValueError("NEEQ 公告元数据缺少有效 companyCd、companyName 或 destFilePath")
+        attachment_url = urljoin("https://www.neeq.com.cn/", attachment_path)
+        if (
+            not is_allowed_url("neeq", attachment_url)
+            or urlsplit(attachment_url).path != urlsplit(document.final_url).path
+        ):
+            raise ValueError("NEEQ 公告元数据附件路径与当前 PDF 不一致")
+        if parsed.security_codes and company_code not in parsed.security_codes:
+            raise ValueError("NEEQ 公告元数据 companyCd 与正文证券代码不一致")
+        if not is_allowed_url("neeq", metadata_source_url):
+            raise ValueError("NEEQ 公告列表元数据来源 URL 不在官方白名单内")
+        if len(metadata_hash) != 64 or any(ch not in "0123456789abcdef" for ch in metadata_hash):
+            raise ValueError("NEEQ 公告列表响应必须提供有效 SHA-256")
+        if not metadata_retrieved_at:
+            raise ValueError("NEEQ 公告列表元数据必须提供采集时间")
+        issuer_identity_hint = {
+            "exchange": "NEEQ",
+            "issuer_code": company_code,
+            "issuer_name": company_name,
+            "identity_resolution_status": "metadata_linked_pending_review",
+            "match_method": "exact_attachment_path",
+            "announcement_title": str(record.get("disclosureTitle") or ""),
+            "publish_date": str(record.get("publishDate") or ""),
+            "attachment_url": attachment_url,
+            "metadata_source_url": metadata_source_url,
+            "metadata_response_sha256": metadata_hash,
+            "metadata_retrieved_at": metadata_retrieved_at,
+            "review_required": True,
         }
+    exchange = EXCHANGE_BY_SOURCE.get(document.source_id, "")
+    if source_text is not None and not isinstance(source_text, str):
+        raise TypeError("source_text 必须是字符串或 None")
+    # PDF/HTML 等必须使用已提取的可读正文；原始 document.body 仅作兼容性回退。
+    decoded_text = source_text if source_text is not None else document.body.decode("utf-8", errors="replace")
+    candidates: list[dict] = []
 
+    def append_candidate(
+        *,
+        candidate_kind: str,
+        security_code: str,
+        related_security_code: str = "",
+        event_type: str = "",
+        action_type: str = "",
+        relationship_type: str = "",
+        event_date: str = "",
+        date_status: str = "unknown",
+        context: str = "",
+        extra_payload: dict | None = None,
+    ) -> None:
+        payload = {
+            "requested_url": document.requested_url,
+            "final_url": document.final_url,
+            "status_code": document.status_code,
+            "content_type": document.content_type,
+            "parsed_evidence": parsed.to_dict(),
+            "relationship_direction_inferred": False,
+        }
+        if extra_payload:
+            payload.update(extra_payload)
+        if issuer_identity_hint:
+            payload["issuer_identity_hint"] = issuer_identity_hint
+        candidates.append({
+            "candidate_id": _candidate_id(
+                document.source_id, document.final_url,
+                candidate_kind, security_code, related_security_code,
+                event_type, action_type,
+                relationship_type,
+            ),
+            "candidate_kind": candidate_kind,
+            "security_code": security_code,
+            "related_security_code": related_security_code,
+            "exchange": exchange,
+            "event_type": event_type,
+            "action_type": action_type,
+            "relationship_type": relationship_type,
+            "event_date": event_date,
+            "date_status": date_status,
+            "source_name": source.name,
+            "source_title": source_title.strip(),
+            "source_url": document.final_url,
+            "source_published_at": source_published_at,
+            "retrieved_at": retrieved,
+            "content_sha256": document.content_sha256,
+            "evidence_excerpt": context[:1200] or decoded_text[:1200],
+            "payload_json": payload,
+            "evidence_grade": "official",
+        })
 
-def _normalize_date(match: re.Match) -> str | None:
-    try:
-        parsed = date(
-            int(match.group("year")),
-            int(match.group("month")),
-            int(match.group("day")),
-        )
-    except ValueError:
-        return None
-    return parsed.isoformat()
-
-
-def _date_type(context: str) -> str:
-    before, _, after = context.partition("⟦DATE⟧")
-    # 优先使用当前日期之后的直接语义，避免前文其他日期的标签抢占判断。
-    if "未提出复核申请" in after or "未提交复核申请" in after or "提出复核申请" in after:
-        return "review_result_date"
-    # 日期后紧接指定信息披露平台的公布语义时，应识别为公告日期，
-    # 避免前文“收到终止挂牌决定”污染这条日期。
-    if any(term in after for term in ("指定信息披露平台公布", "指定信息披露平台发布", "公告发布")):
-        return "announcement_date"
-    # NEEQ 券商风险提示常写作“某日系摘牌整理期最后一个交易日”，
-    # 该日期不能被前面的“股票将于”误判为正式终止挂牌日期。
-    # 仅识别“该日期系……最后一个交易日”这种明确回指当前日期的后置表达；
-    # 若后文是“最后交易日为2024-03-08”，标签属于后一个日期，不能污染当前日期。
-    if re.search(r"系.{0,32}最后(?:一个)?交易日", after):
-        return "last_trading_date"
-    if after.startswith(("终止挂牌", "终止上市")):
-        return "delisting_date"
-    if any(term in after for term in ("进入摘牌整理期", "进入退市整理期")):
-        return "arrangement_start_date"
-    if "复牌" in after or "恢复交易" in after:
-        return "resumption_date"
-    if ("决定" in after and ("终止" in after or "挂牌" in after)) or ("收到" in after and "通知书" in after):
-        return "decision_date"
-
-    # 后置语义不足时，再使用当前日期之前最近的明确标签。
-    preceding = []
-    for date_type, terms in DATE_LABEL_RULES:
-        for term in terms:
-            position = before.rfind(term)
-            if position >= 0:
-                preceding.append((position, len(term), date_type))
-    if preceding:
-        return max(preceding)[2]
-    return "unspecified"
-
-
-def _date_context(text: str, start: int, end: int) -> str:
-    # 日期上下文必须限制在相邻日期之间，防止前一日期的标签污染后一日期。
-    all_matches = [
-        match
-        for pattern in DATE_PATTERNS
-        for match in pattern.finditer(text)
-    ]
-    previous_ends = [match.end() for match in all_matches if match.end() <= start]
-    next_starts = [match.start() for match in all_matches if match.start() >= end]
-    before_start = max(max(previous_ends, default=0), start - 64)
-    after_end = min(min(next_starts, default=len(text)), end + 96)
-    before = text[before_start:start]
-    after = text[end:after_end]
-    return f"{before}⟦DATE⟧{after}"
-
-
-def parse_lifecycle_announcement(text: str) -> ParsedLifecycleEvidence:
-    """Extract textual clues only; extracted dates remain unverified legal evidence."""
-    if not isinstance(text, str):
-        raise TypeError("公告文本必须是字符串")
-    if not text.strip():
-        return ParsedLifecycleEvidence((), (), (), ())
-
-    codes = tuple(sorted(set(CODE_RE.findall(text))))
-    events = []
-    terms = []
-    for event_type, keywords in EVENT_RULES:
-        hits = [keyword for keyword in keywords if keyword in text]
-        if hits:
-            events.append(event_type)
-            terms.extend(hits)
-
-    date_items = []
-    seen = set()
-    for pattern in DATE_PATTERNS:
-        for match in pattern.finditer(text):
-            value = _normalize_date(match)
-            if not value:
-                continue
-            context = _date_context(text, match.start(), match.end())
-            date_type = _date_type(context)
-            key = (value, date_type)
-            if key in seen:
-                continue
-            seen.add(key)
-            date_items.append(DateEvidence(
-                value=value,
-                date_type=date_type,
-                date_status="unknown",
-                context=context.strip(),
-            ))
-
-    return ParsedLifecycleEvidence(
-        security_codes=codes,
-        event_types=tuple(events),
-        date_evidence=tuple(sorted(date_items, key=lambda item: (item.value, item.date_type))),
-        matched_terms=tuple(dict.fromkeys(terms)),
+    # 解析器尚未建立事件与日期之间的句法依存关系；仅在事件和日期都唯一时关联，
+    # 否则把日期证据保留在 payload 中，不冒险把公告日/最后交易日错配到事件。
+    associated_date = (
+        parsed.date_evidence[0]
+        if len(parsed.event_types) == 1 and len(parsed.date_evidence) == 1
+        else None
     )
+    for code in parsed.security_codes:
+        for event_type in parsed.event_types:
+            if event_type in CORPORATE_ACTION_TYPES:
+                append_candidate(
+                    candidate_kind="corporate_action",
+                    security_code=code,
+                    event_type=event_type,
+                    action_type=CORPORATE_ACTION_TYPES[event_type],
+                    event_date=associated_date.value if associated_date else "",
+                    date_status=associated_date.date_status if associated_date else "unknown",
+                    context=associated_date.context if associated_date else "",
+                )
+            else:
+                append_candidate(
+                    candidate_kind="event",
+                    security_code=code,
+                    event_type=event_type,
+                    event_date=associated_date.value if associated_date else "",
+                    date_status=associated_date.date_status if associated_date else "unknown",
+                    context=associated_date.context if associated_date else "",
+                )
+
+    # 公告正文未出现六位代码时，仍保留事件线索；证券身份留待后续人工匹配。
+    if not parsed.security_codes:
+        for event_type in parsed.event_types:
+            if event_type in CORPORATE_ACTION_TYPES:
+                append_candidate(
+                    candidate_kind="corporate_action",
+                    security_code="",
+                    event_type=event_type,
+                    action_type=CORPORATE_ACTION_TYPES[event_type],
+                    extra_payload={
+                        "identity_resolution_status": (
+                            "metadata_linked_pending_review" if issuer_identity_hint else "unresolved"
+                        ),
+                        "identity_resolution_reason": (
+                            "official_announcement_metadata_linked_by_attachment_path"
+                            if issuer_identity_hint else "security_code_not_found_in_document"
+                        ),
+                    },
+                )
+            else:
+                append_candidate(
+                    candidate_kind="event",
+                    security_code="",
+                    event_type=event_type,
+                    extra_payload={
+                        "identity_resolution_status": (
+                            "metadata_linked_pending_review" if issuer_identity_hint else "unresolved"
+                        ),
+                        "identity_resolution_reason": (
+                            "official_announcement_metadata_linked_by_attachment_path"
+                            if issuer_identity_hint else "security_code_not_found_in_document"
+                        ),
+                    },
+                )
+
+    for hint in relationship_hints:
+        if not isinstance(hint, dict):
+            raise TypeError("relationship_hints 的每项必须是 dict")
+        security_code = str(hint.get("security_code") or "").strip()
+        related_code = str(hint.get("related_security_code") or "").strip()
+        relationship_type = str(hint.get("relationship_type") or "").strip()
+        if security_code not in parsed.security_codes or related_code not in parsed.security_codes:
+            raise ValueError("关系候选中的证券代码必须同时出现在解析证据中")
+        if security_code == related_code or relationship_type not in RELATIONSHIP_TYPES:
+            raise ValueError("关系候选证券代码或 relationship_type 无效")
+        event_date = str(hint.get("event_date") or "").strip()
+        date_status = str(hint.get("date_status") or "unknown").strip()
+        if date_status not in {"confirmed", "approximate", "pending", "unknown"}:
+            raise ValueError("关系候选 date_status 无效")
+        append_candidate(
+            candidate_kind="relationship",
+            security_code=security_code,
+            related_security_code=related_code,
+            relationship_type=relationship_type,
+            event_date=event_date,
+            date_status=date_status,
+            context=str(hint.get("evidence_excerpt") or ""),
+            extra_payload={"relationship_hint": hint},
+        )
+
+    return candidates
 
 
-def extract_security_codes(text: str) -> tuple[str, ...]:
-    """Convenience helper returning distinct six-digit codes in source order."""
-    if not isinstance(text, str):
-        raise TypeError("公告文本必须是字符串")
-    return tuple(dict.fromkeys(CODE_RE.findall(text)))
+def save_lifecycle_evidence_candidates(storage, candidates: Iterable[dict]) -> int:
+    """Persist builder output using MarketStorage's review-only candidate API."""
+    return storage.save_lifecycle_evidence_candidates(candidates)
 
-===== 3. 停复牌相关生产代码引用 =====
-trendradar/market_data/lifecycle_evidence_parser.py:22:    ("suspension", ("暂停上市", "停牌", "暂停交易")),
-trendradar/market_data/lifecycle_evidence_parser.py:23:    ("resumption", ("恢复上市", "恢复交易", "复牌")),
-trendradar/market_data/lifecycle_evidence_parser.py:101:    if "复牌" in after or "恢复交易" in after:
-trendradar/market_data/lifecycle_evidence_parser.py:102:        return "resumption_date"
-trendradar/market_data/neeq_historical_evidence_register.py:57:        "evidence_guidance": "只表示公告日期，不代表决定日期、停复牌日期或终止生效日期。",
-trendradar/market_data/neeq_historical_evidence_register.py:70:        "category": "trading_status_event",
-trendradar/market_data/neeq_historical_evidence_register.py:71:        "description": "股票开始转让或恢复交易安排的起始日期，需结合具体语境。",
-trendradar/market_data/neeq_historical_evidence_register.py:74:    "transfer_suspension_date": {
-trendradar/market_data/neeq_historical_evidence_register.py:75:        "category": "trading_status_event",
-trendradar/market_data/neeq_historical_evidence_register.py:76:        "description": "股票暂停转让或停牌生效日期。",
-trendradar/market_data/neeq_historical_evidence_register.py:79:    "transfer_resumption_date": {
-trendradar/market_data/neeq_historical_evidence_register.py:80:        "category": "trading_status_event",
-trendradar/market_data/neeq_historical_evidence_register.py:81:        "description": "股票实际恢复转让或复牌日期。",
-trendradar/market_data/neeq_historical_evidence_register.py:85:        "category": "trading_status_event",
-trendradar/market_data/neeq_lifecycle_case_review.py:94:        has_resumption = "transfer_resumption_date" in date_types
-trendradar/market_data/neeq_lifecycle_case_review.py:106:        if not has_resumption:
-trendradar/market_data/neeq_lifecycle_case_review.py:108:                "code": "explicit_resumption_evidence_not_found",
-trendradar/market_data/neeq_lifecycle_case_review.py:168:                "explicit_transfer_resumption_evidence_found": has_resumption,
-trendradar/market_data/neeq_lifecycle_case_review.py:191:            "securities_with_explicit_resumption_evidence": sum(
-trendradar/market_data/neeq_lifecycle_case_review.py:192:                case["coverage"]["explicit_transfer_resumption_evidence_found"] for case in cases
-trendradar/market_data/neeq_lifecycle_case_review.py:194:            "securities_missing_explicit_resumption_evidence": sum(
-trendradar/market_data/neeq_lifecycle_case_review.py:195:                not case["coverage"]["explicit_transfer_resumption_evidence_found"] for case in cases
-trendradar/market_data/neeq_lifecycle_collector.py:19:    "恢复转让", "暂停转让", "恢复交易", "暂停交易",
-trendradar/market_data/neeq_termination_batch_reconciliation.py:142:                "suspension_date": notice.get("suspension_date"),
-trendradar/market_data/neeq_termination_batch_reconciliation.py:199:                "suspension_date": None,
-trendradar/market_data/neeq_termination_notice_parser.py:329:    # Do not let “决定自/决定于” consume a decision or suspension date
-trendradar/market_data/neeq_termination_notice_parser.py:367:    suspension_match = _first(
-trendradar/market_data/neeq_termination_notice_parser.py:368:        r"(?:于|自|已于)\s*" + _DATE + r"\s*(?:对[\s\S]{0,100}?)?(?:暂停转让|停牌)",
-trendradar/market_data/neeq_termination_notice_parser.py:371:    resumption_match = _first(
-trendradar/market_data/neeq_termination_notice_parser.py:372:        r"(?:" + _DATE + r"\s*起恢复转让|" + _DATE + r"\s*起复牌)",
-trendradar/market_data/neeq_termination_notice_parser.py:439:        "transfer_resumption_date": _date(resumption_match),
-trendradar/market_data/neeq_termination_notice_parser.py:442:        "suspension_date": _date(suspension_match),
-trendradar/market_data/neeq_termination_notice_parser.py:612:                "suspension_date": notice.get("suspension_date"),
-trendradar/market_data/quote_fetcher.py:196:                    # zero/missing latest price may indicate suspension or a
-trendradar/market_data/security_master.py:1:# 本文件提供A股证券主数据规范化、更新校验和风险/停牌过滤，属于逐文件开发清单第八项。
-trendradar/market_data/security_master_provider.py:91:        "suspended": "suspended", "停牌": "suspended",
-trendradar/market_data/storage.py:3187:        event_types = {"listing", "trading_suspension", "trading_resumption",
-trendradar/market_data/storage.py:3397:            self._validate_enum(event_type, {"listing", "trading_suspension", "trading_resumption",
-trendradar/market_data/trading_status.py:9:_SUPPORTED_EVENTS = {"suspension", "trading", "resumption"}
-trendradar/market_data/trading_status.py:83:            return result("unknown", "trading_status_unknown")
-trendradar/market_data/trading_status.py:116:                if item.event_type == "suspension"
-trendradar/market_data/trading_status.py:122:            return result("unknown", "trading_status_unknown")
-trendradar/market_data/trading_status.py:171:                    "trading_status_conflict",
-trendradar/market_data/trading_status.py:180:            "trading_status_suspended"
+===== 3. NEEQ 生命周期采集流水线 =====
+# 本文件串联NEEQ官方公告元数据、附件下载、正文解析及待审核身份/生命周期候选入库，不创建正式发行人或生命周期事实。
+"""Orchestrate review-only NEEQ lifecycle announcement ingestion."""
 
-===== 4. 来源等级定义与映射 =====
-trendradar/market_data/event_review_input_builder.py:14:from .event_source_registry import assess_event_source
-trendradar/market_data/lifecycle_candidate_builder.py:14:from trendradar.market_data.lifecycle_source_registry import get_source, is_allowed_url
-trendradar/market_data/lifecycle_evidence_fetcher.py:12:from trendradar.market_data.lifecycle_source_registry import get_source, is_allowed_url
-trendradar/market_data/lifecycle_source_inspector.py:13:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar/market_data/lifecycle_source_inspector.py:57:            "allowed_by_source_registry": is_allowed_url(self.source_id, resolved),
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime, timezone
+from urllib.parse import urljoin, urlsplit
+
+from trendradar.market_data.lifecycle_candidate_builder import (
+    build_lifecycle_evidence_candidates,
+)
+from trendradar.market_data.lifecycle_document_text import (
+    extract_lifecycle_document_text,
+)
+from trendradar.market_data.lifecycle_evidence_parser import (
+    parse_lifecycle_announcement,
+)
+from trendradar.market_data.lifecycle_source_registry import is_allowed_url
+from trendradar.market_data.neeq_notice_classifier import classify_neeq_notice
+
+
+def ingest_neeq_lifecycle_probe_result(
+    probe_result: dict,
+    *,
+    storage,
+    fetcher,
+    retrieved_at: str | None = None,
+    max_announcements: int = 20,
+) -> dict:
+    """Download and parse a bounded set of metadata-linked NEEQ attachments.
+
+    Every successful item is stored only in review candidate tables. The function
+    never writes neeq_issuer_master, neeq_issuer_aliases, or formal lifecycle tables.
+    Individual attachment failures are returned and do not discard other items.
+    """
+    if not isinstance(probe_result, dict):
+        raise TypeError("probe_result 必须是 dict")
+    if probe_result.get("source_id") != "neeq" or probe_result.get("status_code") != 200:
+        raise ValueError("只接受成功的 NEEQ 官方公告列表探测结果")
+    if not probe_result.get("metadata_source_url") or not is_allowed_url(
+        "neeq", probe_result["metadata_source_url"]
+    ):
+        raise ValueError("公告列表元数据来源 URL 不在 NEEQ 官方白名单内")
+    response_hash = str(probe_result.get("response_sha256") or "").lower()
+    if len(response_hash) != 64 or any(ch not in "0123456789abcdef" for ch in response_hash):
+        raise ValueError("公告列表响应缺少有效 SHA-256")
+    candidates = probe_result.get("lifecycle_candidates")
+    if not isinstance(candidates, list):
+        raise ValueError("lifecycle_candidates 必须是数组")
+    if isinstance(max_announcements, bool) or not isinstance(max_announcements, int) or not 1 <= max_announcements <= 100:
+        raise ValueError("max_announcements 必须在 1 到 100 之间")
+
+    collected_at = retrieved_at or datetime.now(timezone.utc).isoformat()
+    result = {
+        "source_id": "neeq",
+        "processed_count": 0,
+        "identity_candidates_saved": 0,
+        "lifecycle_candidates_saved": 0,
+        "readback_verified_batches": 0,
+        "database": str(storage.db_path),
+        "items": [],
+        "formal_master_writes": 0,
+        "formal_lifecycle_writes": 0,
+    }
+    for item in candidates[:max_announcements]:
+        try:
+            if not isinstance(item, dict) or not isinstance(item.get("record"), dict):
+                raise ValueError("公告候选缺少原始 record")
+            record = dict(item["record"])
+            code = str(record.get("companyCd") or "").strip()
+            name = str(record.get("companyName") or "").strip()
+            path = str(record.get("destFilePath") or "").strip()
+            title = str(record.get("disclosureTitle") or item.get("title") or "").strip()
+            publish_date = str(record.get("publishDate") or item.get("publish_date") or "").strip()
+            if len(code) != 6 or not code.isdigit() or not name or not path or not title:
+                raise ValueError("公告元数据缺少有效companyCd、companyName、destFilePath或标题")
+            attachment_url = urljoin("https://www.neeq.com.cn/", path)
+            if not is_allowed_url("neeq", attachment_url):
+                raise ValueError("公告附件 URL 不在 NEEQ 官方白名单内")
+            if str(record.get("fileExt") or item.get("file_extension") or "").lower() not in {"pdf", ".pdf"}:
+                raise ValueError("当前流水线仅处理元数据明确标记为 PDF 的公告附件")
+
+            document = fetcher.fetch("neeq", attachment_url)
+            if urlsplit(document.final_url).path != urlsplit(attachment_url).path:
+                raise ValueError("附件重定向后的路径与公告元数据路径不一致")
+            text = extract_lifecycle_document_text(document)
+            parsed = parse_lifecycle_announcement(text)
+            notice_classification = classify_neeq_notice(title)
+            lifecycle_rows = build_lifecycle_evidence_candidates(
+                document,
+                parsed,
+                source_title=title,
+                source_published_at=publish_date,
+                retrieved_at=collected_at,
+                source_text=text,
+                announcement_metadata={
+                    "record": record,
+                    "source_url": probe_result["metadata_source_url"],
+                    "response_sha256": response_hash,
+                    "retrieved_at": collected_at,
+                },
+            )
+            # Title classification is a review hint only, never a confirmed legal fact.
+            for lifecycle_row in lifecycle_rows:
+                payload = lifecycle_row.get("payload_json") or {}
+                if isinstance(payload, str):
+                    payload = json.loads(payload)
+                payload["notice_classification"] = notice_classification
+                lifecycle_row["payload_json"] = payload
+            # Identity and lifecycle evidence remain separate review queues.
+            identity_id = "neeq-id-" + hashlib.sha256(
+                (code + "|" + attachment_url + "|" + response_hash).encode("utf-8")
+            ).hexdigest()[:32]
+            identity_rows = [{
+                "identity_candidate_id": identity_id,
+                "company_code": code,
+                "company_name": name,
+                "disclosure_title": title,
+                "publish_date": publish_date,
+                "attachment_url": attachment_url,
+                "metadata_source_url": probe_result["metadata_source_url"],
+                "metadata_response_sha256": response_hash,
+                "retrieved_at": collected_at,
+                "raw_record": record,
+            }]
+            batch_save = storage.save_neeq_lifecycle_candidate_batch(
+                identity_rows, lifecycle_rows,
+            )
+            identity_saved = int(batch_save["identity_candidates_saved"])
+            lifecycle_saved = int(batch_save["lifecycle_candidates_saved"])
+            result["processed_count"] += 1
+            result["identity_candidates_saved"] += identity_saved
+            result["lifecycle_candidates_saved"] += lifecycle_saved
+            result["readback_verified_batches"] += int(bool(batch_save["readback_verified"]))
+            result["items"].append({
+                "company_code": code,
+                "company_name": name,
+                "attachment_url": attachment_url,
+                "document_sha256": document.content_sha256,
+                "parsed_event_types": list(parsed.event_types),
+                "parsed_security_codes": list(parsed.security_codes),
+                "parsed_date_evidence": parsed.to_dict()["date_evidence"],
+                "notice_classification": notice_classification,
+                "identity_candidate_id": identity_id,
+                "lifecycle_candidate_ids": [row["candidate_id"] for row in lifecycle_rows],
+                "persistence_readback_verified": bool(batch_save["readback_verified"]),
+                "database": str(storage.db_path),
+                "status": "saved_for_review",
+            })
+        except Exception as exc:
+            result["items"].append({
+                "company_code": str(item.get("company_code") or "") if isinstance(item, dict) else "",
+                "status": "failed",
+                "error": str(exc),
+            })
+    result["unprocessed_count"] = max(0, len(candidates) - min(len(candidates), max_announcements))
+    return result
+
+===== 4. 生命周期人工审核逻辑 =====
+# 本脚本提供NEEQ身份及生命周期证据候选的人工审核入口，只更新候选审核字段，不晋升正式主档或生命周期事实。
+"""Review NEEQ identity and lifecycle evidence candidates without promoting formal records."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from trendradar.market_data.storage import MarketStorage
+from trendradar.market_data.neeq_notice_classifier import classify_neeq_notice
+from trendradar.market_data.neeq_termination_evidence import assess_neeq_termination_evidence
+from trendradar.market_data.neeq_lifecycle_event_aggregator import build_neeq_lifecycle_event_groups
+
+
+REVIEW_STATUSES = ("pending", "verified", "rejected", "needs_more_evidence")
+
+
+def list_candidates(storage: MarketStorage, *, target: str = "all",
+                    review_status: str | None = None, company_code: str | None = None,
+                    limit: int = 100) -> dict:
+    """读取候选队列；生命周期候选只显示NEEQ记录。"""
+    result = {"identity_candidates": [], "lifecycle_candidates": []}
+    if target in {"all", "identity"}:
+        identities = storage.list_neeq_issuer_identity_candidates(
+            review_status=review_status, company_code=company_code, limit=limit,
+        )
+        result["identity_candidates"] = [{
+            "candidate_id": row["identity_candidate_id"],
+            "company_code": row["company_code"],
+            "company_name": row["company_name"],
+            "title": row["disclosure_title"],
+            "publish_date": row["publish_date"],
+            "attachment_url": row["attachment_url"],
+            "metadata_source_url": row["metadata_source_url"],
+            "metadata_response_sha256": row["metadata_response_sha256"],
+            "review_status": row["review_status"],
+            "reviewer": row["reviewer"],
+            "reviewed_at": row["reviewed_at"],
+            "review_notes": row["review_notes"],
+            "raw_record": row["raw_record"],
+            "notice_classification": classify_neeq_notice(row["disclosure_title"]),
+        } for row in identities]
+    if target in {"all", "lifecycle"}:
+        lifecycle = storage.list_lifecycle_evidence_candidates(
+            review_status=review_status, limit=limit,
+        )
+        for row in lifecycle:
+            if row.get("exchange") != "NEEQ":
+                continue
+            if company_code and row.get("security_code") != company_code:
+                try:
+                    payload = json.loads(row.get("payload_json") or "{}")
+                except (TypeError, ValueError):
+                    payload = {}
+                hint = payload.get("issuer_identity_hint") or {}
+                if hint.get("issuer_code") != company_code:
+                    continue
+            try:
+                payload = json.loads(row.get("payload_json") or "{}")
+            except (TypeError, ValueError):
+                payload = {}
+            result["lifecycle_candidates"].append({
+                "candidate_id": row["candidate_id"],
+                "candidate_kind": row["candidate_kind"],
+                "exchange": row.get("exchange", ""),
+                "security_code": row["security_code"],
+                "event_type": row["event_type"],
+                "event_date": row["event_date"],
+                "date_status": row["date_status"],
+                "source_title": row["source_title"],
+                "source_url": row["source_url"],
+                "source_published_at": row["source_published_at"],
+                "evidence_excerpt": row["evidence_excerpt"],
+                "evidence_grade": row["evidence_grade"],
+                "review_status": row["review_status"],
+                "reviewer": row["reviewer"],
+                "reviewed_at": row["reviewed_at"],
+                "review_notes": row["review_notes"],
+                "issuer_identity_hint": payload.get("issuer_identity_hint", {}),
+                "date_evidence": (
+                    payload.get("result_date_evidence")
+                    or (payload.get("parsed_evidence") or {}).get("date_evidence", [])
+                ),
+                "notice_classification": payload.get("notice_classification") or classify_neeq_notice(row["source_title"]),
+                "termination_evidence_assessment": assess_neeq_termination_evidence(row),
+            })
+    result["event_groups"] = build_neeq_lifecycle_event_groups(result["lifecycle_candidates"])
+    return result
+
+
+def review_candidate(storage: MarketStorage, *, target: str, candidate_id: str,
+                     review_status: str, reviewer: str, review_notes: str = "",
+                     reviewed_at: str | None = None) -> dict:
+    """审核一个候选；verified只表示候选证据通过审核，不代表正式事实。"""
+    if target not in {"identity", "lifecycle"}:
+        raise ValueError("target 必须是 identity 或 lifecycle")
+    if review_status not in REVIEW_STATUSES:
+        raise ValueError("不支持的审核状态")
+    if not candidate_id.strip() or not reviewer.strip():
+        raise ValueError("candidate_id 和 reviewer 不能为空")
+    timestamp = reviewed_at or datetime.now().astimezone().isoformat(timespec="seconds")
+    if target == "identity":
+        existing = storage.list_neeq_issuer_identity_candidates(limit=5000)
+        if not any(row.get("identity_candidate_id") == candidate_id for row in existing):
+            raise ValueError(f"NEEQ身份候选不存在: {candidate_id}")
+        storage.review_neeq_issuer_identity_candidate(
+            candidate_id, review_status=review_status, reviewer=reviewer,
+            reviewed_at=timestamp, review_notes=review_notes,
+        )
+    else:
+        existing = storage.list_lifecycle_evidence_candidates(limit=5000)
+        if not any(row.get("candidate_id") == candidate_id and row.get("exchange") == "NEEQ"
+                   for row in existing):
+            raise ValueError(f"NEEQ生命周期候选不存在: {candidate_id}")
+        storage.review_lifecycle_evidence_candidate(
+            candidate_id, review_status=review_status, reviewer=reviewer,
+            reviewed_at=timestamp, review_notes=review_notes,
+        )
+    return {
+        "target": target, "candidate_id": candidate_id,
+        "review_status": review_status, "reviewer": reviewer,
+        "reviewed_at": timestamp, "formal_master_writes": 0,
+        "formal_lifecycle_writes": 0,
+    }
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="查看或审核NEEQ身份/生命周期候选；不会写入正式发行人主档或生命周期事实表。"
+    )
+    parser.add_argument("--db", default="output/market/market.db", help="独立市场数据库路径")
+    sub = parser.add_subparsers(dest="command", required=True)
+    listing = sub.add_parser("list", help="列出待审核候选")
+    listing.add_argument("--target", choices=("all", "identity", "lifecycle"), default="all")
+    listing.add_argument("--status", choices=REVIEW_STATUSES, default=None)
+    listing.add_argument("--company-code", default="")
+    listing.add_argument("--limit", type=int, default=100)
+
+    review = sub.add_parser("review", help="审核单条候选")
+    review.add_argument("--target", choices=("identity", "lifecycle"), required=True)
+    review.add_argument("--candidate-id", required=True)
+    review.add_argument("--status", choices=REVIEW_STATUSES, required=True)
+    review.add_argument("--reviewer", required=True)
+    review.add_argument("--notes", default="")
+    return parser
+
+
+def main() -> int:
+    args = build_parser().parse_args()
+    storage = MarketStorage(args.db)
+    if args.command == "list":
+        if not 1 <= args.limit <= 5000:
+            raise SystemExit("--limit 必须在1到5000之间")
+        output = {
+            "database": str(storage.db_path),
+            **list_candidates(
+                storage, target=args.target, review_status=args.status,
+                company_code=args.company_code or None, limit=args.limit,
+            ),
+            "safety": {
+                "formal_issuer_master_writes": 0,
+                "formal_lifecycle_writes": 0,
+                "read_only": True,
+            },
+        }
+    else:
+        output = {
+            "database": str(storage.db_path),
+            "review": review_candidate(
+                storage, target=args.target, candidate_id=args.candidate_id,
+                review_status=args.status, reviewer=args.reviewer,
+                review_notes=args.notes,
+            ),
+            "safety": {
+                "formal_issuer_master_writes": 0,
+                "formal_lifecycle_writes": 0,
+                "candidate_review_only": True,
+            },
+        }
+    print(json.dumps(output, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+
+===== 5. 正式生命周期事件提升逻辑 =====
+# 本文件执行NEEQ正式终止挂牌事实的显式人工晋升；必须双候选审核通过并提供法律依据，不由采集或审核动作自动触发。
+"""Explicit, fail-closed promotion of reviewed NEEQ termination evidence."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from datetime import datetime
+
+from trendradar.market_data.neeq_termination_evidence import assess_neeq_termination_evidence
+
+
+def _json_object(value, field: str) -> dict:
+    if isinstance(value, dict):
+        return value
+    try:
+        result = json.loads(value or "{}")
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{field} 不是有效JSON") from exc
+    if not isinstance(result, dict):
+        raise ValueError(f"{field} 必须是JSON对象")
+    return result
+
+
+def promote_neeq_termination(
+    storage, *, identity_candidate_id: str, lifecycle_candidate_id: str,
+    effective_date: str, reviewer: str, legal_basis: str, notes: str = "",
+    promoted_at: str | None = None,
+) -> dict:
+    """在单一事务中写入NEEQ发行人主档和终止挂牌事件；不接受未核验身份或日期。"""
+    if not identity_candidate_id.strip() or not lifecycle_candidate_id.strip():
+        raise ValueError("必须提供身份候选ID和生命周期候选ID")
+    if not reviewer.strip() or not legal_basis.strip():
+        raise ValueError("必须提供审核人和明确的法律依据")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", effective_date or ""):
+        raise ValueError("effective_date 必须为 YYYY-MM-DD")
+    try:
+        datetime.strptime(effective_date, "%Y-%m-%d")
+    except ValueError as exc:
+        raise ValueError("effective_date 不是有效日历日期") from exc
+    timestamp = promoted_at or datetime.now().astimezone().isoformat(timespec="seconds")
+
+    with storage.connect() as connection:
+        identity = connection.execute(
+            "SELECT * FROM neeq_issuer_identity_candidates WHERE identity_candidate_id=?",
+            (identity_candidate_id,),
+        ).fetchone()
+        lifecycle = connection.execute(
+            "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
+            (lifecycle_candidate_id,),
+        ).fetchone()
+        if identity is None or lifecycle is None:
+            raise ValueError("身份候选或生命周期候选不存在")
+        identity, lifecycle = dict(identity), dict(lifecycle)
+        if identity["review_status"] != "verified" or lifecycle["review_status"] != "verified":
+            raise ValueError("身份候选和生命周期候选必须分别人工审核为 verified")
+        if lifecycle["exchange"] != "NEEQ":
+            raise ValueError("生命周期候选不是NEEQ来源")
+        code = identity["company_code"]
+        if lifecycle["security_code"] != code:
+            raise ValueError("生命周期候选证券代码与身份候选不一致；禁止仅凭元数据路径晋升")
+        if not re.fullmatch(r"\d{6}", code or ""):
+            raise ValueError("NEEQ company_code 非法")
+        payload = _json_object(lifecycle["payload_json"], "payload_json")
+        hint = payload.get("issuer_identity_hint") or {}
+        if hint.get("issuer_code") != code:
+            raise ValueError("生命周期候选的官方元数据身份代码不匹配")
+        if hint.get("attachment_url") != identity["attachment_url"]:
+            raise ValueError("身份候选附件URL与生命周期候选附件URL不一致")
+        if hint.get("metadata_response_sha256") != identity["metadata_response_sha256"]:
+            raise ValueError("身份候选与生命周期候选的元数据响应哈希不一致")
+
+        assessment = assess_neeq_termination_evidence(lifecycle)
+        if assessment["outcome"] != "candidate_for_human_legal_review":
+            raise ValueError(
+                "终止证据未达到正式人工法律复核候选条件: " + assessment["outcome"]
+            )
+        if effective_date not in {
+            item["date"] for item in assessment["delisting_date_evidence"]
+        }:
+            raise ValueError("指定终止日期不在该公告的明确终止挂牌日期证据中")
+        if not lifecycle["source_url"].startswith("https://"):
+            raise ValueError("正式事件来源必须为HTTPS")
+        pdf_hash = str(lifecycle["content_sha256"] or "").lower()
+        if not re.fullmatch(r"[0-9a-f]{64}", pdf_hash):
+            raise ValueError("生命周期公告正文SHA-256非法")
+
+        current_name = identity["company_name"].strip()
+        if not current_name:
+            raise ValueError("发行人名称为空")
+        event_seed = f"NEEQ|{code}|delisting_effective|{effective_date}"
+        event_id = "neeq-delisting-" + hashlib.sha256(event_seed.encode("utf-8")).hexdigest()[:24]
+        promotion_notes = (
+            f"人工晋升审核人={reviewer.strip()};法律依据={legal_basis.strip()};"
+            f"身份候选={identity_candidate_id};生命周期候选={lifecycle_candidate_id};"
+            f"公告正文SHA256={pdf_hash};晋升时间={timestamp};补充说明={notes.strip()}"
+        )
+
+        existing_event = connection.execute(
+            "SELECT * FROM security_lifecycle_events WHERE event_id=?", (event_id,)
+        ).fetchone()
+        if existing_event:
+            existing_event = dict(existing_event)
+            if (existing_event["security_code"] != code
+                    or existing_event["event_type"] != "delisting_effective"
+                    or existing_event["event_date"] != effective_date
+                    or existing_event["source_url"] != lifecycle["source_url"]):
+                raise ValueError("相同事件ID已存在但事实内容冲突，拒绝覆盖")
+            issuer = connection.execute(
+                "SELECT company_code FROM neeq_issuer_master WHERE company_code=?", (code,)
+            ).fetchone()
+            return {
+                "status": "already_promoted" if issuer else "inconsistent_existing_event",
+                "company_code": code, "event_id": event_id,
+                "formal_issuer_master_writes": 0, "formal_lifecycle_event_writes": 0,
+            }
+
+        connection.execute(
+            """INSERT INTO neeq_issuer_master
+            (company_code,current_name,full_name,market_layer,issuer_status,identity_status,
+             source_name,source_url,source_sha256,source_retrieved_at,notes)
+            VALUES(?,?,?,?,?,'verified',?,?,?,?,?)
+            ON CONFLICT(company_code) DO UPDATE SET
+              current_name=excluded.current_name,
+              issuer_status='terminated',
+              identity_status='verified',
+              source_name=excluded.source_name,
+              source_url=excluded.source_url,
+              source_sha256=excluded.source_sha256,
+              source_retrieved_at=excluded.source_retrieved_at,
+              notes=excluded.notes,
+              updated_at=CURRENT_TIMESTAMP""",
+            (code, current_name, "", "unknown", "terminated",
+             "NEEQ official announcement metadata", identity["metadata_source_url"],
+             identity["metadata_response_sha256"], identity["retrieved_at"], promotion_notes),
+        )
+        connection.execute(
+            """INSERT INTO security_lifecycle_events
+            (event_id,security_code,exchange,event_type,event_date,delisting_effective_date,
+             date_status,evidence_grade,source_title,source_url,notes)
+            VALUES(?,?,'NEEQ','delisting_effective',?,?,'confirmed','official',?,?,?)""",
+            (event_id, code, effective_date, effective_date, lifecycle["source_title"],
+             lifecycle["source_url"], promotion_notes),
+        )
+    return {
+        "status": "promoted", "company_code": code, "company_name": current_name,
+        "effective_date": effective_date, "event_id": event_id,
+        "formal_issuer_master_writes": 1, "formal_lifecycle_event_writes": 1,
+        "reviewer": reviewer.strip(), "legal_basis": legal_basis.strip(),
+    }
+
+===== 6. P0/P1/P2 在整个市场数据模块中的实际定义 =====
+trendradar/market_data/cross_market_mapper.py:41:                verified=False,
+trendradar/market_data/cross_market_mapper.py:65:                verified=relation.verified,
+trendradar/market_data/event_review_input_builder.py:112:            "verified": bool(item["verified"]),
+trendradar/market_data/lifecycle_candidate_builder.py:184:            "evidence_grade": "official",
+trendradar/market_data/lifecycle_evidence_parser.py:135:    """Extract textual clues only; extracted dates remain unverified legal evidence."""
 trendradar/market_data/lifecycle_source_inspector.py:227:            "evidence_level": "static_javascript_inspection",
-trendradar/market_data/lifecycle_source_inspector.py:358:                if script["allowed_by_source_registry"]:
-trendradar/market_data/neeq_announcement_probe.py:13:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar/market_data/neeq_attachment_downloader.py:19:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar/market_data/neeq_attachment_manifest.py:11:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar/market_data/neeq_lifecycle_collector.py:11:from trendradar.market_data.lifecycle_source_registry import get_source, is_allowed_url
+trendradar/market_data/lifecycle_source_inspector.py:228:            "runtime_verified": False,
+trendradar/market_data/listing_status_provider.py:272:    """Refresh verified active membership from all three exchange-board sources."""
+trendradar/market_data/macro_event_fetcher.py:11:# BEA's RSS is intentionally not configured until its canonical feed URL is verified.
+trendradar/market_data/market_radar.py:127:                    direction="neutral", verified=False)]
+trendradar/market_data/models.py:55:    verified: bool = False
+trendradar/market_data/models.py:69:    causal_status: str = "unverified"
+trendradar/market_data/neeq_announcement_probe.py:134:    company_code_filter_verified = bool(
+trendradar/market_data/neeq_announcement_probe.py:185:        "runtime_verified": True,
+trendradar/market_data/neeq_announcement_probe.py:186:        "classification_filter_verified": False,
+trendradar/market_data/neeq_announcement_probe.py:187:        "company_code_filter_verified": company_code_filter_verified,
+trendradar/market_data/neeq_announcement_probe.py:196:                if company_code_filter_verified
+trendradar/market_data/neeq_lifecycle_case_review.py:126:                "code": "file_integrity_not_verified",
 trendradar/market_data/neeq_lifecycle_collector.py:152:        "evidence_level": "partially_runtime_verified_contract",
-trendradar/market_data/neeq_lifecycle_pipeline.py:20:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar/market_data/neeq_runtime_probe.py:14:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar/market_data/neeq_termination_result_pipeline.py:12:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar/market_data/neeq_termination_result_provider.py:14:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar/market_data/storage.py:2319:        from trendradar.market_data.lifecycle_source_registry import (
-trendradar/market_data/storage.py:2985:        from trendradar.market_data.lifecycle_source_registry import (
-trendradar/market_data/storage.py:3605:        from trendradar.market_data.lifecycle_source_registry import is_allowed_url, list_sources
+trendradar/market_data/neeq_lifecycle_collector.py:153:        "runtime_verified": False,
+trendradar/market_data/neeq_lifecycle_collector.py:191:        "runtime_verified": False,
+trendradar/market_data/neeq_lifecycle_pipeline.py:61:        "readback_verified_batches": 0,
+trendradar/market_data/neeq_lifecycle_pipeline.py:136:            result["readback_verified_batches"] += int(bool(batch_save["readback_verified"]))
+trendradar/market_data/neeq_lifecycle_pipeline.py:148:                "persistence_readback_verified": bool(batch_save["readback_verified"]),
+trendradar/market_data/neeq_lifecycle_review.py:22:REVIEW_STATUSES = ("pending", "verified", "rejected", "needs_more_evidence")
+trendradar/market_data/neeq_lifecycle_review.py:81:                "evidence_grade": row["evidence_grade"],
+trendradar/market_data/neeq_lifecycle_review.py:101:    """审核一个候选；verified只表示候选证据通过审核，不代表正式事实。"""
+trendradar/market_data/neeq_lifecycle_scanner.py:85:        coverage_status = "empty_response_unverified"
+trendradar/market_data/neeq_runtime_probe.py:121:        "runtime_verified": True,
+trendradar/market_data/neeq_termination_notice_parser.py:631:        "download_and_extraction_verified": download_ok,
+trendradar/market_data/neeq_termination_promotion.py:56:        if identity["review_status"] != "verified" or lifecycle["review_status"] != "verified":
+trendradar/market_data/neeq_termination_promotion.py:57:            raise ValueError("身份候选和生命周期候选必须分别人工审核为 verified")
+trendradar/market_data/neeq_termination_promotion.py:123:            VALUES(?,?,?,?,?,'verified',?,?,?,?,?)
+trendradar/market_data/neeq_termination_promotion.py:127:              identity_status='verified',
+trendradar/market_data/neeq_termination_promotion.py:141:             date_status,evidence_grade,source_title,source_url,notes)
+trendradar/market_data/neeq_termination_result_pipeline.py:160:                "payload_json": payload, "evidence_grade": "official",
+trendradar/market_data/neeq_termination_review.py:14:_REVIEW_STATUSES = {"pending", "verified", "rejected", "needs_more_evidence"}
+trendradar/market_data/neeq_termination_review.py:82:            "date_status": "unverified",
+trendradar/market_data/neeq_termination_review.py:267:                if kind in evidence_kinds and latest_search_status.get(kind) != "manually_verified":
+trendradar/market_data/opportunity_data_adapter.py:142:    breadth and zero coverage rather than retaining an unverified caller value.
+trendradar/market_data/opportunity_data_provider.py:34:    verified: bool
+trendradar/market_data/opportunity_data_provider.py:125:            verified=bool(row["verified"]),
+trendradar/market_data/opportunity_event_aggregator.py:22:    verified: bool
+trendradar/market_data/opportunity_event_aggregator.py:31:    verified_event_count: int
+trendradar/market_data/opportunity_event_aggregator.py:58:def _verified_direction(rows: Iterable[object]) -> str:
+trendradar/market_data/opportunity_event_aggregator.py:62:        if bool(row.verified)
+trendradar/market_data/opportunity_event_aggregator.py:100:            bool(row.verified),
+trendradar/market_data/opportunity_event_aggregator.py:125:                verified=any(bool(row.verified) for row in ordered_rows),
+trendradar/market_data/opportunity_event_aggregator.py:126:                direction=_verified_direction(ordered_rows),
+trendradar/market_data/opportunity_event_aggregator.py:151:            verified_event_count=sum(item.verified for item in aggregated_events),
+trendradar/market_data/opportunity_ranker.py:52:    causal_status = "verified" if any(e.verified for e in evidence_list) else "unverified"
+trendradar/market_data/relation_store.py:12:_ALLOWED_STATUS = {"pending", "verified", "rejected", "stale"}
+trendradar/market_data/relation_store.py:31:                status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','verified','rejected','stale')),
+trendradar/market_data/relation_store.py:32:                reviewer TEXT NOT NULL DEFAULT '', verified_at TEXT NOT NULL DEFAULT '',
+trendradar/market_data/relation_store.py:82:                    status=CASE WHEN cross_market_map.status='verified' AND cross_market_map.sector_code=excluded.sector_code
+trendradar/market_data/relation_store.py:83:                                AND cross_market_map.evidence=excluded.evidence THEN 'verified' ELSE 'pending' END,
+trendradar/market_data/relation_store.py:97:            conn.execute("UPDATE cross_market_map SET status=?,reviewer=?,verified_at=CASE WHEN ?='verified' THEN CURRENT_TIMESTAMP ELSE '' END,updated_at=CURRENT_TIMESTAMP WHERE relation_id=?",
+trendradar/market_data/relation_store.py:103:        """Return only reviewed, verified and currently valid links for an explicit sector code."""
+trendradar/market_data/relation_store.py:108:                FROM cross_market_map WHERE status='verified' AND sector_code=?
+trendradar/market_data/relation_store.py:113:            source_url=row["source_url"],direction=row["direction"],verified=True) for row in rows]
+trendradar/market_data/relation_store.py:116:        """Load a mapper-compatible sector->verified securities mapping in one call."""
+trendradar/market_data/result_store.py:38:                causal_status TEXT NOT NULL DEFAULT 'unverified',
+trendradar/market_data/result_store.py:121:            "verified": item.verified,
+trendradar/market_data/sector_keyword_mapper.py:235:            verified=False,
+trendradar/market_data/storage.py:1805:                 e.source, e.source_url, e.direction, int(e.verified), e.evidence_type,
+trendradar/market_data/storage.py:1817:                 direction,verified,evidence_type,related_sector_code,relation_evidence)
+trendradar/market_data/storage.py:1827:                direction=excluded.direction,verified=excluded.verified,
+trendradar/market_data/storage.py:2069:        target_code: str | None = None, verified_only: bool = False,
+trendradar/market_data/storage.py:2079:        Unverified candidates remain unverified; this method never promotes them.
+trendradar/market_data/storage.py:2121:        if verified_only:
+trendradar/market_data/storage.py:2123:            clauses.append("verified = 1")
+trendradar/market_data/storage.py:2131:                "direction,verified,evidence_type,related_sector_code,relation_evidence "
+trendradar/market_data/storage.py:2369:        if candidate.get("review_status") != "verified":
+trendradar/market_data/storage.py:2371:            raise ValueError("重新上市公司行为证据候选必须先审核为verified")
+trendradar/market_data/storage.py:2421:        if candidate.get("evidence_grade") != "official":
+trendradar/market_data/storage.py:2423:            raise ValueError("重新上市公司行为证据候选evidence_grade必须为official")
+trendradar/market_data/storage.py:2427:        if item.get("evidence_grade") != "official":
+trendradar/market_data/storage.py:2429:            raise ValueError("正式重新上市公司行为evidence_grade必须为official")
+trendradar/market_data/storage.py:2553:        allowed_evidence = {"official", "reliable_secondary", "unverified", "unknown"}
+trendradar/market_data/storage.py:2587:                item.get("evidence_grade", "unknown"), allowed_evidence, "evidence_grade"
+trendradar/market_data/storage.py:2625:                item.get("status", "unknown"), item.get("evidence_grade", "unknown"),
+trendradar/market_data/storage.py:2677:                 status,evidence_grade,source_title,source_url,notes)
+trendradar/market_data/storage.py:2697:                evidence_grade=CASE
+trendradar/market_data/storage.py:2699:                    WHEN corporate_actions.evidence_grade='official'
+trendradar/market_data/storage.py:2701:                    THEN corporate_actions.evidence_grade
+trendradar/market_data/storage.py:2703:                    ELSE excluded.evidence_grade
+trendradar/market_data/storage.py:2757:                               evidence_grade: str | None = None,
+trendradar/market_data/storage.py:2775:            ("evidence_grade", evidence_grade, {"official", "reliable_secondary", "unverified", "unknown"}),
+trendradar/market_data/storage.py:2855:        if candidate.get("review_status") != "verified":
+trendradar/market_data/storage.py:2857:            raise ValueError("实际退市事件证据候选必须先审核为verified")
+trendradar/market_data/storage.py:2957:        if candidate.get("evidence_grade") != "official":
+trendradar/market_data/storage.py:2959:            raise ValueError("实际退市事件证据候选的evidence_grade必须为official")
+trendradar/market_data/storage.py:2961:        if item.get("date_status") != "confirmed" or item.get("evidence_grade") != "official":
+trendradar/market_data/storage.py:2963:            raise ValueError("正式实际退市事件自身必须标记date_status=confirmed且evidence_grade=official")
+trendradar/market_data/storage.py:3033:        if candidate.get("review_status") != "verified":
+trendradar/market_data/storage.py:3035:            raise ValueError("重新上市事件证据候选必须先审核为verified")
+trendradar/market_data/storage.py:3071:        if candidate.get("evidence_grade") != "official":
+trendradar/market_data/storage.py:3073:            raise ValueError("重新上市事件证据候选的evidence_grade必须为official")
+trendradar/market_data/storage.py:3075:        if item.get("evidence_grade") != "official":
+trendradar/market_data/storage.py:3077:            raise ValueError("正式重新上市事件自身必须标记evidence_grade=official")
+trendradar/market_data/storage.py:3195:        evidence_grades = {"official", "reliable_secondary", "unverified", "unknown"}
+trendradar/market_data/storage.py:3221:            self._validate_enum(item.get("evidence_grade", "unknown"), evidence_grades, "evidence_grade")
+trendradar/market_data/storage.py:3233:                item.get("date_status", "unknown"), item.get("evidence_grade", "unknown"),
+trendradar/market_data/storage.py:3317:                 transfer_market_code,transfer_market_start_date,date_status,evidence_grade,
+trendradar/market_data/storage.py:3341:                date_status=excluded.date_status,evidence_grade=excluded.evidence_grade,
+trendradar/market_data/storage.py:3517:        if candidate["review_status"] != "verified":
+trendradar/market_data/storage.py:3519:            raise ValueError("正式关系证据候选必须先审核为verified")
+trendradar/market_data/storage.py:3525:        if candidate["evidence_grade"] != "official" or item.get("evidence_grade") != "official":
+trendradar/market_data/storage.py:3677:        evidence_grades = {"official", "reliable_secondary", "unverified", "unknown"}
+trendradar/market_data/storage.py:3703:            self._validate_enum(item.get("evidence_grade", "unknown"), evidence_grades, "evidence_grade")
+trendradar/market_data/storage.py:3725:                    int(successor), item.get("evidence_grade", "unknown"),
+trendradar/market_data/storage.py:3743:            "is_listed_successor", "evidence_grade", "source_title", "source_url", "notes",
+trendradar/market_data/storage.py:3827:                     evidence_grade,source_title,source_url,notes)
+trendradar/market_data/storage.py:3847:                    evidence_grade=excluded.evidence_grade,
+trendradar/market_data/storage.py:4041:        evidence_grades = {"official", "reliable_secondary", "unverified", "unknown"}
+trendradar/market_data/storage.py:4071:            self._validate_enum(item.get("evidence_grade", "unknown"), evidence_grades, "evidence_grade")
+trendradar/market_data/storage.py:4101:                item.get("evidence_excerpt", ""), payload, item.get("evidence_grade", "unknown"),
+trendradar/market_data/storage.py:4117:                "content_sha256", "evidence_excerpt", "payload_json", "evidence_grade",
+trendradar/market_data/storage.py:4183:                 evidence_excerpt,payload_json,evidence_grade)
+trendradar/market_data/storage.py:4205:                evidence_grade=excluded.evidence_grade,
+trendradar/market_data/storage.py:4239:                    OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
+trendradar/market_data/storage.py:4275:                    OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
+trendradar/market_data/storage.py:4311:                    OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
+trendradar/market_data/storage.py:4347:                    OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
+trendradar/market_data/storage.py:4365:        security_code: str | None = None, evidence_grade: str | None = None,
+trendradar/market_data/storage.py:4383:             {"pending", "verified", "rejected", "needs_more_evidence"}),
+trendradar/market_data/storage.py:4387:            ("evidence_grade", evidence_grade,
+trendradar/market_data/storage.py:4389:             {"official", "reliable_secondary", "unverified", "unknown"}),
+trendradar/market_data/storage.py:4435:        """只更新候选线索审核结果；verified 不等于自动晋升为正式事实。"""
+trendradar/market_data/storage.py:4439:            review_status, {"pending", "verified", "rejected", "needs_more_evidence"},
+trendradar/market_data/storage.py:4473:            if linked and review_status != "verified":
+trendradar/market_data/storage.py:4475:                raise ValueError("已被正式生命周期事件引用的证据候选不得降级或撤销verified状态")
+trendradar/market_data/storage.py:4501:        """保存NEEQ公告元数据身份候选；即使审核为verified也不自动创建发行人主档。"""
+trendradar/market_data/storage.py:4717:            "readback_verified": True,
+trendradar/market_data/storage.py:4739:            self._validate_enum(review_status, {"pending", "verified", "rejected", "needs_more_evidence"}, "review_status")
+trendradar/market_data/storage.py:4789:        """审核身份候选；verified仅表示候选证据通过审核，不自动晋升主档。"""
+trendradar/market_data/storage.py:4793:            review_status, {"pending", "verified", "rejected", "needs_more_evidence"},
+trendradar/market_data/storage.py:4915:            self._validate_enum(item.get("review_status", "pending"), {"pending", "verified", "rejected"}, "review_status")
+trendradar/market_data/storage.py:4981:            self._validate_enum(review_status, {"pending", "verified", "rejected"}, "review_status")
+trendradar/market_data/storage.py:5197:                "located", "downloaded", "extracted", "crosschecked", "unverified", "rejected",
+trendradar/market_data/storage.py:5495:            "registered", "manually_verified",
+trendradar/market_data/storage.py:5653:            "pending", "verified", "rejected", "needs_more_evidence",
 trendradar/market_data/trading_status.py:8:_ALLOWED_LEVELS = {"P0": 0, "P1": 1, "P2": 2}
 trendradar/market_data/trading_status.py:16:    evidence_level: str
 trendradar/market_data/trading_status.py:92:            if item.evidence_level not in _ALLOWED_LEVELS:
 trendradar/market_data/trading_status.py:125:            _ALLOWED_LEVELS[item.evidence_level]
 trendradar/market_data/trading_status.py:131:            if _ALLOWED_LEVELS[entry[0].evidence_level] == best_level
 
-===== 5. 停复牌相关测试 =====
-tests/market_data/test_audit_remote_security_master.py:54:                ("600004", "停牌样本", "SH", "沪主板", "suspended", "sse_main_board", 0),
-tests/market_data/test_lifecycle_candidate_builder.py:36:        row = next(item for item in rows if item["event_type"] == "suspension")
-tests/market_data/test_lifecycle_candidate_builder.py:76:    def test_resumption_does_not_build_relisting_corporate_action_candidate(self):
-tests/market_data/test_lifecycle_candidate_builder.py:77:        text = "证券代码000765，股票停牌后恢复上市并恢复交易。"
-tests/market_data/test_lifecycle_candidate_builder.py:86:            and item["event_type"] == "resumption"
-tests/market_data/test_lifecycle_document_text.py:87:        self.assertIn("suspension", parsed.event_types)
-tests/market_data/test_lifecycle_document_text.py:104:        self.assertIn("suspension", parsed.event_types)
-tests/market_data/test_lifecycle_evidence_parser.py:25:            {"suspension", "resumption", "delisting"},
-tests/market_data/test_lifecycle_evidence_parser.py:59:            "公司股票自2026年10月21日起复牌、进入摘牌整理期，"
-tests/market_data/test_lifecycle_evidence_parser.py:97:            "公司股票自 2026 年 10 月 21 日起复牌、进入摘牌整理期，"
-tests/market_data/test_lifecycle_write_guard.py:91:        candidate_id = self._candidate(event_type="trading_suspension")
-tests/market_data/test_lifecycle_write_guard.py:191:            "event_id": "event-suspension-before-failure",
-tests/market_data/test_lifecycle_write_guard.py:193:            "event_type": "trading_suspension",
-tests/market_data/test_lifecycle_write_guard.py:411:        changed_event["event_type"] = "trading_resumption"
-tests/market_data/test_lifecycle_write_guard.py:422:            "event_id": "event-suspension-001",
-tests/market_data/test_lifecycle_write_guard.py:424:            "event_type": "trading_suspension",
-tests/market_data/test_market_radar.py:296:        securities = [active_security("600000", "浦发银行"), active_security("600001", "风险股", risk_flag=True), active_security("600002", "停牌", listing_status="suspended")]
-tests/market_data/test_market_storage.py:671:                Security("600003", "停牌样本", "SH", listing_status="suspended"),
-tests/market_data/test_market_storage.py:4295:            "event_type": "trading_suspension",
-tests/market_data/test_market_storage.py:4341:            "event_type": "trading_suspension",
-tests/market_data/test_neeq_historical_evidence_register.py:69:    def test_accepts_distinct_transfer_suspension_and_resumption_date_types(self):
-tests/market_data/test_neeq_historical_evidence_register.py:72:                "date_type": "transfer_suspension_date",
-tests/market_data/test_neeq_historical_evidence_register.py:78:                "date_type": "transfer_resumption_date",
-tests/market_data/test_neeq_historical_evidence_register.py:141:    def test_resumption_date_requires_explicit_evidence_not_calendar_inference(self):
-tests/market_data/test_neeq_historical_evidence_register.py:145:                "date_type": "transfer_resumption_date",
-tests/market_data/test_neeq_historical_evidence_register.py:161:                "date_type": "inferred_resumption_date",
-tests/market_data/test_neeq_lifecycle_case_review.py:44:                            ("transfer_suspension_date", "2017-12-13", "trading_status_event", "暂停转让"),
-tests/market_data/test_neeq_lifecycle_case_review.py:45:                            ("transfer_resumption_date", "2017-12-14", "trading_status_event", "恢复转让"),
-tests/market_data/test_neeq_lifecycle_case_review.py:56:                            ("transfer_suspension_date", "2017-12-13", "trading_status_event", "暂停转让"),
-tests/market_data/test_neeq_lifecycle_case_review.py:67:                            ("transfer_resumption_date", "2017-12-14", "trading_status_event", "恢复转让"),
-tests/market_data/test_neeq_lifecycle_case_review.py:82:    def test_does_not_infer_missing_resumption_for_834606(self):
-tests/market_data/test_neeq_lifecycle_case_review.py:85:        self.assertFalse(case["coverage"]["explicit_transfer_resumption_evidence_found"])
-tests/market_data/test_neeq_lifecycle_case_review.py:87:            "explicit_resumption_evidence_not_found",
-tests/market_data/test_neeq_lifecycle_case_review.py:157:        self.assertFalse(case_606["coverage"]["explicit_transfer_resumption_evidence_found"])
-tests/market_data/test_neeq_termination_batch_reconciliation.py:34:        "suspension_date": None,
-tests/market_data/test_neeq_termination_notice_parser.py:329:    def test_v4_parses_two_companies_and_separates_suspension_date(self):
-tests/market_data/test_neeq_termination_notice_parser.py:340:        self.assertEqual(result["notices"][0]["suspension_date"], "2017-12-18")
-tests/market_data/test_neeq_termination_notice_parser.py:376:    def test_v5_prefers_current_header_number_and_extracts_termination_after_suspension(self):
-tests/market_data/test_neeq_termination_notice_parser.py:390:            self.assertEqual(notice["suspension_date"], "2017-12-18")
-tests/market_data/test_neeq_termination_notice_parser.py:441:            self.assertEqual(notice["suspension_date"], "2017-12-18")
-tests/market_data/test_neeq_termination_notice_parser.py:569:            self.assertEqual(notice["suspension_date"], "2017-12-13")
-tests/market_data/test_neeq_termination_notice_parser.py:627:公司已接到全国中小企业股份转让系统发来的《关于终止青岛拥湾资产管理集团股份有限公司股票挂牌的决定》（股转系统发[2017]1655号文）。按照规定公司已于2017年12月13日停牌，2017年12月14日起恢复转让，恢复转让期为5个工作日到12月20日，12月21日终止挂牌。
-tests/market_data/test_neeq_termination_notice_parser.py:639:        self.assertEqual(notice["suspension_date"], "2017-12-13")
-tests/market_data/test_neeq_termination_notice_parser.py:640:        self.assertEqual(notice["transfer_resumption_date"], "2017-12-14")
-tests/market_data/test_neeq_termination_notice_parser.py:686:公司自查结果为不符合《通知》中的第一项和第五项规定，目前已接到全国中小企业股份转让系统发来的《关于终止青岛拥湾资产管理集团股份有限公司股票挂牌的决定》（股转系统发[2017]1655号文）。按照规定公司已于2017年12月13日停牌，2017年12月14日起恢复转让，恢复转让期为5个工作日到12月20日，12月21日终止挂牌。
-tests/market_data/test_neeq_termination_notice_parser.py:721:        self.assertEqual(risk_notice["suspension_date"], "2017-12-13")
-tests/market_data/test_neeq_termination_notice_parser.py:722:        self.assertEqual(risk_notice["transfer_resumption_date"], "2017-12-14")
-tests/market_data/test_opportunity_data_provider.py:26:            Security("600002", "停牌测试", "SH", listing_status="suspended"),
-tests/market_data/test_sector_mapper.py:21:                Security("600005", "停牌", "SH", "suspended", False, ("bank",)),
-tests/market_data/test_security_master_provider.py:202:            Security("600002", "停牌样本", "SH", listing_status="suspended"),
-tests/market_data/test_trading_status.py:6:    TradingStatusEvidence,
-tests/market_data/test_trading_status.py:7:    TradingStatusEvaluator,
-tests/market_data/test_trading_status.py:11:class TradingStatusEvaluatorTests(unittest.TestCase):
-tests/market_data/test_trading_status.py:15:        self.evaluator = TradingStatusEvaluator()
-tests/market_data/test_trading_status.py:21:        event_type="suspension",
-tests/market_data/test_trading_status.py:27:        return TradingStatusEvidence(
-tests/market_data/test_trading_status.py:30:            evidence_level=level,
-tests/market_data/test_trading_status.py:65:    def test_p0_confirms_suspension(self):
-tests/market_data/test_trading_status.py:68:            event_type="suspension",
-tests/market_data/test_trading_status.py:77:    def test_active_all_day_exchange_announcement_confirms_suspension(self):
-tests/market_data/test_trading_status.py:86:    def test_afternoon_suspension_is_effective_at_1433(self):
-tests/market_data/test_trading_status.py:95:    def test_future_suspension_does_not_apply_early(self):
-tests/market_data/test_trading_status.py:105:    def test_cancelled_suspension_does_not_apply(self):
-tests/market_data/test_trading_status.py:110:    def test_third_party_evidence_cannot_confirm_suspension(self):
-tests/market_data/test_trading_status.py:118:    def test_official_quote_hint_cannot_confirm_suspension_alone(self):
-tests/market_data/test_trading_status.py:127:    def test_expired_suspension_does_not_confirm_current_suspension(self):
-tests/market_data/test_trading_status.py:138:        suspension = self.evidence(level="P1", event_type="suspension")
-tests/market_data/test_trading_status.py:145:        result = self.evaluate([suspension, trading])
-tests/market_data/test_trading_status.py:152:            event_type="suspension",
-tests/market_data/test_trading_status.py:166:    def test_incomplete_suspension_end_time_returns_unknown(self):
-tests/market_data/test_trading_status.py:191:    def test_s16_active_resumption_confirms_normal_trading(self):
-tests/market_data/test_trading_status.py:194:            event_type="resumption",
-tests/market_data/test_trading_status.py:201:    def test_s17_future_resumption_does_not_confirm_trading_early(self):
-tests/market_data/test_trading_status.py:204:            event_type="resumption",
-tests/market_data/test_trading_status.py:212:    def test_s18_suspension_is_effective_at_exact_start_time(self):
-tests/market_data/test_trading_status.py:220:    def test_s19_suspension_is_effective_at_exact_end_time(self):
-tests/market_data/test_trading_status.py:255:    def test_s23_unknown_evidence_level_cannot_confirm_trading(self):
-tests/market_data/test_trading_status.py:277:    def test_s25_same_level_suspension_and_resumption_conflict_returns_unknown(self):
-tests/market_data/test_trading_status.py:278:        suspension = self.evidence(
-tests/market_data/test_trading_status.py:280:            event_type="suspension",
-tests/market_data/test_trading_status.py:282:        resumption = self.evidence(
-tests/market_data/test_trading_status.py:284:            event_type="resumption",
-tests/market_data/test_trading_status.py:288:        result = self.evaluate([suspension, resumption])
-tests/market_data/test_trading_status.py:307:    def test_s27_official_resumption_ends_prior_suspension(self):
-tests/market_data/test_trading_status.py:310:        suspension = replace(
-tests/market_data/test_trading_status.py:313:                event_type="suspension",
-tests/market_data/test_trading_status.py:319:        resumption = replace(
-tests/market_data/test_trading_status.py:322:                event_type="resumption",
-tests/market_data/test_trading_status.py:329:        result = self.evaluate([suspension, resumption])
-tests/market_data/test_trading_status.py:334:    def test_s28_future_resumption_keeps_current_suspension(self):
-tests/market_data/test_trading_status.py:337:        suspension = self.evidence(
-tests/market_data/test_trading_status.py:339:            event_type="suspension",
-tests/market_data/test_trading_status.py:341:        resumption = replace(
-tests/market_data/test_trading_status.py:344:                event_type="resumption",
-tests/market_data/test_trading_status.py:351:        result = self.evaluate([suspension, resumption])
-tests/market_data/test_trading_status.py:358:        resumption = replace(
-tests/market_data/test_trading_status.py:361:                event_type="resumption",
-tests/market_data/test_trading_status.py:368:        result = self.evaluate([resumption])
-tests/market_data/test_trading_status.py:373:    def test_s31_adjacent_suspensions_use_the_event_covering_evaluation_time(self):
-tests/market_data/test_trading_status.py:376:            event_type="suspension",
-tests/market_data/test_trading_status.py:383:            event_type="suspension",
-tests/market_data/test_trading_status.py:392:    def test_s32_date_only_effective_time_cannot_confirm_resumption(self):
-tests/market_data/test_trading_status.py:395:            event_type="resumption",
-tests/market_data/test_trading_status.py:405:    def test_s33_newer_suspension_after_resumption_takes_effect(self):
-tests/market_data/test_trading_status.py:408:        resumption = replace(
-tests/market_data/test_trading_status.py:411:                event_type="resumption",
-tests/market_data/test_trading_status.py:417:        new_suspension = replace(
-tests/market_data/test_trading_status.py:420:                event_type="suspension",
-tests/market_data/test_trading_status.py:427:        result = self.evaluate([resumption, new_suspension])
-tests/market_data/test_trading_status.py:435:        suspension = replace(
-tests/market_data/test_trading_status.py:438:                event_type="suspension",
-tests/market_data/test_trading_status.py:443:        resumption = replace(
-tests/market_data/test_trading_status.py:446:                event_type="resumption",
-tests/market_data/test_trading_status.py:452:        result = self.evaluate([suspension, resumption])
-tests/market_data/test_trading_status.py:457:    def test_s35_lower_level_resumption_cannot_override_official_suspension(self):
-tests/market_data/test_trading_status.py:460:        suspension = self.evidence(
-tests/market_data/test_trading_status.py:462:            event_type="suspension",
-tests/market_data/test_trading_status.py:464:        resumption = replace(
-tests/market_data/test_trading_status.py:467:                event_type="resumption",
-tests/market_data/test_trading_status.py:473:        result = self.evaluate([suspension, resumption])
-tests/market_data/test_trading_status.py:481:        suspension = self.evidence(
-tests/market_data/test_trading_status.py:483:            event_type="suspension",
-tests/market_data/test_trading_status.py:485:        resumption = replace(
-tests/market_data/test_trading_status.py:488:                event_type="resumption",
-tests/market_data/test_trading_status.py:495:        result = self.evaluate([suspension, resumption])
-tests/market_data/test_trading_status.py:503:        suspension = replace(
-tests/market_data/test_trading_status.py:506:                event_type="suspension",
-tests/market_data/test_trading_status.py:512:        resumption = replace(
-tests/market_data/test_trading_status.py:515:                event_type="resumption",
-tests/market_data/test_trading_status.py:522:        result = self.evaluate([suspension, resumption])
-
-===== 6. 生产代码中的证据适配与评估调用 =====
-trendradar/market_data/lifecycle_candidate_builder.py:12:from trendradar.market_data.lifecycle_evidence_fetcher import FetchedDocument
-trendradar/market_data/lifecycle_candidate_builder.py:13:from trendradar.market_data.lifecycle_evidence_parser import ParsedLifecycleEvidence
-trendradar/market_data/lifecycle_candidate_builder.py:48:def build_lifecycle_evidence_candidates(
-trendradar/market_data/lifecycle_candidate_builder.py:279:def save_lifecycle_evidence_candidates(storage, candidates: Iterable[dict]) -> int:
-trendradar/market_data/lifecycle_candidate_builder.py:281:    return storage.save_lifecycle_evidence_candidates(candidates)
-trendradar/market_data/lifecycle_document_text.py:11:from trendradar.market_data.lifecycle_evidence_fetcher import FetchedDocument
-trendradar/market_data/lifecycle_source_inspector.py:12:from trendradar.market_data.lifecycle_evidence_fetcher import LifecycleEvidenceFetcher
-trendradar/market_data/neeq_announcement_probe.py:12:from trendradar.market_data.lifecycle_evidence_fetcher import _SameSourceRedirectHandler
-trendradar/market_data/neeq_attachment_downloader.py:16:from trendradar.market_data.lifecycle_evidence_fetcher import (
-trendradar/market_data/neeq_lifecycle_pipeline.py:12:    build_lifecycle_evidence_candidates,
-trendradar/market_data/neeq_lifecycle_pipeline.py:17:from trendradar.market_data.lifecycle_evidence_parser import (
-trendradar/market_data/neeq_lifecycle_pipeline.py:91:            lifecycle_rows = build_lifecycle_evidence_candidates(
-trendradar/market_data/neeq_lifecycle_review.py:51:        lifecycle = storage.list_lifecycle_evidence_candidates(
-trendradar/market_data/neeq_lifecycle_review.py:118:        existing = storage.list_lifecycle_evidence_candidates(limit=5000)
-trendradar/market_data/neeq_lifecycle_review.py:122:        storage.review_lifecycle_evidence_candidate(
-trendradar/market_data/neeq_runtime_probe.py:13:from trendradar.market_data.lifecycle_evidence_fetcher import _SameSourceRedirectHandler
-trendradar/market_data/neeq_termination_promotion.py:50:            "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/neeq_termination_result_pipeline.py:162:            storage.save_lifecycle_evidence_candidates([candidate])
-trendradar/market_data/storage.py:2341:                    "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/storage.py:2351:                "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/storage.py:2833:                    "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/storage.py:2843:                "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/storage.py:3007:                    "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/storage.py:3017:                "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/storage.py:3503:            "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/storage.py:4029:    def save_lifecycle_evidence_candidates(
-trendradar/market_data/storage.py:4129:                    " FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/storage.py:4175:                """INSERT INTO lifecycle_evidence_candidates
-trendradar/market_data/storage.py:4207:                review_status=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-trendradar/market_data/storage.py:4209:                    OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-trendradar/market_data/storage.py:4211:                    OR lifecycle_evidence_candidates.related_security_code IS NOT excluded.related_security_code
-trendradar/market_data/storage.py:4213:                    OR lifecycle_evidence_candidates.exchange IS NOT excluded.exchange
-trendradar/market_data/storage.py:4215:                    OR lifecycle_evidence_candidates.event_type IS NOT excluded.event_type
-trendradar/market_data/storage.py:4217:                    OR lifecycle_evidence_candidates.action_type IS NOT excluded.action_type
-trendradar/market_data/storage.py:4219:                    OR lifecycle_evidence_candidates.relationship_type IS NOT excluded.relationship_type
-trendradar/market_data/storage.py:4221:                    OR lifecycle_evidence_candidates.event_date IS NOT excluded.event_date
-trendradar/market_data/storage.py:4223:                    OR lifecycle_evidence_candidates.date_status IS NOT excluded.date_status
-trendradar/market_data/storage.py:4225:                    OR lifecycle_evidence_candidates.source_name IS NOT excluded.source_name
-trendradar/market_data/storage.py:4227:                    OR lifecycle_evidence_candidates.source_title IS NOT excluded.source_title
-trendradar/market_data/storage.py:4229:                    OR lifecycle_evidence_candidates.source_url IS NOT excluded.source_url
-trendradar/market_data/storage.py:4231:                    OR lifecycle_evidence_candidates.source_published_at IS NOT excluded.source_published_at
-trendradar/market_data/storage.py:4233:                    OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
-trendradar/market_data/storage.py:4235:                    OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
-trendradar/market_data/storage.py:4237:                    OR lifecycle_evidence_candidates.payload_json IS NOT excluded.payload_json
-trendradar/market_data/storage.py:4239:                    OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
-trendradar/market_data/storage.py:4241:                    THEN 'pending' ELSE lifecycle_evidence_candidates.review_status END,
-trendradar/market_data/storage.py:4243:                reviewer=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-trendradar/market_data/storage.py:4245:                    OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-trendradar/market_data/storage.py:4247:                    OR lifecycle_evidence_candidates.related_security_code IS NOT excluded.related_security_code
-trendradar/market_data/storage.py:4249:                    OR lifecycle_evidence_candidates.exchange IS NOT excluded.exchange
-trendradar/market_data/storage.py:4251:                    OR lifecycle_evidence_candidates.event_type IS NOT excluded.event_type
-trendradar/market_data/storage.py:4253:                    OR lifecycle_evidence_candidates.action_type IS NOT excluded.action_type
-trendradar/market_data/storage.py:4255:                    OR lifecycle_evidence_candidates.relationship_type IS NOT excluded.relationship_type
-trendradar/market_data/storage.py:4257:                    OR lifecycle_evidence_candidates.event_date IS NOT excluded.event_date
-trendradar/market_data/storage.py:4259:                    OR lifecycle_evidence_candidates.date_status IS NOT excluded.date_status
-trendradar/market_data/storage.py:4261:                    OR lifecycle_evidence_candidates.source_name IS NOT excluded.source_name
-trendradar/market_data/storage.py:4263:                    OR lifecycle_evidence_candidates.source_title IS NOT excluded.source_title
-trendradar/market_data/storage.py:4265:                    OR lifecycle_evidence_candidates.source_url IS NOT excluded.source_url
-trendradar/market_data/storage.py:4267:                    OR lifecycle_evidence_candidates.source_published_at IS NOT excluded.source_published_at
-trendradar/market_data/storage.py:4269:                    OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
-trendradar/market_data/storage.py:4271:                    OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
-trendradar/market_data/storage.py:4273:                    OR lifecycle_evidence_candidates.payload_json IS NOT excluded.payload_json
-trendradar/market_data/storage.py:4275:                    OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
-trendradar/market_data/storage.py:4277:                    THEN '' ELSE lifecycle_evidence_candidates.reviewer END,
-trendradar/market_data/storage.py:4279:                reviewed_at=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-trendradar/market_data/storage.py:4281:                    OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-trendradar/market_data/storage.py:4283:                    OR lifecycle_evidence_candidates.related_security_code IS NOT excluded.related_security_code
-trendradar/market_data/storage.py:4285:                    OR lifecycle_evidence_candidates.exchange IS NOT excluded.exchange
-trendradar/market_data/storage.py:4287:                    OR lifecycle_evidence_candidates.event_type IS NOT excluded.event_type
-trendradar/market_data/storage.py:4289:                    OR lifecycle_evidence_candidates.action_type IS NOT excluded.action_type
-trendradar/market_data/storage.py:4291:                    OR lifecycle_evidence_candidates.relationship_type IS NOT excluded.relationship_type
-trendradar/market_data/storage.py:4293:                    OR lifecycle_evidence_candidates.event_date IS NOT excluded.event_date
-trendradar/market_data/storage.py:4295:                    OR lifecycle_evidence_candidates.date_status IS NOT excluded.date_status
-trendradar/market_data/storage.py:4297:                    OR lifecycle_evidence_candidates.source_name IS NOT excluded.source_name
-trendradar/market_data/storage.py:4299:                    OR lifecycle_evidence_candidates.source_title IS NOT excluded.source_title
-trendradar/market_data/storage.py:4301:                    OR lifecycle_evidence_candidates.source_url IS NOT excluded.source_url
-trendradar/market_data/storage.py:4303:                    OR lifecycle_evidence_candidates.source_published_at IS NOT excluded.source_published_at
-trendradar/market_data/storage.py:4305:                    OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
-trendradar/market_data/storage.py:4307:                    OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
-trendradar/market_data/storage.py:4309:                    OR lifecycle_evidence_candidates.payload_json IS NOT excluded.payload_json
-trendradar/market_data/storage.py:4311:                    OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
-trendradar/market_data/storage.py:4313:                    THEN '' ELSE lifecycle_evidence_candidates.reviewed_at END,
-trendradar/market_data/storage.py:4315:                review_notes=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-trendradar/market_data/storage.py:4317:                    OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-trendradar/market_data/storage.py:4319:                    OR lifecycle_evidence_candidates.related_security_code IS NOT excluded.related_security_code
-trendradar/market_data/storage.py:4321:                    OR lifecycle_evidence_candidates.exchange IS NOT excluded.exchange
-trendradar/market_data/storage.py:4323:                    OR lifecycle_evidence_candidates.event_type IS NOT excluded.event_type
-trendradar/market_data/storage.py:4325:                    OR lifecycle_evidence_candidates.action_type IS NOT excluded.action_type
-trendradar/market_data/storage.py:4327:                    OR lifecycle_evidence_candidates.relationship_type IS NOT excluded.relationship_type
-trendradar/market_data/storage.py:4329:                    OR lifecycle_evidence_candidates.event_date IS NOT excluded.event_date
-trendradar/market_data/storage.py:4331:                    OR lifecycle_evidence_candidates.date_status IS NOT excluded.date_status
-trendradar/market_data/storage.py:4333:                    OR lifecycle_evidence_candidates.source_name IS NOT excluded.source_name
-trendradar/market_data/storage.py:4335:                    OR lifecycle_evidence_candidates.source_title IS NOT excluded.source_title
-trendradar/market_data/storage.py:4337:                    OR lifecycle_evidence_candidates.source_url IS NOT excluded.source_url
-trendradar/market_data/storage.py:4339:                    OR lifecycle_evidence_candidates.source_published_at IS NOT excluded.source_published_at
-trendradar/market_data/storage.py:4341:                    OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
-trendradar/market_data/storage.py:4343:                    OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
-trendradar/market_data/storage.py:4345:                    OR lifecycle_evidence_candidates.payload_json IS NOT excluded.payload_json
-trendradar/market_data/storage.py:4347:                    OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
-trendradar/market_data/storage.py:4349:                    THEN '' ELSE lifecycle_evidence_candidates.review_notes END,
-trendradar/market_data/storage.py:4361:    def list_lifecycle_evidence_candidates(
-trendradar/market_data/storage.py:4413:                "SELECT * FROM lifecycle_evidence_candidates" + where +
-trendradar/market_data/storage.py:4427:    def review_lifecycle_evidence_candidate(
-trendradar/market_data/storage.py:4479:                """UPDATE lifecycle_evidence_candidates SET review_status=?,reviewer=?,
-trendradar/market_data/storage.py:4637:            lifecycle_saved = self.save_lifecycle_evidence_candidates(
-trendradar/market_data/storage.py:4647:                ("lifecycle_evidence_candidates", "candidate_id", lifecycle_ids),
-trendradar/market_data/storage.py:4683:                ("lifecycle_evidence_candidates", "candidate_id", lifecycle_ids),
-
-===== 7. 独立采集或刷新入口 =====
-scripts/market_data/audit_neeq_datatype0_date_audit.py:208:            "formal_lifecycle_writes": 0,
-scripts/market_data/audit_neeq_datatype0_date_audit.py:230:    print("safety=read_only; database_writes=0; formal_lifecycle_writes=0")
-scripts/market_data/audit_neeq_datatype0_notice_crosscheck.py:152:            "formal_lifecycle_write_allowed": x.get("formal_lifecycle_write_allowed", False),
-scripts/market_data/audit_neeq_datatype0_notice_crosscheck.py:186:            "formal_lifecycle_write_allowed": False,
-scripts/market_data/audit_neeq_datatype0_notice_crosscheck.py:221:            "formal_lifecycle_writes": 0,
-scripts/market_data/audit_neeq_datatype0_notice_crosscheck.py:240:    print("safety=read_only; database_writes=0; formal_lifecycle_writes=0")
-scripts/market_data/audit_remote_security_master.py:300:    # market workflow lifecycle operation is invoked here.
-scripts/market_data/build_neeq_lifecycle_case_review.py:2:"""CLI for a read-only NEEQ lifecycle evidence review report."""
-scripts/market_data/build_neeq_lifecycle_case_review.py:23:    from trendradar.market_data.neeq_lifecycle_case_review import build_neeq_lifecycle_case_review
-scripts/market_data/build_neeq_lifecycle_case_review.py:30:    result = build_neeq_lifecycle_case_review(
-scripts/market_data/build_neeq_p0_manual_review_report.py:239:            "formal_lifecycle_writes": False,
-scripts/market_data/build_neeq_p0_manual_review_report.py:401:        "formal_lifecycle_writes": False,
-scripts/market_data/build_neeq_termination_candidate_manifest.py:59:            "formal_lifecycle_writes": 0,
-scripts/market_data/download_neeq_attachments.py:16:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-scripts/market_data/ingest_neeq_lifecycle.py:2:"""Run a bounded NEEQ lifecycle evidence ingestion into the standalone market database."""
-scripts/market_data/ingest_neeq_lifecycle.py:11:# 支持从仓库根目录直接运行：python scripts/market_data/ingest_neeq_lifecycle.py
-scripts/market_data/ingest_neeq_lifecycle.py:16:from trendradar.market_data.lifecycle_evidence_fetcher import LifecycleEvidenceFetcher
-scripts/market_data/ingest_neeq_lifecycle.py:18:from trendradar.market_data.neeq_lifecycle_pipeline import ingest_neeq_lifecycle_probe_result
-scripts/market_data/ingest_neeq_lifecycle.py:65:    fetcher = LifecycleEvidenceFetcher(timeout_seconds=args.timeout)
-scripts/market_data/ingest_neeq_lifecycle.py:66:    ingestion = ingest_neeq_lifecycle_probe_result(
-scripts/market_data/ingest_neeq_lifecycle.py:82:            "lifecycle_candidate_count": probe["lifecycle_candidate_count"],
-scripts/market_data/ingest_neeq_lifecycle.py:91:            "formal_lifecycle_writes": 0,
-scripts/market_data/ingest_neeq_termination_results.py:15:from trendradar.market_data.lifecycle_evidence_fetcher import LifecycleEvidenceFetcher
-scripts/market_data/ingest_neeq_termination_results.py:46:        pages, storage=storage, fetcher=LifecycleEvidenceFetcher(timeout_seconds=args.timeout),
-scripts/market_data/ingest_neeq_termination_results.py:61:            "formal_lifecycle_writes": 0,
-scripts/market_data/probe_neeq_announcement_list.py:76:        "lifecycle_candidate_count": result["lifecycle_candidate_count"],
-scripts/market_data/probe_neeq_category_tree.py:9:from trendradar.market_data.neeq_lifecycle_collector import extract_neeq_categories
-scripts/market_data/probe_neeq_session_behavior.py:16:from trendradar.market_data.lifecycle_evidence_fetcher import _SameSourceRedirectHandler
-scripts/market_data/probe_neeq_session_behavior.py:17:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-scripts/market_data/promote_neeq_termination.py:23:    parser.add_argument("--lifecycle-candidate-id", required=True)
-scripts/market_data/promote_neeq_termination.py:40:            "formal_lifecycle_event_writes": 0,
-scripts/market_data/promote_neeq_termination.py:47:        lifecycle_candidate_id=args.lifecycle_candidate_id,
-scripts/market_data/register_neeq_p0_evidence.py:454:            "formal_lifecycle_writes": 0,
-scripts/market_data/review_neeq_lifecycle.py:2:"""CLI for reviewing NEEQ identity and lifecycle evidence candidates."""
-scripts/market_data/review_neeq_lifecycle.py:11:from trendradar.market_data.neeq_lifecycle_review import main
-scripts/market_data/scan_neeq_lifecycle_announcements.py:2:"""Bounded NEEQ lifecycle announcement scan with local issuer identity matching."""
-scripts/market_data/scan_neeq_lifecycle_announcements.py:16:from trendradar.market_data.lifecycle_evidence_fetcher import LifecycleEvidenceFetcher
-scripts/market_data/scan_neeq_lifecycle_announcements.py:18:from trendradar.market_data.neeq_lifecycle_pipeline import ingest_neeq_lifecycle_probe_result
-scripts/market_data/scan_neeq_lifecycle_announcements.py:19:from trendradar.market_data.neeq_lifecycle_scanner import (
-scripts/market_data/scan_neeq_lifecycle_announcements.py:20:    lifecycle_records,
-scripts/market_data/scan_neeq_lifecycle_announcements.py:64:    fetcher = LifecycleEvidenceFetcher(timeout_seconds=args.timeout)
-scripts/market_data/scan_neeq_lifecycle_announcements.py:68:        "matched_lifecycle_announcements": 0,
-scripts/market_data/scan_neeq_lifecycle_announcements.py:71:        "lifecycle_candidates_saved": 0,
-scripts/market_data/scan_neeq_lifecycle_announcements.py:73:        "formal_lifecycle_writes": 0,
-scripts/market_data/scan_neeq_lifecycle_announcements.py:95:        lifecycle = lifecycle_records(matched)
-scripts/market_data/scan_neeq_lifecycle_announcements.py:104:            "matched_lifecycle_announcements": len(lifecycle),
-scripts/market_data/scan_neeq_lifecycle_announcements.py:108:        if lifecycle and remaining > 0:
-scripts/market_data/scan_neeq_lifecycle_announcements.py:109:            selected = lifecycle[:remaining]
-scripts/market_data/scan_neeq_lifecycle_announcements.py:111:            page_probe["lifecycle_candidates"] = selected
-scripts/market_data/scan_neeq_lifecycle_announcements.py:112:            ingested = ingest_neeq_lifecycle_probe_result(
-scripts/market_data/scan_neeq_lifecycle_announcements.py:121:                "lifecycle_candidates_saved", "formal_master_writes",
-scripts/market_data/scan_neeq_lifecycle_announcements.py:122:                "formal_lifecycle_writes",
-scripts/market_data/scan_neeq_lifecycle_announcements.py:128:        aggregate["matched_lifecycle_announcements"] += len(lifecycle)
-scripts/market_data/scan_neeq_lifecycle_announcements.py:165:            "matched_lifecycle_announcements": aggregate["matched_lifecycle_announcements"],
-scripts/market_data/scan_neeq_lifecycle_announcements.py:171:            "formal_lifecycle_writes": 0,
-scripts/upgrade_corporate_action_evidence_v16.py:22:    ROOT / "trendradar/market_data/database_lifecycle.py": [
-scripts/upgrade_corporate_action_evidence_v16.py:54:    ROOT / "tests/market_data/test_database_lifecycle.py": [
-scripts/upgrade_corporate_action_evidence_v16.py:309:    old_link_check = '''                    """SELECT 1 FROM security_lifecycle_event_evidence
-scripts/upgrade_corporate_action_evidence_v16.py:316:    new_link_check = '''                    """SELECT 1 FROM security_lifecycle_event_evidence
-scripts/upgrade_corporate_action_evidence_v16.py:330:    old_review_check = '''                """SELECT 1 FROM security_lifecycle_event_evidence
-scripts/upgrade_corporate_action_evidence_v16.py:337:    new_review_check = '''                """SELECT 1 FROM security_lifecycle_event_evidence
-scripts/upgrade_corporate_action_evidence_v16.py:380:        REFERENCES lifecycle_evidence_candidates(candidate_id) ON DELETE RESTRICT
-scripts/upgrade_corporate_action_evidence_v16_final.py:17:    "database_lifecycle.py": ROOT / "trendradar/market_data/database_lifecycle.py",
-scripts/upgrade_corporate_action_evidence_v16_final.py:24:    "test_database_lifecycle.py": ROOT / "tests/market_data/test_database_lifecycle.py",
-scripts/upgrade_corporate_action_evidence_v16_final.py:78:        REFERENCES lifecycle_evidence_candidates(candidate_id) ON DELETE RESTRICT
-scripts/upgrade_corporate_action_evidence_v16_final.py:227:    old_save_query = '''                    """SELECT 1 FROM security_lifecycle_event_evidence
-scripts/upgrade_corporate_action_evidence_v16_final.py:234:    new_save_query = '''                    """SELECT 1 FROM security_lifecycle_event_evidence
-scripts/upgrade_corporate_action_evidence_v16_final.py:249:    old_review_query = '''                """SELECT 1 FROM security_lifecycle_event_evidence
-scripts/upgrade_corporate_action_evidence_v16_final.py:256:    new_review_query = '''                """SELECT 1 FROM security_lifecycle_event_evidence
-scripts/upgrade_corporate_action_evidence_v16_final.py:271:    anchor = "    def save_lifecycle_evidence_candidates(\n"
-scripts/upgrade_corporate_action_evidence_v16_final.py:306:        elif name == "database_lifecycle.py":
-scripts/upgrade_corporate_action_evidence_v16_final.py:332:    path = TEST_FILES["test_database_lifecycle.py"]
-scripts/upgrade_corporate_action_evidence_v16_final.py:337:        "database lifecycle expected schema version",
-trendradar/market_data/database_lifecycle.py:2:"""Safe lifecycle management for the independent market SQLite database."""
-trendradar/market_data/database_lifecycle.py:30:class MarketDatabaseLifecycleError(RuntimeError):
-trendradar/market_data/database_lifecycle.py:31:    """Raised when the market database lifecycle cannot proceed."""
-trendradar/market_data/database_lifecycle.py:34:class MarketDatabaseLockError(MarketDatabaseLifecycleError):
-trendradar/market_data/database_lifecycle.py:38:class MarketDatabaseLifecycle:
-trendradar/market_data/database_lifecycle.py:41:    The lifecycle lock is held from start() until finish() or abort().
-trendradar/market_data/database_lifecycle.py:66:            raise MarketDatabaseLifecycleError(
-trendradar/market_data/database_lifecycle.py:251:                raise MarketDatabaseLifecycleError(
-trendradar/market_data/database_lifecycle.py:329:            raise MarketDatabaseLifecycleError(
-trendradar/market_data/database_lifecycle.py:330:                "Database lifecycle has already started"
-trendradar/market_data/database_lifecycle.py:334:            raise MarketDatabaseLifecycleError(
-trendradar/market_data/database_lifecycle.py:335:                "Database lifecycle has already finished"
-trendradar/market_data/database_lifecycle.py:361:            raise MarketDatabaseLifecycleError(
-trendradar/market_data/database_lifecycle.py:366:            raise MarketDatabaseLifecycleError(
-trendradar/market_data/database_lifecycle.py:367:                "Database lifecycle has already finished"
-trendradar/market_data/database_lifecycle.py:422:        """Terminate the lifecycle without attempting a remote upload."""
-trendradar/market_data/database_lifecycle.py:442:    "MarketDatabaseLifecycle",
-trendradar/market_data/database_lifecycle.py:443:    "MarketDatabaseLifecycleError",
-trendradar/market_data/lifecycle_candidate_builder.py:2:"""Build review-only lifecycle evidence candidate rows from fetched documents."""
-trendradar/market_data/lifecycle_candidate_builder.py:12:from trendradar.market_data.lifecycle_evidence_fetcher import FetchedDocument
-trendradar/market_data/lifecycle_candidate_builder.py:13:from trendradar.market_data.lifecycle_evidence_parser import ParsedLifecycleEvidence
-trendradar/market_data/lifecycle_candidate_builder.py:14:from trendradar.market_data.lifecycle_source_registry import get_source, is_allowed_url
-trendradar/market_data/lifecycle_candidate_builder.py:48:def build_lifecycle_evidence_candidates(
-trendradar/market_data/lifecycle_candidate_builder.py:50:    parsed: ParsedLifecycleEvidence,
-trendradar/market_data/lifecycle_candidate_builder.py:67:    if not isinstance(parsed, ParsedLifecycleEvidence):
-trendradar/market_data/lifecycle_candidate_builder.py:68:        raise TypeError("parsed 必须是 ParsedLifecycleEvidence")
-trendradar/market_data/lifecycle_candidate_builder.py:279:def save_lifecycle_evidence_candidates(storage, candidates: Iterable[dict]) -> int:
-trendradar/market_data/lifecycle_candidate_builder.py:281:    return storage.save_lifecycle_evidence_candidates(candidates)
-trendradar/market_data/lifecycle_document_text.py:2:"""Extract readable text from fetched lifecycle evidence documents."""
-trendradar/market_data/lifecycle_document_text.py:11:from trendradar.market_data.lifecycle_evidence_fetcher import FetchedDocument
-trendradar/market_data/lifecycle_document_text.py:132:def extract_lifecycle_document_text(document: FetchedDocument) -> str:
-trendradar/market_data/lifecycle_evidence_fetcher.py:2:"""Bounded, allowlisted HTTP retrieval for lifecycle evidence documents."""
-trendradar/market_data/lifecycle_evidence_fetcher.py:12:from trendradar.market_data.lifecycle_source_registry import get_source, is_allowed_url
-trendradar/market_data/lifecycle_evidence_fetcher.py:37:class LifecycleEvidenceFetcher:
-trendradar/market_data/lifecycle_evidence_fetcher.py:45:        user_agent: str = "TrendRadar-LifecycleEvidence/1.0",
-trendradar/market_data/lifecycle_evidence_parser.py:2:"""Rule-based extraction of lifecycle facts from Chinese exchange announcement text."""
-trendradar/market_data/lifecycle_evidence_parser.py:22:    ("suspension", ("暂停上市", "停牌", "暂停交易")),
-trendradar/market_data/lifecycle_evidence_parser.py:23:    ("resumption", ("恢复上市", "恢复交易", "复牌")),
-trendradar/market_data/lifecycle_evidence_parser.py:55:class ParsedLifecycleEvidence:
-trendradar/market_data/lifecycle_evidence_parser.py:102:        return "resumption_date"
-trendradar/market_data/lifecycle_evidence_parser.py:134:def parse_lifecycle_announcement(text: str) -> ParsedLifecycleEvidence:
-trendradar/market_data/lifecycle_evidence_parser.py:139:        return ParsedLifecycleEvidence((), (), (), ())
-trendradar/market_data/lifecycle_evidence_parser.py:170:    return ParsedLifecycleEvidence(
-trendradar/market_data/lifecycle_source_inspector.py:12:from trendradar.market_data.lifecycle_evidence_fetcher import LifecycleEvidenceFetcher
-trendradar/market_data/lifecycle_source_inspector.py:13:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar/market_data/lifecycle_source_inspector.py:123:    fetcher = fetcher or LifecycleEvidenceFetcher()
-trendradar/market_data/lifecycle_source_inspector.py:237:    fetcher = fetcher or LifecycleEvidenceFetcher()
-trendradar/market_data/lifecycle_source_inspector.py:350:    fetcher = fetcher or LifecycleEvidenceFetcher()
-trendradar/market_data/lifecycle_source_registry.py:2:"""Registry of authoritative public sources for Chinese security lifecycle evidence."""
-trendradar/market_data/lifecycle_source_registry.py:8:class LifecycleSource:
-trendradar/market_data/lifecycle_source_registry.py:18:SOURCES: tuple[LifecycleSource, ...] = (
-trendradar/market_data/lifecycle_source_registry.py:19:    LifecycleSource(
-trendradar/market_data/lifecycle_source_registry.py:28:    LifecycleSource(
-trendradar/market_data/lifecycle_source_registry.py:37:    LifecycleSource(
-trendradar/market_data/lifecycle_source_registry.py:46:    LifecycleSource(
-trendradar/market_data/lifecycle_source_registry.py:60:def get_source(source_id: str) -> LifecycleSource:
-trendradar/market_data/lifecycle_source_registry.py:68:def list_sources() -> tuple[LifecycleSource, ...]:
-trendradar/market_data/neeq_announcement_probe.py:12:from trendradar.market_data.lifecycle_evidence_fetcher import _SameSourceRedirectHandler
-trendradar/market_data/neeq_announcement_probe.py:13:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar/market_data/neeq_announcement_probe.py:14:from trendradar.market_data.neeq_lifecycle_collector import (
-trendradar/market_data/neeq_announcement_probe.py:17:    is_lifecycle_announcement_title,
-trendradar/market_data/neeq_announcement_probe.py:96:            "User-Agent": "TrendRadar-LifecycleEvidence/1.0",
-trendradar/market_data/neeq_announcement_probe.py:144:    lifecycle_candidates = [
-trendradar/market_data/neeq_announcement_probe.py:155:        if isinstance(record, dict) and is_lifecycle_announcement_title(str(record.get(title_field) or ""))
-trendradar/market_data/neeq_announcement_probe.py:182:        "lifecycle_candidate_count": len(lifecycle_candidates),
-trendradar/market_data/neeq_announcement_probe.py:184:        "lifecycle_candidates": lifecycle_candidates,
-trendradar/market_data/neeq_announcement_probe.py:188:        "lifecycle_only_query": False,
-trendradar/market_data/neeq_attachment_downloader.py:2:"""Resumable, bounded downloader for official NEEQ lifecycle attachments."""
-trendradar/market_data/neeq_attachment_downloader.py:15:from trendradar.market_data.lifecycle_document_text import extract_lifecycle_document_text
-trendradar/market_data/neeq_attachment_downloader.py:16:from trendradar.market_data.lifecycle_evidence_fetcher import (
-trendradar/market_data/neeq_attachment_downloader.py:17:    LifecycleEvidenceFetcher,
-trendradar/market_data/neeq_attachment_downloader.py:19:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar/market_data/neeq_attachment_downloader.py:85:    extractor: Callable = extract_lifecycle_document_text,
-trendradar/market_data/neeq_attachment_downloader.py:125:                "formal_lifecycle_writes": 0,
-trendradar/market_data/neeq_attachment_downloader.py:131:    client = fetcher or LifecycleEvidenceFetcher()
-trendradar/market_data/neeq_attachment_downloader.py:184:                    "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_attachment_downloader.py:204:                "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_attachment_manifest.py:11:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar/market_data/neeq_attachment_manifest.py:68:            "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_attachment_manifest.py:85:            "formal_lifecycle_writes": 0,
-trendradar/market_data/neeq_date_reconciliation_audit.py:86:                "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_date_reconciliation_audit.py:124:                "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_date_reconciliation_audit.py:155:            "formal_lifecycle_writes": 0,
-trendradar/market_data/neeq_followup_evidence_tracker.py:92:            "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_followup_evidence_tracker.py:123:            "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_followup_evidence_tracker.py:145:            "network_downloads": 0, "database_writes": 0, "formal_lifecycle_writes": 0,
-trendradar/market_data/neeq_historical_evidence_register.py:70:        "category": "trading_status_event",
-trendradar/market_data/neeq_historical_evidence_register.py:74:    "transfer_suspension_date": {
-trendradar/market_data/neeq_historical_evidence_register.py:75:        "category": "trading_status_event",
-trendradar/market_data/neeq_historical_evidence_register.py:79:    "transfer_resumption_date": {
-trendradar/market_data/neeq_historical_evidence_register.py:80:        "category": "trading_status_event",
-trendradar/market_data/neeq_historical_evidence_register.py:85:        "category": "trading_status_event",
-trendradar/market_data/neeq_historical_evidence_register.py:162:            "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_historical_evidence_register.py:259:            "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_historical_evidence_register.py:275:            "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_historical_evidence_register.py:303:            "formal_lifecycle_writes": 0,
-trendradar/market_data/neeq_lifecycle_case_review.py:2:"""Build a read-only, per-security NEEQ lifecycle evidence review report."""
-trendradar/market_data/neeq_lifecycle_case_review.py:15:def build_neeq_lifecycle_case_review(
-trendradar/market_data/neeq_lifecycle_case_review.py:22:    """Aggregate registered evidence by security without inferring missing lifecycle events."""
-trendradar/market_data/neeq_lifecycle_case_review.py:94:        has_resumption = "transfer_resumption_date" in date_types
-trendradar/market_data/neeq_lifecycle_case_review.py:106:        if not has_resumption:
-trendradar/market_data/neeq_lifecycle_case_review.py:108:                "code": "explicit_resumption_evidence_not_found",
-trendradar/market_data/neeq_lifecycle_case_review.py:168:                "explicit_transfer_resumption_evidence_found": has_resumption,
-trendradar/market_data/neeq_lifecycle_case_review.py:177:            "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_lifecycle_case_review.py:182:        "report_version": "neeq_lifecycle_case_review_v1",
-trendradar/market_data/neeq_lifecycle_case_review.py:191:            "securities_with_explicit_resumption_evidence": sum(
-trendradar/market_data/neeq_lifecycle_case_review.py:192:                case["coverage"]["explicit_transfer_resumption_evidence_found"] for case in cases
-trendradar/market_data/neeq_lifecycle_case_review.py:194:            "securities_missing_explicit_resumption_evidence": sum(
-trendradar/market_data/neeq_lifecycle_case_review.py:195:                not case["coverage"]["explicit_transfer_resumption_evidence_found"] for case in cases
-trendradar/market_data/neeq_lifecycle_case_review.py:205:            "formal_lifecycle_writes": 0,
-trendradar/market_data/neeq_lifecycle_collector.py:2:"""Build safe, reviewable NEEQ lifecycle announcement search plans."""
-trendradar/market_data/neeq_lifecycle_collector.py:11:from trendradar.market_data.lifecycle_source_registry import get_source, is_allowed_url
-trendradar/market_data/neeq_lifecycle_collector.py:16:NEEQ_LIFECYCLE_TERMS = (
-trendradar/market_data/neeq_lifecycle_collector.py:78:def find_neeq_lifecycle_categories(
-trendradar/market_data/neeq_lifecycle_collector.py:80:    terms: tuple[str, ...] = NEEQ_LIFECYCLE_TERMS,
-trendradar/market_data/neeq_lifecycle_collector.py:195:def is_lifecycle_announcement_title(title: str) -> bool:
-trendradar/market_data/neeq_lifecycle_collector.py:196:    """Flag likely lifecycle titles for review; never confirms an event."""
-trendradar/market_data/neeq_lifecycle_collector.py:200:    return any(term in normalized for term in NEEQ_LIFECYCLE_TERMS)
-trendradar/market_data/neeq_lifecycle_event_aggregator.py:2:"""Build conservative event groups from review-only NEEQ lifecycle candidates."""
-trendradar/market_data/neeq_lifecycle_event_aggregator.py:49:def build_neeq_lifecycle_event_groups(candidates: Iterable[dict]) -> list[dict]:
-trendradar/market_data/neeq_lifecycle_event_aggregator.py:55:    writes formal lifecycle facts.
-trendradar/market_data/neeq_lifecycle_event_aggregator.py:131:            "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_lifecycle_event_aggregator.py:157:            "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_lifecycle_pipeline.py:2:"""Orchestrate review-only NEEQ lifecycle announcement ingestion."""
-trendradar/market_data/neeq_lifecycle_pipeline.py:11:from trendradar.market_data.lifecycle_candidate_builder import (
-trendradar/market_data/neeq_lifecycle_pipeline.py:12:    build_lifecycle_evidence_candidates,
-trendradar/market_data/neeq_lifecycle_pipeline.py:14:from trendradar.market_data.lifecycle_document_text import (
-trendradar/market_data/neeq_lifecycle_pipeline.py:15:    extract_lifecycle_document_text,
-trendradar/market_data/neeq_lifecycle_pipeline.py:17:from trendradar.market_data.lifecycle_evidence_parser import (
-trendradar/market_data/neeq_lifecycle_pipeline.py:18:    parse_lifecycle_announcement,
-trendradar/market_data/neeq_lifecycle_pipeline.py:20:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar/market_data/neeq_lifecycle_pipeline.py:24:def ingest_neeq_lifecycle_probe_result(
-trendradar/market_data/neeq_lifecycle_pipeline.py:35:    never writes neeq_issuer_master, neeq_issuer_aliases, or formal lifecycle tables.
-trendradar/market_data/neeq_lifecycle_pipeline.py:49:    candidates = probe_result.get("lifecycle_candidates")
-trendradar/market_data/neeq_lifecycle_pipeline.py:51:        raise ValueError("lifecycle_candidates 必须是数组")
-trendradar/market_data/neeq_lifecycle_pipeline.py:60:        "lifecycle_candidates_saved": 0,
-trendradar/market_data/neeq_lifecycle_pipeline.py:65:        "formal_lifecycle_writes": 0,
-trendradar/market_data/neeq_lifecycle_pipeline.py:88:            text = extract_lifecycle_document_text(document)
-trendradar/market_data/neeq_lifecycle_pipeline.py:89:            parsed = parse_lifecycle_announcement(text)
-trendradar/market_data/neeq_lifecycle_pipeline.py:91:            lifecycle_rows = build_lifecycle_evidence_candidates(
-trendradar/market_data/neeq_lifecycle_pipeline.py:106:            for lifecycle_row in lifecycle_rows:
-trendradar/market_data/neeq_lifecycle_pipeline.py:107:                payload = lifecycle_row.get("payload_json") or {}
-trendradar/market_data/neeq_lifecycle_pipeline.py:111:                lifecycle_row["payload_json"] = payload
-trendradar/market_data/neeq_lifecycle_pipeline.py:112:            # Identity and lifecycle evidence remain separate review queues.
-trendradar/market_data/neeq_lifecycle_pipeline.py:128:            batch_save = storage.save_neeq_lifecycle_candidate_batch(
-trendradar/market_data/neeq_lifecycle_pipeline.py:129:                identity_rows, lifecycle_rows,
-trendradar/market_data/neeq_lifecycle_pipeline.py:132:            lifecycle_saved = int(batch_save["lifecycle_candidates_saved"])
-trendradar/market_data/neeq_lifecycle_pipeline.py:135:            result["lifecycle_candidates_saved"] += lifecycle_saved
-trendradar/market_data/neeq_lifecycle_pipeline.py:147:                "lifecycle_candidate_ids": [row["candidate_id"] for row in lifecycle_rows],
-trendradar/market_data/neeq_lifecycle_review.py:2:"""Review NEEQ identity and lifecycle evidence candidates without promoting formal records."""
-trendradar/market_data/neeq_lifecycle_review.py:19:from trendradar.market_data.neeq_lifecycle_event_aggregator import build_neeq_lifecycle_event_groups
-trendradar/market_data/neeq_lifecycle_review.py:29:    result = {"identity_candidates": [], "lifecycle_candidates": []}
-trendradar/market_data/neeq_lifecycle_review.py:50:    if target in {"all", "lifecycle"}:
-trendradar/market_data/neeq_lifecycle_review.py:51:        lifecycle = storage.list_lifecycle_evidence_candidates(
-trendradar/market_data/neeq_lifecycle_review.py:54:        for row in lifecycle:
-trendradar/market_data/neeq_lifecycle_review.py:69:            result["lifecycle_candidates"].append({
-trendradar/market_data/neeq_lifecycle_review.py:94:    result["event_groups"] = build_neeq_lifecycle_event_groups(result["lifecycle_candidates"])
-trendradar/market_data/neeq_lifecycle_review.py:102:    if target not in {"identity", "lifecycle"}:
-trendradar/market_data/neeq_lifecycle_review.py:103:        raise ValueError("target 必须是 identity 或 lifecycle")
-trendradar/market_data/neeq_lifecycle_review.py:118:        existing = storage.list_lifecycle_evidence_candidates(limit=5000)
-trendradar/market_data/neeq_lifecycle_review.py:122:        storage.review_lifecycle_evidence_candidate(
-trendradar/market_data/neeq_lifecycle_review.py:130:        "formal_lifecycle_writes": 0,
-trendradar/market_data/neeq_lifecycle_review.py:141:    listing.add_argument("--target", choices=("all", "identity", "lifecycle"), default="all")
-trendradar/market_data/neeq_lifecycle_review.py:147:    review.add_argument("--target", choices=("identity", "lifecycle"), required=True)
-trendradar/market_data/neeq_lifecycle_review.py:169:                "formal_lifecycle_writes": 0,
-trendradar/market_data/neeq_lifecycle_review.py:183:                "formal_lifecycle_writes": 0,
-trendradar/market_data/neeq_lifecycle_scanner.py:11:from trendradar.market_data.neeq_lifecycle_collector import is_lifecycle_announcement_title
-trendradar/market_data/neeq_lifecycle_scanner.py:31:    harmful than missed candidates in a lifecycle evidence workflow.
-trendradar/market_data/neeq_lifecycle_scanner.py:57:def lifecycle_records(records: Iterable[dict]) -> list[dict]:
-trendradar/market_data/neeq_lifecycle_scanner.py:58:    """Return lifecycle-title records only; this is a review filter, not a fact."""
-trendradar/market_data/neeq_lifecycle_scanner.py:64:        if not is_lifecycle_announcement_title(title):
-trendradar/market_data/neeq_notice_classifier.py:2:"""Conservative title-based classification for NEEQ lifecycle notices."""
-trendradar/market_data/neeq_notice_classifier.py:8:    """Classify a title as a review hint; never assert a confirmed lifecycle fact."""
-trendradar/market_data/neeq_notice_classifier.py:25:        category = "other_lifecycle_notice"
-trendradar/market_data/neeq_notice_classifier.py:26:        basis = "title_contains_lifecycle_terms"
-trendradar/market_data/neeq_notice_classifier.py:29:        basis = "no_lifecycle_title_marker"
-trendradar/market_data/neeq_notice_coverage_audit.py:72:                "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_notice_coverage_audit.py:89:                "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_notice_coverage_audit.py:132:            "formal_lifecycle_writes": 0,
-trendradar/market_data/neeq_runtime_probe.py:13:from trendradar.market_data.lifecycle_evidence_fetcher import _SameSourceRedirectHandler
-trendradar/market_data/neeq_runtime_probe.py:14:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar/market_data/neeq_runtime_probe.py:74:            "User-Agent": "TrendRadar-LifecycleEvidence/1.0",
-trendradar/market_data/neeq_targeted_result_audit.py:103:                    "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_targeted_result_audit.py:128:            "formal_lifecycle_writes": 0,
-trendradar/market_data/neeq_termination_batch_reconciliation.py:109:                    "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_termination_batch_reconciliation.py:142:                "suspension_date": notice.get("suspension_date"),
-trendradar/market_data/neeq_termination_batch_reconciliation.py:160:                "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_termination_batch_reconciliation.py:175:                    "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_termination_batch_reconciliation.py:199:                "suspension_date": None,
-trendradar/market_data/neeq_termination_batch_reconciliation.py:216:                "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_termination_batch_reconciliation.py:242:            "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_termination_batch_reconciliation.py:300:            "formal_lifecycle_writes": 0,
-trendradar/market_data/neeq_termination_candidate_manifest.py:25:    No database or formal lifecycle records are written.
-trendradar/market_data/neeq_termination_candidate_manifest.py:95:        retained["formal_lifecycle_write_allowed"] = False
-trendradar/market_data/neeq_termination_candidate_manifest.py:141:            "formal_lifecycle_writes": 0,
-trendradar/market_data/neeq_termination_evidence.py:65:            "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_termination_evidence.py:122:        "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_termination_notice_parser.py:329:    # Do not let “决定自/决定于” consume a decision or suspension date
-trendradar/market_data/neeq_termination_notice_parser.py:367:    suspension_match = _first(
-trendradar/market_data/neeq_termination_notice_parser.py:371:    resumption_match = _first(
-trendradar/market_data/neeq_termination_notice_parser.py:439:        "transfer_resumption_date": _date(resumption_match),
-trendradar/market_data/neeq_termination_notice_parser.py:442:        "suspension_date": _date(suspension_match),
-trendradar/market_data/neeq_termination_notice_parser.py:612:                "suspension_date": notice.get("suspension_date"),
-trendradar/market_data/neeq_termination_notice_parser.py:618:                "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_termination_notice_parser.py:641:        "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_termination_notice_parser.py:661:                "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_termination_notice_parser.py:704:            "network_downloads": 0, "database_writes": 0, "formal_lifecycle_writes": 0,
-trendradar/market_data/neeq_termination_promotion.py:27:    storage, *, identity_candidate_id: str, lifecycle_candidate_id: str,
-trendradar/market_data/neeq_termination_promotion.py:32:    if not identity_candidate_id.strip() or not lifecycle_candidate_id.strip():
-trendradar/market_data/neeq_termination_promotion.py:49:        lifecycle = connection.execute(
-trendradar/market_data/neeq_termination_promotion.py:50:            "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/neeq_termination_promotion.py:51:            (lifecycle_candidate_id,),
-trendradar/market_data/neeq_termination_promotion.py:53:        if identity is None or lifecycle is None:
-trendradar/market_data/neeq_termination_promotion.py:55:        identity, lifecycle = dict(identity), dict(lifecycle)
-trendradar/market_data/neeq_termination_promotion.py:56:        if identity["review_status"] != "verified" or lifecycle["review_status"] != "verified":
-trendradar/market_data/neeq_termination_promotion.py:58:        if lifecycle["exchange"] != "NEEQ":
-trendradar/market_data/neeq_termination_promotion.py:61:        if lifecycle["security_code"] != code:
-trendradar/market_data/neeq_termination_promotion.py:65:        payload = _json_object(lifecycle["payload_json"], "payload_json")
-trendradar/market_data/neeq_termination_promotion.py:74:        assessment = assess_neeq_termination_evidence(lifecycle)
-trendradar/market_data/neeq_termination_promotion.py:83:        if not lifecycle["source_url"].startswith("https://"):
-trendradar/market_data/neeq_termination_promotion.py:85:        pdf_hash = str(lifecycle["content_sha256"] or "").lower()
-trendradar/market_data/neeq_termination_promotion.py:96:            f"身份候选={identity_candidate_id};生命周期候选={lifecycle_candidate_id};"
-trendradar/market_data/neeq_termination_promotion.py:101:            "SELECT * FROM security_lifecycle_events WHERE event_id=?", (event_id,)
-trendradar/market_data/neeq_termination_promotion.py:108:                    or existing_event["source_url"] != lifecycle["source_url"]):
-trendradar/market_data/neeq_termination_promotion.py:116:                "formal_issuer_master_writes": 0, "formal_lifecycle_event_writes": 0,
-trendradar/market_data/neeq_termination_promotion.py:139:            """INSERT INTO security_lifecycle_events
-trendradar/market_data/neeq_termination_promotion.py:143:            (event_id, code, effective_date, effective_date, lifecycle["source_title"],
-trendradar/market_data/neeq_termination_promotion.py:144:             lifecycle["source_url"], promotion_notes),
-trendradar/market_data/neeq_termination_promotion.py:149:        "formal_issuer_master_writes": 1, "formal_lifecycle_event_writes": 1,
-trendradar/market_data/neeq_termination_result_pipeline.py:11:from trendradar.market_data.lifecycle_document_text import extract_lifecycle_document_text
-trendradar/market_data/neeq_termination_result_pipeline.py:12:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar/market_data/neeq_termination_result_pipeline.py:30:        "formal_issuer_master_writes": 0, "formal_lifecycle_writes": 0,
-trendradar/market_data/neeq_termination_result_pipeline.py:68:                text = extract_lifecycle_document_text(document)
-trendradar/market_data/neeq_termination_result_pipeline.py:145:                "formal_lifecycle_write_allowed": False,
-trendradar/market_data/neeq_termination_result_pipeline.py:162:            storage.save_lifecycle_evidence_candidates([candidate])
-trendradar/market_data/neeq_termination_result_provider.py:14:from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar/market_data/quote_fetcher.py:196:                    # zero/missing latest price may indicate suspension or a
-trendradar/market_data/runner.py:29:from trendradar.market_data.database_lifecycle import (
-trendradar/market_data/runner.py:30:    MarketDatabaseLifecycle,
-trendradar/market_data/runner.py:210:    """CLI entrypoint with exclusive market database lifecycle locking."""
-trendradar/market_data/runner.py:240:    lifecycle: MarketDatabaseLifecycle | None = None
-trendradar/market_data/runner.py:241:    lifecycle_started = False
-trendradar/market_data/runner.py:246:        lifecycle = MarketDatabaseLifecycle(
-trendradar/market_data/runner.py:251:        start_result = lifecycle.start()
-trendradar/market_data/runner.py:252:        lifecycle_started = True
-trendradar/market_data/runner.py:254:        storage = lifecycle.storage
-trendradar/market_data/runner.py:257:                "Database lifecycle did not provide MarketStorage"
-trendradar/market_data/runner.py:275:                finish_result = lifecycle.finish()
-trendradar/market_data/runner.py:276:                lifecycle_started = False
-trendradar/market_data/runner.py:323:        finish_result = lifecycle.finish()
-trendradar/market_data/runner.py:324:        lifecycle_started = False
-trendradar/market_data/runner.py:380:        if lifecycle is not None and lifecycle_started:
-trendradar/market_data/runner.py:382:                lifecycle.abort()
-trendradar/market_data/storage.py:363:    def _ensure_lifecycle_columns(self, connection: sqlite3.Connection) -> None:
-trendradar/market_data/storage.py:387:            "delisting_method", "lifecycle_notes",
-trendradar/market_data/storage.py:705:                self._ensure_lifecycle_columns(connection)
-trendradar/market_data/storage.py:2319:        from trendradar.market_data.lifecycle_source_registry import (
-trendradar/market_data/storage.py:2341:                    "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/storage.py:2351:                "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/storage.py:2833:                    "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/storage.py:2843:                "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/storage.py:2985:        from trendradar.market_data.lifecycle_source_registry import (
-trendradar/market_data/storage.py:3007:                    "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/storage.py:3017:                "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/storage.py:3183:    def save_security_lifecycle_events(self, events: Iterable[dict]) -> int:
-trendradar/market_data/storage.py:3187:        event_types = {"listing", "trading_suspension", "trading_resumption",
-trendradar/market_data/storage.py:3273:                    """SELECT 1 FROM security_lifecycle_event_evidence
-trendradar/market_data/storage.py:3287:                        FROM security_lifecycle_events WHERE event_id=?""",
-trendradar/market_data/storage.py:3311:                """INSERT INTO security_lifecycle_events
-trendradar/market_data/storage.py:3351:                """INSERT INTO security_lifecycle_event_evidence
-trendradar/market_data/storage.py:3375:    def list_security_lifecycle_events(self, *, security_code: str | None = None,
-trendradar/market_data/storage.py:3397:            self._validate_enum(event_type, {"listing", "trading_suspension", "trading_resumption",
-trendradar/market_data/storage.py:3419:                "SELECT * FROM security_lifecycle_events" + where +
-trendradar/market_data/storage.py:3431:    def list_security_lifecycle_event_evidence(
-trendradar/market_data/storage.py:3459:                "SELECT * FROM security_lifecycle_event_evidence" + where +
-trendradar/market_data/storage.py:3503:            "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/storage.py:3605:        from trendradar.market_data.lifecycle_source_registry import is_allowed_url, list_sources
-trendradar/market_data/storage.py:4029:    def save_lifecycle_evidence_candidates(
-trendradar/market_data/storage.py:4129:                    " FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-trendradar/market_data/storage.py:4141:                    """SELECT 1 FROM security_lifecycle_event_evidence
-trendradar/market_data/storage.py:4175:                """INSERT INTO lifecycle_evidence_candidates
-trendradar/market_data/storage.py:4207:                review_status=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-trendradar/market_data/storage.py:4209:                    OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-trendradar/market_data/storage.py:4211:                    OR lifecycle_evidence_candidates.related_security_code IS NOT excluded.related_security_code
-trendradar/market_data/storage.py:4213:                    OR lifecycle_evidence_candidates.exchange IS NOT excluded.exchange
-trendradar/market_data/storage.py:4215:                    OR lifecycle_evidence_candidates.event_type IS NOT excluded.event_type
-trendradar/market_data/storage.py:4217:                    OR lifecycle_evidence_candidates.action_type IS NOT excluded.action_type
-trendradar/market_data/storage.py:4219:                    OR lifecycle_evidence_candidates.relationship_type IS NOT excluded.relationship_type
-trendradar/market_data/storage.py:4221:                    OR lifecycle_evidence_candidates.event_date IS NOT excluded.event_date
-trendradar/market_data/storage.py:4223:                    OR lifecycle_evidence_candidates.date_status IS NOT excluded.date_status
-trendradar/market_data/storage.py:4225:                    OR lifecycle_evidence_candidates.source_name IS NOT excluded.source_name
-trendradar/market_data/storage.py:4227:                    OR lifecycle_evidence_candidates.source_title IS NOT excluded.source_title
-trendradar/market_data/storage.py:4229:                    OR lifecycle_evidence_candidates.source_url IS NOT excluded.source_url
-trendradar/market_data/storage.py:4231:                    OR lifecycle_evidence_candidates.source_published_at IS NOT excluded.source_published_at
-trendradar/market_data/storage.py:4233:                    OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
-trendradar/market_data/storage.py:4235:                    OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
-trendradar/market_data/storage.py:4237:                    OR lifecycle_evidence_candidates.payload_json IS NOT excluded.payload_json
-trendradar/market_data/storage.py:4239:                    OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
-trendradar/market_data/storage.py:4241:                    THEN 'pending' ELSE lifecycle_evidence_candidates.review_status END,
-trendradar/market_data/storage.py:4243:                reviewer=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-trendradar/market_data/storage.py:4245:                    OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-trendradar/market_data/storage.py:4247:                    OR lifecycle_evidence_candidates.related_security_code IS NOT excluded.related_security_code
-trendradar/market_data/storage.py:4249:                    OR lifecycle_evidence_candidates.exchange IS NOT excluded.exchange
-trendradar/market_data/storage.py:4251:                    OR lifecycle_evidence_candidates.event_type IS NOT excluded.event_type
-trendradar/market_data/storage.py:4253:                    OR lifecycle_evidence_candidates.action_type IS NOT excluded.action_type
-trendradar/market_data/storage.py:4255:                    OR lifecycle_evidence_candidates.relationship_type IS NOT excluded.relationship_type
-trendradar/market_data/storage.py:4257:                    OR lifecycle_evidence_candidates.event_date IS NOT excluded.event_date
-trendradar/market_data/storage.py:4259:                    OR lifecycle_evidence_candidates.date_status IS NOT excluded.date_status
-trendradar/market_data/storage.py:4261:                    OR lifecycle_evidence_candidates.source_name IS NOT excluded.source_name
-trendradar/market_data/storage.py:4263:                    OR lifecycle_evidence_candidates.source_title IS NOT excluded.source_title
-trendradar/market_data/storage.py:4265:                    OR lifecycle_evidence_candidates.source_url IS NOT excluded.source_url
-trendradar/market_data/storage.py:4267:                    OR lifecycle_evidence_candidates.source_published_at IS NOT excluded.source_published_at
-trendradar/market_data/storage.py:4269:                    OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
-trendradar/market_data/storage.py:4271:                    OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
-trendradar/market_data/storage.py:4273:                    OR lifecycle_evidence_candidates.payload_json IS NOT excluded.payload_json
-trendradar/market_data/storage.py:4275:                    OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
-trendradar/market_data/storage.py:4277:                    THEN '' ELSE lifecycle_evidence_candidates.reviewer END,
-trendradar/market_data/storage.py:4279:                reviewed_at=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-trendradar/market_data/storage.py:4281:                    OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-trendradar/market_data/storage.py:4283:                    OR lifecycle_evidence_candidates.related_security_code IS NOT excluded.related_security_code
-trendradar/market_data/storage.py:4285:                    OR lifecycle_evidence_candidates.exchange IS NOT excluded.exchange
-trendradar/market_data/storage.py:4287:                    OR lifecycle_evidence_candidates.event_type IS NOT excluded.event_type
-trendradar/market_data/storage.py:4289:                    OR lifecycle_evidence_candidates.action_type IS NOT excluded.action_type
-trendradar/market_data/storage.py:4291:                    OR lifecycle_evidence_candidates.relationship_type IS NOT excluded.relationship_type
-trendradar/market_data/storage.py:4293:                    OR lifecycle_evidence_candidates.event_date IS NOT excluded.event_date
-trendradar/market_data/storage.py:4295:                    OR lifecycle_evidence_candidates.date_status IS NOT excluded.date_status
-trendradar/market_data/storage.py:4297:                    OR lifecycle_evidence_candidates.source_name IS NOT excluded.source_name
-trendradar/market_data/storage.py:4299:                    OR lifecycle_evidence_candidates.source_title IS NOT excluded.source_title
-trendradar/market_data/storage.py:4301:                    OR lifecycle_evidence_candidates.source_url IS NOT excluded.source_url
-trendradar/market_data/storage.py:4303:                    OR lifecycle_evidence_candidates.source_published_at IS NOT excluded.source_published_at
-trendradar/market_data/storage.py:4305:                    OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
-trendradar/market_data/storage.py:4307:                    OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
-trendradar/market_data/storage.py:4309:                    OR lifecycle_evidence_candidates.payload_json IS NOT excluded.payload_json
-trendradar/market_data/storage.py:4311:                    OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
-trendradar/market_data/storage.py:4313:                    THEN '' ELSE lifecycle_evidence_candidates.reviewed_at END,
-trendradar/market_data/storage.py:4315:                review_notes=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-trendradar/market_data/storage.py:4317:                    OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-trendradar/market_data/storage.py:4319:                    OR lifecycle_evidence_candidates.related_security_code IS NOT excluded.related_security_code
-trendradar/market_data/storage.py:4321:                    OR lifecycle_evidence_candidates.exchange IS NOT excluded.exchange
-trendradar/market_data/storage.py:4323:                    OR lifecycle_evidence_candidates.event_type IS NOT excluded.event_type
-trendradar/market_data/storage.py:4325:                    OR lifecycle_evidence_candidates.action_type IS NOT excluded.action_type
-trendradar/market_data/storage.py:4327:                    OR lifecycle_evidence_candidates.relationship_type IS NOT excluded.relationship_type
-trendradar/market_data/storage.py:4329:                    OR lifecycle_evidence_candidates.event_date IS NOT excluded.event_date
-trendradar/market_data/storage.py:4331:                    OR lifecycle_evidence_candidates.date_status IS NOT excluded.date_status
-trendradar/market_data/storage.py:4333:                    OR lifecycle_evidence_candidates.source_name IS NOT excluded.source_name
-trendradar/market_data/storage.py:4335:                    OR lifecycle_evidence_candidates.source_title IS NOT excluded.source_title
-trendradar/market_data/storage.py:4337:                    OR lifecycle_evidence_candidates.source_url IS NOT excluded.source_url
-trendradar/market_data/storage.py:4339:                    OR lifecycle_evidence_candidates.source_published_at IS NOT excluded.source_published_at
-trendradar/market_data/storage.py:4341:                    OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
-trendradar/market_data/storage.py:4343:                    OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
-trendradar/market_data/storage.py:4345:                    OR lifecycle_evidence_candidates.payload_json IS NOT excluded.payload_json
-trendradar/market_data/storage.py:4347:                    OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
-trendradar/market_data/storage.py:4349:                    THEN '' ELSE lifecycle_evidence_candidates.review_notes END,
-trendradar/market_data/storage.py:4361:    def list_lifecycle_evidence_candidates(
-trendradar/market_data/storage.py:4413:                "SELECT * FROM lifecycle_evidence_candidates" + where +
-trendradar/market_data/storage.py:4427:    def review_lifecycle_evidence_candidate(
-trendradar/market_data/storage.py:4453:                """SELECT 1 FROM security_lifecycle_event_evidence
-trendradar/market_data/storage.py:4479:                """UPDATE lifecycle_evidence_candidates SET review_status=?,reviewer=?,
-trendradar/market_data/storage.py:4605:    def save_neeq_lifecycle_candidate_batch(
-trendradar/market_data/storage.py:4609:        lifecycle_candidates: Iterable[dict],
-trendradar/market_data/storage.py:4617:        lifecycle_rows = list(lifecycle_candidates)
-trendradar/market_data/storage.py:4621:        lifecycle_ids = [str(row.get("candidate_id") or "").strip() for row in lifecycle_rows]
-trendradar/market_data/storage.py:4623:        if any(not value for value in identity_ids + lifecycle_ids):
-trendradar/market_data/storage.py:4637:            lifecycle_saved = self.save_lifecycle_evidence_candidates(
-trendradar/market_data/storage.py:4639:                lifecycle_rows, connection=connection,
-trendradar/market_data/storage.py:4647:                ("lifecycle_evidence_candidates", "candidate_id", lifecycle_ids),
-trendradar/market_data/storage.py:4683:                ("lifecycle_evidence_candidates", "candidate_id", lifecycle_ids),
-trendradar/market_data/storage.py:4715:            "lifecycle_candidates_saved": lifecycle_saved,
-trendradar/market_data/trading_status.py:9:_SUPPORTED_EVENTS = {"suspension", "trading", "resumption"}
-trendradar/market_data/trading_status.py:83:            return result("unknown", "trading_status_unknown")
-trendradar/market_data/trading_status.py:116:                if item.event_type == "suspension"
-trendradar/market_data/trading_status.py:122:            return result("unknown", "trading_status_unknown")
-trendradar/market_data/trading_status.py:171:                    "trading_status_conflict",
-trendradar/market_data/trading_status.py:180:            "trading_status_suspended"
-trendradar/market_data/workflow.py:11:from trendradar.market_data.database_lifecycle import MarketDatabaseLifecycle
-trendradar/market_data/workflow.py:239:    lifecycle: MarketDatabaseLifecycle | None = None
-trendradar/market_data/workflow.py:240:    lifecycle_started = False
-trendradar/market_data/workflow.py:257:        lifecycle = MarketDatabaseLifecycle(
-trendradar/market_data/workflow.py:267:        start_result = lifecycle.start()
-trendradar/market_data/workflow.py:268:        lifecycle_started = True
-trendradar/market_data/workflow.py:269:        storage = lifecycle.storage
-trendradar/market_data/workflow.py:272:            raise RuntimeError("Database lifecycle did not provide MarketStorage")
-trendradar/market_data/workflow.py:471:            finish_result = lifecycle.finish()
-trendradar/market_data/workflow.py:472:            lifecycle_started = False
-trendradar/market_data/workflow.py:488:            # and lifecycle cleanup.
-trendradar/market_data/workflow.py:512:        if lifecycle is not None and lifecycle_started:
-trendradar/market_data/workflow.py:514:                lifecycle.abort()
-trendradar/market_data/workflow.py:521:                lifecycle_started = False
-trendradar/market_data/workflow.py:532:        if lifecycle is not None and lifecycle_started:
-trendradar/market_data/workflow.py:534:                lifecycle.abort()
+===== 7. A股与NEEQ来源是否区分 =====
+trendradar/market_data/lifecycle_source_registry.py:4:from dataclasses import dataclass
+trendradar/market_data/lifecycle_source_registry.py:20:        source_id="sse",
+trendradar/market_data/lifecycle_source_registry.py:22:        base_url="https://www.sse.com.cn/",
+trendradar/market_data/lifecycle_source_registry.py:23:        allowed_hosts=("sse.com.cn", "www.sse.com.cn"),
+trendradar/market_data/lifecycle_source_registry.py:29:        source_id="szse",
+trendradar/market_data/lifecycle_source_registry.py:31:        base_url="https://www.szse.cn/",
+trendradar/market_data/lifecycle_source_registry.py:32:        allowed_hosts=("szse.cn", "www.szse.cn"),
+trendradar/market_data/lifecycle_source_registry.py:47:        source_id="neeq",
+trendradar/market_data/lifecycle_source_registry.py:49:        base_url="https://www.neeq.com.cn/",
+trendradar/market_data/lifecycle_source_registry.py:50:        allowed_hosts=("neeq.com.cn", "www.neeq.com.cn"),
+trendradar/market_data/lifecycle_candidate_builder.py:17:EXCHANGE_BY_SOURCE = {"sse": "SSE", "szse": "SZSE", "neeq": "NEEQ"}
+trendradar/market_data/lifecycle_candidate_builder.py:87:        if document.source_id != "neeq" or not isinstance(announcement_metadata, dict):
+trendradar/market_data/lifecycle_candidate_builder.py:88:            raise ValueError("announcement_metadata 仅允许用于 NEEQ 公告，且必须是 dict")
+trendradar/market_data/lifecycle_candidate_builder.py:99:            raise ValueError("NEEQ 公告元数据缺少有效 companyCd、companyName 或 destFilePath")
+trendradar/market_data/lifecycle_candidate_builder.py:100:        attachment_url = urljoin("https://www.neeq.com.cn/", attachment_path)
+trendradar/market_data/lifecycle_candidate_builder.py:102:            not is_allowed_url("neeq", attachment_url)
+trendradar/market_data/lifecycle_candidate_builder.py:105:            raise ValueError("NEEQ 公告元数据附件路径与当前 PDF 不一致")
+trendradar/market_data/lifecycle_candidate_builder.py:107:            raise ValueError("NEEQ 公告元数据 companyCd 与正文证券代码不一致")
+trendradar/market_data/lifecycle_candidate_builder.py:108:        if not is_allowed_url("neeq", metadata_source_url):
+trendradar/market_data/lifecycle_candidate_builder.py:109:            raise ValueError("NEEQ 公告列表元数据来源 URL 不在官方白名单内")
+trendradar/market_data/lifecycle_candidate_builder.py:111:            raise ValueError("NEEQ 公告列表响应必须提供有效 SHA-256")
+trendradar/market_data/lifecycle_candidate_builder.py:113:            raise ValueError("NEEQ 公告列表元数据必须提供采集时间")
+trendradar/market_data/lifecycle_candidate_builder.py:115:            "exchange": "NEEQ",
+trendradar/market_data/trading_status.py:3:from dataclasses import dataclass
 
 pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
 $
