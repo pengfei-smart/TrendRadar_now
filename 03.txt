@@ -1,1288 +1,1291 @@
-
-pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
-$ echo "========== 1. AKShare dependency =========="
-sed -n '1,55p' pyproject.toml
-
-echo "========== 2. QuoteFetcher =========="
-sed -n '1,280p' trendradar/market_data/quote_fetcher.py
-
-echo "========== 3. Trading Status =========="
-sed -n '1,300p' trendradar/market_data/trading_status.py
-
-echo "========== 4. Lifecycle Parser =========="
-sed -n '1,280p' trendradar/market_data/lifecycle_evidence_parser.py
-
-echo "========== 5. Lifecycle Candidate Builder =========="
-sed -n '1,260p' trendradar/market_data/lifecycle_candidate_builder.py
-
-echo "========== 6. MarketRadar =========="
-grep -n -E "def __init__|def _scan|fetch_quotes|QuoteFetcher|validate_security_master" trendradar/market_data/market_radar.py
-
-echo "========== 7. Schedule Config =========="
-grep -n -E "08:33|14:33|08:00|14:00|schedule|period|analyze" config/config.yaml
-
-echo "========== 8. Scheduler =========="
-sed -n '1,300p' trendradar/core/scheduler.py
-========== 1. AKShare dependency ==========
-[project]
-name = "trendradar"
-version = "6.5.0"
-description = "TrendRadar - 热点新闻聚合与分析工具"
-requires-python = ">=3.10"
-dependencies = [
-    "requests>=2.32.5,<3.0.0",
-    "openpyxl>=3.1.5,<4.0.0",
-    "pytz>=2025.2,<2026.0",
-    "PyYAML>=6.0.3,<7.0.0",
-    "fastmcp>=2.12.0,<2.14.0",
-    "websockets>=13.0,<14.0",
-    "feedparser>=6.0.0,<7.0.0",
-    "boto3>=1.35.0,<2.0.0",
-    "litellm>=1.57.0,<2.0.0",
-    "json-repair>=0.58.3,<1.0.0",
-    "tenacity==8.5.0"
-]
-
-[project.optional-dependencies]
-pdf = ["PyMuPDF>=1.24,<2.0", "pypdf>=7.0.1,<8.0.0"]
-market-data = ["akshare>=1.17.0,<2.0.0"]
-
-[project.scripts]
-trendradar = "trendradar.__main__:main"
-trendradar-mcp = "mcp_server.server:run_server"
-
-[dependency-groups]
-dev = []
-
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-[tool.hatch.build.targets.wheel]
-packages = ["trendradar", "mcp_server"]
-========== 2. QuoteFetcher ==========
-# 本文件负责候选A股批量行情获取、接口返回规范化、来源时间标记及主备行情源降级。
-"""Batch A-share quote providers and a failover facade.
-
-Eastmoney public endpoints are unofficial and do not provide a contractual SLA.
-"""
-
-from __future__ import annotations
-
-import math
-from dataclasses import replace
-from datetime import datetime, timezone
-from typing import Iterable, Mapping, Protocol, Sequence
-
-import requests
-import pytz
-
-from trendradar.market_data.models import QuoteSnapshot, Security
-from trendradar.market_data.security_master import normalize_security_code
-
-
-EASTMONEY_ULIST_URL = "https://push2.eastmoney.com/api/qt/ulist.np/get"
-EASTMONEY_FIELDS = "f2,f3,f4,f5,f6,f8,f10,f12,f13,f14,f15,f16,f17,f18,f124"
-
-
-class QuoteSourceError(RuntimeError):
-    """Raised when a quote source cannot return a valid candidate snapshot."""
-
-
-class QuoteProvider(Protocol):
-    source_name: str
-
-    def fetch_quotes(self, securities: Sequence[Security]) -> Sequence[QuoteSnapshot]: ...
-
-
-def eastmoney_secid(security: Security) -> str:
-    """Build Eastmoney secid for batch ulist requests."""
-    code = normalize_security_code(security.code)
-    if security.exchange == "SH" or code.startswith("6"):
-        return f"1.{code}"
-    # Eastmoney uses market id 0 for Shenzhen and BJ instruments in its quote list.
-    return f"0.{code}"
-
-
-def _parse_number(value: object, *, allow_zero: bool = True) -> float | None:
-    if value is None or value == "" or value == "-" or value == "—":
-        return None
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        return None
-    if parsed != parsed or parsed in (float("inf"), float("-inf")):
-        return None
-    if not allow_zero and parsed == 0:
-        return None
-    return parsed
-
-
-def _is_finite_number(value: object) -> bool:
-    try:
-        return math.isfinite(float(value))
-    except (TypeError, ValueError, OverflowError):
-        return False
-
-
-def _provider_timestamp(value: object) -> tuple[str, str]:
-    """Return a trustworthy provider timestamp and its quality classification."""
-    if value is None or value == "" or value == "-" or value == "—":
-        return "", "missing"
-    parsed = _parse_number(value, allow_zero=False)
-    if parsed is None:
-        return "", "invalid"
-    try:
-        if parsed > 10_000_000_000:
-            parsed /= 1000
-
-        # Allow minor clock skew, but reject provider timestamps
-        # that are more than 120 seconds ahead of local UTC time.
-        if parsed > datetime.now(timezone.utc).timestamp() + 120:
-            return "", "invalid"
-
-        timestamp = datetime.fromtimestamp(
-            parsed, timezone.utc
-        ).astimezone(pytz.timezone("Asia/Shanghai")).isoformat(timespec="seconds")
-        return timestamp, "provider"
-    except (OverflowError, OSError, ValueError):
-        return "", "invalid"
-
-
-def _diff_records(diff: object) -> list[Mapping[str, object]]:
-    if isinstance(diff, list):
-        values = diff
-    elif isinstance(diff, dict):
-        values = list(diff.values())
-    else:
-        raise QuoteSourceError("行情响应data.diff类型不合法")
-    if not all(isinstance(item, dict) for item in values):
-        raise QuoteSourceError("行情响应diff包含非对象记录")
-    return values
-
-
-class EastmoneyBatchQuoteProvider:
-    """Fetch quotes for only the supplied candidate securities in bounded batches.
-
-    This avoids whole-market pagination drift and makes request volume proportional
-    to the event-driven candidate pool, not to all listed A-share securities.
-    """
-
-    source_name = "eastmoney_ulist"
-
-    def __init__(
-        self,
-        session: requests.Session | None = None,
-        batch_size: int = 100,
-        timeout: tuple[float, float] = (5.0, 20.0),
-    ):
-        if batch_size < 1 or batch_size > 500:
-            raise ValueError("batch_size必须在1到500之间")
-        self._owns_session = session is None
-        self.session = session if session is not None else requests.Session()
-        self._closed = False
-        self.batch_size = batch_size
-        self.timeout = timeout
-
-    def close(self) -> None:
-        """关闭由当前 Provider 自己创建的 HTTP Session。"""
-        if self._closed:
-            return
-
-        self._closed = True
-        if self._owns_session:
-            self.session.close()
-
-    def _fetch_batch(self, secids: Sequence[str]) -> list[Mapping[str, object]]:
-        params = {
-            "fltt": "2",
-            "secids": ",".join(secids),
-            "fields": EASTMONEY_FIELDS,
-        }
-        try:
-            response = self.session.get(
-                EASTMONEY_ULIST_URL, params=params, timeout=self.timeout,
-                headers={"User-Agent": "TrendRadar-market-data/1.0"},
-            )
-            response.raise_for_status()
-            payload = response.json()
-        except (requests.RequestException, ValueError) as exc:
-            raise QuoteSourceError(f"东方财富批量行情请求失败: {exc}") from exc
-
-        data = payload.get("data") if isinstance(payload, dict) else None
-        if not isinstance(data, dict) or "diff" not in data:
-            raise QuoteSourceError("东方财富批量行情响应结构异常")
-        return _diff_records(data.get("diff"))
-
-    def fetch_quotes(self, securities: Sequence[Security]) -> Sequence[QuoteSnapshot]:
-        by_code: dict[str, Security] = {}
-        for security in securities:
-            code = normalize_security_code(security.code)
-            if code in by_code:
-                # Duplicate input should not inflate result counts or requests.
-                continue
-            by_code[code] = security
-        if not by_code:
-            return []
-
-        secid_to_code = {eastmoney_secid(item): code for code, item in by_code.items()}
-        secids = list(secid_to_code)
-        collected_at = datetime.now(timezone.utc).astimezone(pytz.timezone("Asia/Shanghai")).isoformat(timespec="seconds")
-        output: list[QuoteSnapshot] = []
-        seen: set[str] = set()
-
-        batch_errors: list[QuoteSourceError] = []
-        for start in range(0, len(secids), self.batch_size):
-            batch = secids[start:start + self.batch_size]
-            try:
-                records = self._fetch_batch(batch)
-            except QuoteSourceError as exc:
-                batch_errors.append(exc)
-                continue
-            for record in records:
-                code_raw = str(record.get("f12", "")).strip()
-                if not code_raw.isdigit():
-                    continue
-                code = normalize_security_code(code_raw)
-                if code not in by_code:
-                    continue
-                if code in seen:
-                    raise QuoteSourceError(f"行情响应重复证券代码: {code}")
-                seen.add(code)
-                price = _parse_number(record.get("f2"), allow_zero=False)
-                change_pct = _parse_number(record.get("f3"))
-                turnover = _parse_number(record.get("f6"))
-                # f10 is volume ratio in the clist endpoint; ulist payloads can
-                # omit it, so leave it unset unless supplied by the provider.
-                volume_ratio = _parse_number(record.get("f10"))
-                if price is None:
-                    # zero/missing latest price may indicate suspension or a
-                    # provider anomaly. It is omitted; callers can flag missing.
-                    continue
-                source_timestamp, timestamp_quality = _provider_timestamp(record.get("f124"))
-                output.append(QuoteSnapshot(
-                    code=code,
-                    timestamp=source_timestamp or collected_at,
-                    source_timestamp=source_timestamp,
-                    collected_at=collected_at,
-                    timestamp_quality=timestamp_quality,
-                    price=price,
-                    change_pct=change_pct,
-                    turnover=turnover,
-                    volume_ratio=volume_ratio,
-                    source=self.source_name,
-                    delayed=True,
-                ))
-
-        if not output:
-            if batch_errors:
-                raise QuoteSourceError("行情批次全部请求失败") from batch_errors[0]
-            raise QuoteSourceError("东方财富批量行情未返回可用候选报价")
-        return output
-
-
-class QuoteFetcher:
-    """Primary/fallback orchestration; a source failure does not crash news collection."""
-
-    def __init__(self, providers: Iterable[QuoteProvider]):
-        self.providers = tuple(providers)
-        if not self.providers:
-            raise ValueError("至少需要配置一个行情provider")
-        self._closed = False
-
-    def close(self) -> None:
-        """关闭当前 QuoteFetcher 持有的 Provider。"""
-        if self._closed:
-            return
-
-        self._closed = True
-        errors = []
-
-        for provider in self.providers:
-            close = getattr(provider, "close", None)
-            if not callable(close):
-                continue
-            try:
-                close()
-            except Exception as exc:
-                errors.append(exc)
-
-        if errors:
-            raise RuntimeError(
-                f"{len(errors)} 个行情 Provider 关闭失败"
-            ) from errors[0]
-
-    def fetch(self, securities: Sequence[Security]) -> tuple[list[QuoteSnapshot], str]:
-        if not securities:
-            return [], "empty_candidate_set"
-
-        requested_by_code: dict[str, Security] = {}
-        for security in securities:
-            code = normalize_security_code(security.code)
-            requested_by_code.setdefault(code, security)
-
-        collected: dict[str, QuoteSnapshot] = {}
-        successful_sources: list[str] = []
-        errors: list[str] = []
-
-        for provider in self.providers:
-            missing_codes = set(requested_by_code) - set(collected)
-            if not missing_codes:
-                break
-            missing_securities = [requested_by_code[code] for code in sorted(missing_codes)]
-            try:
-                quotes = list(provider.fetch_quotes(missing_securities))
-                if not quotes:
-                    raise QuoteSourceError("行情源返回零条候选报价")
-
-                source_quotes: dict[str, QuoteSnapshot] = {}
-                for quote in quotes:
-                    if not isinstance(quote, QuoteSnapshot):
-                        raise QuoteSourceError("行情源返回了非QuoteSnapshot记录")
-                    try:
-                        code = normalize_security_code(quote.code)
-========== 3. Trading Status ==========
-"""Independent intraday trading-status evaluation."""
-
-from dataclasses import dataclass
-from datetime import datetime
-from typing import Any
-
-
-_ALLOWED_LEVELS = {"P0": 0, "P1": 1, "P2": 2}
-_SUPPORTED_EVENTS = {"suspension", "trading", "resumption"}
-
-
-@dataclass(frozen=True)
-class TradingStatusEvidence:
-    security_code: str
-    source: str
-    evidence_level: str
-    event_type: str
-    effective_from: str
-    effective_until: str
-    event_status: str
-    source_published_at: str
-    retrieved_at: str
-    raw_payload: dict[str, Any]
-
-
-@dataclass(frozen=True)
-class TradingStatusResult:
-    security_code: str
-    status: str
-    evaluated_at: str
-    exclusion_reason: str | None = None
-    conflict_detected: bool = False
-    evidence: tuple[TradingStatusEvidence, ...] = ()
-
-
-def _parse_aware_datetime(value: str) -> datetime | None:
-    if not isinstance(value, str) or not value.strip():
-        return None
-    try:
-        parsed = datetime.fromisoformat(value)
-    except (TypeError, ValueError):
-        return None
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        return None
-    return parsed
-
-
-class TradingStatusEvaluator:
-    """Evaluate a security's status at a timezone-aware point in time."""
-
-    def evaluate(
-        self,
-        *,
-        security_code: str,
-        evaluated_at: str,
-        evidences: list[TradingStatusEvidence],
-        listing_status: str = "active",
-    ) -> TradingStatusResult:
-        evaluated = _parse_aware_datetime(evaluated_at)
-        if evaluated is None:
-            raise ValueError("evaluated_at 必须是带时区的 ISO 8601 时间")
-        if not isinstance(security_code, str) or not security_code.strip():
-            raise ValueError("security_code 不能为空")
-        if not isinstance(evidences, (list, tuple)):
-            raise TypeError("evidences 必须是列表或元组")
-
-        def result(status, reason=None, conflict=False, selected=()):
-            return TradingStatusResult(
-                security_code=security_code,
-                status=status,
-                evaluated_at=evaluated_at,
-                exclusion_reason=reason,
-                conflict_detected=conflict,
-                evidence=tuple(selected),
-            )
-
-        if listing_status in {"not_yet_listed", "pending"}:
-            return result("not_yet_listed", "security_not_yet_listed")
-        if listing_status in {"delisted", "terminated"}:
-            return result("delisted", "security_delisted")
-
-        if listing_status != "active":
-            return result("unknown", "trading_status_unknown")
-
-        eligible = []
-
-        for item in evidences:
-            if not isinstance(item, TradingStatusEvidence):
-                raise TypeError("evidences 中的每项必须是 TradingStatusEvidence")
-            if item.security_code != security_code:
-                continue
-            if item.evidence_level not in _ALLOWED_LEVELS:
-                continue
-            if item.event_type not in _SUPPORTED_EVENTS:
-                continue
-            if item.event_status != "active":
-                continue
-
-            published = _parse_aware_datetime(item.source_published_at)
-            if published is None or published > evaluated:
-                continue
-
-            retrieved = _parse_aware_datetime(item.retrieved_at)
-            if retrieved is None or retrieved > evaluated:
-                continue
-
-            start = _parse_aware_datetime(item.effective_from)
-            end = _parse_aware_datetime(item.effective_until)
-            if start is None or end is None or end < start:
-                continue
-            if not (start <= evaluated <= end):
-                continue
-
-            event_result = (
-                "suspended"
-                if item.event_type == "suspension"
-                else "trading"
-            )
-            eligible.append((item, event_result, published, start))
-
-        if not eligible:
-            return result("unknown", "trading_status_unknown")
-
-        best_level = min(
-            _ALLOWED_LEVELS[item.evidence_level]
-            for item, _, _, _ in eligible
-        )
-        highest = [
-            entry
-            for entry in eligible
-            if _ALLOWED_LEVELS[entry[0].evidence_level] == best_level
-        ]
-
-        statuses = {status for _, status, _, _ in highest}
-        selected = tuple(item for item, _, _, _ in highest)
-
-        if len(statuses) != 1:
-            latest_published = max(
-                published for _, _, published, _ in highest
-            )
-            latest_entries = [
-                entry for entry in highest
-                if entry[2] == latest_published
-            ]
-            latest_statuses = {
-                status for _, status, _, _ in latest_entries
-            }
-
-            resolved_status = None
-
-            if len(latest_statuses) == 1:
-                candidate_status = next(iter(latest_statuses))
-                latest_effective_from = max(
-                    start for _, _, _, start in latest_entries
-                )
-                opposite_entries = [
-                    entry for entry in highest
-                    if entry[1] != candidate_status
-                ]
-
-                if opposite_entries and all(
-                    published < latest_published
-                    and start < latest_effective_from
-                    for _, _, published, start in opposite_entries
-                ):
-                    resolved_status = candidate_status
-
-            if resolved_status is None:
-                return result(
-                    "unknown",
-                    "trading_status_conflict",
-                    conflict=True,
-                    selected=selected,
-                )
-
-            status = resolved_status
-        else:
-            status = next(iter(statuses))
-        reason = (
-            "trading_status_suspended"
-            if status == "suspended"
-            else None
-        )
-        return result(status, reason, selected=selected)
-========== 4. Lifecycle Parser ==========
-# 本文件从公告文本中提取证券代码、生命周期事件及带语义标签的日期证据。
-"""Rule-based extraction of lifecycle facts from Chinese exchange announcement text."""
-
-from __future__ import annotations
-
-import re
-from dataclasses import asdict, dataclass
-from datetime import date
-
-
-CODE_RE = re.compile(r"(?<!\d)(\d{6})(?!\d)")
-# PDF 文本层常在数字与年月日单位之间插入空格，日期正则需兼容该格式。
-DATE_PATTERNS = (
-    re.compile(r"(?P<year>20\d{2})\s*年\s*(?P<month>\d{1,2})\s*月\s*(?P<day>\d{1,2})\s*日?"),
-    re.compile(r"(?P<year>20\d{2})\s*[-/.]\s*(?P<month>\d{1,2})\s*[-/.]\s*(?P<day>\d{1,2})"),
-)
-
-EVENT_RULES = (
-    ("delisting", ("终止上市", "终止挂牌", "摘牌", "退市")),
-    ("delisting_decision", ("终止挂牌决定", "终止上市决定", "终止挂牌的决定", "终止上市的决定", "决定终止挂牌", "决定终止上市")),
-    ("delisting_arrangement_period", ("摘牌整理期", "退市整理期")),
-    ("suspension", ("暂停上市", "停牌", "暂停交易")),
-    ("resumption", ("恢复上市", "恢复交易", "复牌")),
-    ("listing", ("首次公开发行", "上市交易", "上市公告书", "正式上市")),
-    ("relisting", ("重新上市",)),
-    ("transfer_to_neeq", ("退市板块", "两网及退市公司", "转入全国股转系统")),
-    ("cash_tender_offer", ("现金选择权", "现金要约收购", "要约收购")),
-    ("reorganization", ("破产重整", "重整计划", "司法重整")),
-    ("merger", ("吸收合并", "合并实施")),
-)
-
-DATE_LABEL_RULES = (
-    ("last_trading_date", ("最后交易日", "最后一个交易日", "终止上市前最后交易日")),
-    ("delisting_date", ("摘牌日", "终止上市日", "终止上市日期")),
-    ("decision_date", ("决定日期", "作出决定之日", "核准日期", "批复日期")),
-    ("effective_date", ("生效日", "实施日", "正式生效")),
-    ("transfer_start_date", ("开始转让日", "转让起始日", "挂牌转让日")),
-    ("announcement_date", ("公告日期", "公告日", "发布日期", "发布于")),
-    ("decision_date", ("收到终止挂牌决定", "收到终止上市决定")),
-    ("review_result_date", ("未提出复核申请", "未提交复核申请", "复核申请")),
-    ("arrangement_start_date", ("进入摘牌整理期", "进入退市整理期")),
-    ("delisting_date", ("终止挂牌", "终止上市", "将于")),
-)
-
-
-@dataclass(frozen=True)
-class DateEvidence:
-    value: str
-    date_type: str
-    date_status: str
-    context: str
-
-
-@dataclass(frozen=True)
-class ParsedLifecycleEvidence:
-    security_codes: tuple[str, ...]
-    event_types: tuple[str, ...]
-    date_evidence: tuple[DateEvidence, ...]
-    matched_terms: tuple[str, ...]
-
-    def to_dict(self) -> dict:
-        return {
-            "security_codes": list(self.security_codes),
-            "event_types": list(self.event_types),
-            "date_evidence": [asdict(item) for item in self.date_evidence],
-            "matched_terms": list(self.matched_terms),
-        }
-
-
-def _normalize_date(match: re.Match) -> str | None:
-    try:
-        parsed = date(
-            int(match.group("year")),
-            int(match.group("month")),
-            int(match.group("day")),
-        )
-    except ValueError:
-        return None
-    return parsed.isoformat()
-
-
-def _date_type(context: str) -> str:
-    before, _, after = context.partition("⟦DATE⟧")
-    # 优先使用当前日期之后的直接语义，避免前文其他日期的标签抢占判断。
-    if "未提出复核申请" in after or "未提交复核申请" in after or "提出复核申请" in after:
-        return "review_result_date"
-    # 日期后紧接指定信息披露平台的公布语义时，应识别为公告日期，
-    # 避免前文“收到终止挂牌决定”污染这条日期。
-    if any(term in after for term in ("指定信息披露平台公布", "指定信息披露平台发布", "公告发布")):
-        return "announcement_date"
-    # NEEQ 券商风险提示常写作“某日系摘牌整理期最后一个交易日”，
-    # 该日期不能被前面的“股票将于”误判为正式终止挂牌日期。
-    # 仅识别“该日期系……最后一个交易日”这种明确回指当前日期的后置表达；
-    # 若后文是“最后交易日为2024-03-08”，标签属于后一个日期，不能污染当前日期。
-    if re.search(r"系.{0,32}最后(?:一个)?交易日", after):
-        return "last_trading_date"
-    if after.startswith(("终止挂牌", "终止上市")):
-        return "delisting_date"
-    if any(term in after for term in ("进入摘牌整理期", "进入退市整理期")):
-        return "arrangement_start_date"
-    if "复牌" in after or "恢复交易" in after:
-        return "resumption_date"
-    if ("决定" in after and ("终止" in after or "挂牌" in after)) or ("收到" in after and "通知书" in after):
-        return "decision_date"
-
-    # 后置语义不足时，再使用当前日期之前最近的明确标签。
-    preceding = []
-    for date_type, terms in DATE_LABEL_RULES:
-        for term in terms:
-            position = before.rfind(term)
-            if position >= 0:
-                preceding.append((position, len(term), date_type))
-    if preceding:
-        return max(preceding)[2]
-    return "unspecified"
-
-
-def _date_context(text: str, start: int, end: int) -> str:
-    # 日期上下文必须限制在相邻日期之间，防止前一日期的标签污染后一日期。
-    all_matches = [
-        match
-        for pattern in DATE_PATTERNS
-        for match in pattern.finditer(text)
-    ]
-    previous_ends = [match.end() for match in all_matches if match.end() <= start]
-    next_starts = [match.start() for match in all_matches if match.start() >= end]
-    before_start = max(max(previous_ends, default=0), start - 64)
-    after_end = min(min(next_starts, default=len(text)), end + 96)
-    before = text[before_start:start]
-    after = text[end:after_end]
-    return f"{before}⟦DATE⟧{after}"
-
-
-def parse_lifecycle_announcement(text: str) -> ParsedLifecycleEvidence:
-    """Extract textual clues only; extracted dates remain unverified legal evidence."""
-    if not isinstance(text, str):
-        raise TypeError("公告文本必须是字符串")
-    if not text.strip():
-        return ParsedLifecycleEvidence((), (), (), ())
-
-    codes = tuple(sorted(set(CODE_RE.findall(text))))
-    events = []
-    terms = []
-    for event_type, keywords in EVENT_RULES:
-        hits = [keyword for keyword in keywords if keyword in text]
-        if hits:
-            events.append(event_type)
-            terms.extend(hits)
-
-    date_items = []
-    seen = set()
-    for pattern in DATE_PATTERNS:
-        for match in pattern.finditer(text):
-            value = _normalize_date(match)
-            if not value:
-                continue
-            context = _date_context(text, match.start(), match.end())
-            date_type = _date_type(context)
-            key = (value, date_type)
-            if key in seen:
-                continue
-            seen.add(key)
-            date_items.append(DateEvidence(
-                value=value,
-                date_type=date_type,
-                date_status="unknown",
-                context=context.strip(),
-            ))
-
-    return ParsedLifecycleEvidence(
-        security_codes=codes,
-        event_types=tuple(events),
-        date_evidence=tuple(sorted(date_items, key=lambda item: (item.value, item.date_type))),
-        matched_terms=tuple(dict.fromkeys(terms)),
-    )
-
-
-def extract_security_codes(text: str) -> tuple[str, ...]:
-    """Convenience helper returning distinct six-digit codes in source order."""
-    if not isinstance(text, str):
-        raise TypeError("公告文本必须是字符串")
-    return tuple(dict.fromkeys(CODE_RE.findall(text)))
-========== 5. Lifecycle Candidate Builder ==========
-# 本文件将官方公告抓取结果与解析证据转换为待人工审核的生命周期候选记录。
-"""Build review-only lifecycle evidence candidate rows from fetched documents."""
-
-from __future__ import annotations
-
-import hashlib
-import json
-from datetime import datetime, timezone
-from typing import Iterable
-from urllib.parse import urljoin, urlsplit
-
-from trendradar.market_data.lifecycle_evidence_fetcher import FetchedDocument
-from trendradar.market_data.lifecycle_evidence_parser import ParsedLifecycleEvidence
-from trendradar.market_data.lifecycle_source_registry import get_source, is_allowed_url
-
-
-EXCHANGE_BY_SOURCE = {"sse": "SSE", "szse": "SZSE", "neeq": "NEEQ"}
-CORPORATE_ACTION_TYPES = {
-    "cash_tender_offer": "cash_tender_offer",
-    "reorganization": "reorganization",
-    "merger": "merger",
-    "relisting": "delisted_then_relisted",
-}
-RELATIONSHIP_TYPES = {
-    "merger_into", "spin_off", "restructuring_successor", "other",
-}
-
-
-def _candidate_id(
-    source_id: str,
-    source_url: str,
-    candidate_kind: str,
-    security_code: str,
-    related_security_code: str,
-    event_type: str,
-    action_type: str,
-    relationship_type: str,
-) -> str:
-    identity = "|".join((
-        source_id, source_url, candidate_kind,
-        security_code, related_security_code,
-        event_type, action_type, relationship_type,
-    ))
-    digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:32]
-    return f"life-{digest}"
-
-
-def build_lifecycle_evidence_candidates(
-    document: FetchedDocument,
-    parsed: ParsedLifecycleEvidence,
-    *,
-    source_title: str,
-    source_published_at: str = "",
-    retrieved_at: str | None = None,
-    relationship_hints: Iterable[dict] = (),
-    announcement_metadata: dict | None = None,
-    source_text: str | None = None,
-) -> list[dict]:
-    """Build pending review rows; relationship direction must be supplied explicitly.
-
-    The parser deliberately does not infer successor direction from code order.
-    Optional relationship_hints are therefore caller-supplied evidence proposals,
-    never inferred from the sorted security-code list.
-    """
-    if not isinstance(document, FetchedDocument):
-        raise TypeError("document 必须是 FetchedDocument")
-    if not isinstance(parsed, ParsedLifecycleEvidence):
-        raise TypeError("parsed 必须是 ParsedLifecycleEvidence")
-    if not source_title or not source_title.strip():
-        raise ValueError("source_title 不能为空")
-
-    source = get_source(document.source_id)
-    if (
-        document.status_code != 200
-        or not is_allowed_url(document.source_id, document.requested_url)
-        or not is_allowed_url(document.source_id, document.final_url)
-    ):
-        raise ValueError("只有成功获取且请求/最终URL均在官方白名单内的文档才能构建候选")
-
-    actual_hash = hashlib.sha256(document.body).hexdigest()
-    if actual_hash != document.content_sha256:
-        raise ValueError("FetchedDocument 的 content_sha256 与原文不一致")
-
-    retrieved = retrieved_at or datetime.now(timezone.utc).isoformat()
-    issuer_identity_hint = None
-    if announcement_metadata is not None:
-        if document.source_id != "neeq" or not isinstance(announcement_metadata, dict):
-            raise ValueError("announcement_metadata 仅允许用于 NEEQ 公告，且必须是 dict")
-        record = announcement_metadata.get("record")
-        if not isinstance(record, dict):
-            raise ValueError("announcement_metadata.record 必须是公告列表原始记录")
-        company_code = str(record.get("companyCd") or "").strip()
-        company_name = str(record.get("companyName") or "").strip()
-        attachment_path = str(record.get("destFilePath") or "").strip()
-        metadata_source_url = str(announcement_metadata.get("source_url") or "").strip()
-        metadata_hash = str(announcement_metadata.get("response_sha256") or "").lower().strip()
-        metadata_retrieved_at = str(announcement_metadata.get("retrieved_at") or "").strip()
-        if not (len(company_code) == 6 and company_code.isdigit() and company_name and attachment_path):
-            raise ValueError("NEEQ 公告元数据缺少有效 companyCd、companyName 或 destFilePath")
-        attachment_url = urljoin("https://www.neeq.com.cn/", attachment_path)
-        if (
-            not is_allowed_url("neeq", attachment_url)
-            or urlsplit(attachment_url).path != urlsplit(document.final_url).path
-        ):
-            raise ValueError("NEEQ 公告元数据附件路径与当前 PDF 不一致")
-        if parsed.security_codes and company_code not in parsed.security_codes:
-            raise ValueError("NEEQ 公告元数据 companyCd 与正文证券代码不一致")
-        if not is_allowed_url("neeq", metadata_source_url):
-            raise ValueError("NEEQ 公告列表元数据来源 URL 不在官方白名单内")
-        if len(metadata_hash) != 64 or any(ch not in "0123456789abcdef" for ch in metadata_hash):
-            raise ValueError("NEEQ 公告列表响应必须提供有效 SHA-256")
-        if not metadata_retrieved_at:
-            raise ValueError("NEEQ 公告列表元数据必须提供采集时间")
-        issuer_identity_hint = {
-            "exchange": "NEEQ",
-            "issuer_code": company_code,
-            "issuer_name": company_name,
-            "identity_resolution_status": "metadata_linked_pending_review",
-            "match_method": "exact_attachment_path",
-            "announcement_title": str(record.get("disclosureTitle") or ""),
-            "publish_date": str(record.get("publishDate") or ""),
-            "attachment_url": attachment_url,
-            "metadata_source_url": metadata_source_url,
-            "metadata_response_sha256": metadata_hash,
-            "metadata_retrieved_at": metadata_retrieved_at,
-            "review_required": True,
-        }
-    exchange = EXCHANGE_BY_SOURCE.get(document.source_id, "")
-    if source_text is not None and not isinstance(source_text, str):
-        raise TypeError("source_text 必须是字符串或 None")
-    # PDF/HTML 等必须使用已提取的可读正文；原始 document.body 仅作兼容性回退。
-    decoded_text = source_text if source_text is not None else document.body.decode("utf-8", errors="replace")
-    candidates: list[dict] = []
-
-    def append_candidate(
-        *,
-        candidate_kind: str,
-        security_code: str,
-        related_security_code: str = "",
-        event_type: str = "",
-        action_type: str = "",
-        relationship_type: str = "",
-        event_date: str = "",
-        date_status: str = "unknown",
-        context: str = "",
-        extra_payload: dict | None = None,
-    ) -> None:
-        payload = {
-            "requested_url": document.requested_url,
-            "final_url": document.final_url,
-            "status_code": document.status_code,
-            "content_type": document.content_type,
-            "parsed_evidence": parsed.to_dict(),
-            "relationship_direction_inferred": False,
-        }
-        if extra_payload:
-            payload.update(extra_payload)
-        if issuer_identity_hint:
-            payload["issuer_identity_hint"] = issuer_identity_hint
-        candidates.append({
-            "candidate_id": _candidate_id(
-                document.source_id, document.final_url,
-                candidate_kind, security_code, related_security_code,
-                event_type, action_type,
-                relationship_type,
-            ),
-            "candidate_kind": candidate_kind,
-            "security_code": security_code,
-            "related_security_code": related_security_code,
-            "exchange": exchange,
-            "event_type": event_type,
-            "action_type": action_type,
-            "relationship_type": relationship_type,
-            "event_date": event_date,
-            "date_status": date_status,
-            "source_name": source.name,
-            "source_title": source_title.strip(),
-            "source_url": document.final_url,
-            "source_published_at": source_published_at,
-            "retrieved_at": retrieved,
-            "content_sha256": document.content_sha256,
-            "evidence_excerpt": context[:1200] or decoded_text[:1200],
-            "payload_json": payload,
-            "evidence_grade": "official",
-        })
-
-    # 解析器尚未建立事件与日期之间的句法依存关系；仅在事件和日期都唯一时关联，
-    # 否则把日期证据保留在 payload 中，不冒险把公告日/最后交易日错配到事件。
-    associated_date = (
-        parsed.date_evidence[0]
-        if len(parsed.event_types) == 1 and len(parsed.date_evidence) == 1
-        else None
-    )
-    for code in parsed.security_codes:
-        for event_type in parsed.event_types:
-            if event_type in CORPORATE_ACTION_TYPES:
-                append_candidate(
-                    candidate_kind="corporate_action",
-                    security_code=code,
-                    event_type=event_type,
-                    action_type=CORPORATE_ACTION_TYPES[event_type],
-                    event_date=associated_date.value if associated_date else "",
-                    date_status=associated_date.date_status if associated_date else "unknown",
-                    context=associated_date.context if associated_date else "",
-                )
-            else:
-                append_candidate(
-                    candidate_kind="event",
-                    security_code=code,
-                    event_type=event_type,
-                    event_date=associated_date.value if associated_date else "",
-                    date_status=associated_date.date_status if associated_date else "unknown",
-                    context=associated_date.context if associated_date else "",
-                )
-
-    # 公告正文未出现六位代码时，仍保留事件线索；证券身份留待后续人工匹配。
-    if not parsed.security_codes:
-        for event_type in parsed.event_types:
-            if event_type in CORPORATE_ACTION_TYPES:
-                append_candidate(
-                    candidate_kind="corporate_action",
-                    security_code="",
-                    event_type=event_type,
-                    action_type=CORPORATE_ACTION_TYPES[event_type],
-                    extra_payload={
-                        "identity_resolution_status": (
-                            "metadata_linked_pending_review" if issuer_identity_hint else "unresolved"
-                        ),
-                        "identity_resolution_reason": (
-                            "official_announcement_metadata_linked_by_attachment_path"
-                            if issuer_identity_hint else "security_code_not_found_in_document"
-                        ),
-                    },
-                )
-            else:
-                append_candidate(
-                    candidate_kind="event",
-                    security_code="",
-                    event_type=event_type,
-                    extra_payload={
-                        "identity_resolution_status": (
-                            "metadata_linked_pending_review" if issuer_identity_hint else "unresolved"
-                        ),
-                        "identity_resolution_reason": (
-                            "official_announcement_metadata_linked_by_attachment_path"
-                            if issuer_identity_hint else "security_code_not_found_in_document"
-                        ),
-                    },
-                )
-
-    for hint in relationship_hints:
-        if not isinstance(hint, dict):
-            raise TypeError("relationship_hints 的每项必须是 dict")
-        security_code = str(hint.get("security_code") or "").strip()
-        related_code = str(hint.get("related_security_code") or "").strip()
-        relationship_type = str(hint.get("relationship_type") or "").strip()
-        if security_code not in parsed.security_codes or related_code not in parsed.security_codes:
-            raise ValueError("关系候选中的证券代码必须同时出现在解析证据中")
-        if security_code == related_code or relationship_type not in RELATIONSHIP_TYPES:
-            raise ValueError("关系候选证券代码或 relationship_type 无效")
-========== 6. MarketRadar ==========
-14:from trendradar.market_data.quote_fetcher import QuoteFetcher
-18:from trendradar.market_data.security_master import validate_security_master
-27:    def __init__(self, quote_fetcher: QuoteFetcher, max_candidates: int = 100,
-40:    def _scan(self, events: Sequence[MarketEvent], securities: Mapping[str, Security],
-56:            for security in validate_security_master(securities.values())
-99:        # QuoteFetcher facade returns (quotes, source); accept list-only providers
-========== 7. Schedule Config ==========
-42:schedule:
-183:# 3) 如果你开了 schedule，这里的 mode 只是默认值，会被 timeline 时段覆盖
-197:  mode: "incremental"                 # 报告模式（开启 schedule 后作为默认值，会被 timeline 时段覆盖）
-531:                                        # 开启 schedule 后此项仍为总开关：false=永远不分析，true=由调度控制
-========== 8. Scheduler ==========
-# coding=utf-8
-"""
-时间线调度器
-
-统一的时间线调度系统，替代分散的 push_window / analysis_window 逻辑。
-基于 periods + day_plans + week_map 模型实现灵活的时间段调度。
-"""
-
-import copy
-import re
-from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional
-
-from datetime import datetime
-
-
-@dataclass
-class ResolvedSchedule:
-    """当前时间解析后的调度结果"""
-    period_key: Optional[str]       # 命中的 period key，None=默认配置
-    period_name: Optional[str]      # 命中的展示名称
-    day_plan: str                   # 当前日计划
-    collect: bool
-    analyze: bool
-    push: bool
-    report_mode: str
-    ai_mode: str
-    once_analyze: bool
-    once_push: bool
-    frequency_file: Optional[str] = None  # 频率词文件路径，None=使用默认
-    filter_method: Optional[str] = None   # 筛选策略: "keyword"|"ai"，None=使用全局配置
-    interests_file: Optional[str] = None  # AI 筛选兴趣文件，None=使用默认
-
-
-class Scheduler:
-    """
-    时间线调度器
-
-    根据 timeline 配置（periods + day_plans + week_map）解析当前时间应执行的行为。
-    支持：
-    - 预设模板 + 自定义模式
-    - 跨日时间段（如 22:00-07:00）
-    - 每天 / 每周差异化配置
-    - once 执行去重（analyze / push 独立维度）
-    - 冲突策略（error_on_overlap / last_wins）
-    """
-
-    def __init__(
-        self,
-        schedule_config: Dict[str, Any],
-        timeline_data: Dict[str, Any],
-        storage_backend: Any,
-        get_time_func: Callable[[], datetime],
-        fallback_report_mode: str = "current",
-    ):
-        """
-        初始化调度器
-
-        Args:
-            schedule_config: config.yaml 中的 schedule 段（含 preset 等）
-            timeline_data: timeline.yaml 的完整数据
-            storage_backend: 存储后端（用于 once 去重记录）
-            get_time_func: 获取当前时间的函数（应使用配置的时区）
-            fallback_report_mode: 调度未启用时回退使用的 report_mode（来自 config.yaml 的 report.mode）
-        """
-        self.schedule_config = schedule_config
-        self.storage = storage_backend
-        self.get_time = get_time_func
-        self.enabled = schedule_config.get("enabled", True)
-        self.fallback_report_mode = fallback_report_mode
-
-        # 加载并构建最终 timeline
-        self.timeline = self._build_timeline(schedule_config, timeline_data)
-        if self.enabled:
-            self._validate_timeline(self.timeline)
-
-    def _build_timeline(
-        self,
-        schedule_config: Dict[str, Any],
-        timeline_data: Dict[str, Any],
-    ) -> Dict[str, Any]:
-        """从 preset 或 custom 构建 timeline"""
-        preset = schedule_config.get("preset", "always_on")
-
-        if preset == "custom":
-            timeline = copy.deepcopy(timeline_data.get("custom", {}))
-        else:
-            presets = timeline_data.get("presets", {})
-            if preset not in presets:
-                raise ValueError(
-                    f"未知的预设模板: '{preset}'，可选值: "
-                    f"{', '.join(presets.keys())}, custom"
-                )
-            timeline = copy.deepcopy(presets[preset])
-
-        # 确保 periods 是 dict（可能为空 {}）
-        if timeline.get("periods") is None:
-            timeline["periods"] = {}
-
-        return timeline
-
-
-    def is_ai_allowed_now(self) -> bool:
-        """
-        无日志地检查当前 Timeline 是否允许 AI 请求。
-
-        注意：
-        1. Schedule 禁用时始终拒绝 AI 请求。
-        2. 使用 Scheduler 当前 Timeline 作为唯一规则来源。
-        3. 每次调用都重新获取当前时间，不缓存授权结果。
-        4. 不执行 once 去重，也不修改调度状态。
-        """
-        if not self.enabled:
-            return False
-
-        now = self.get_time()
-        weekday = now.isoweekday()
-        now_hhmm = now.strftime("%H:%M")
-
-        day_plan_key = self.timeline["week_map"].get(weekday)
-        if day_plan_key is None:
-            return False
-
-        day_plan = self.timeline["day_plans"].get(day_plan_key)
-        if day_plan is None:
-            return False
-
-        # 复用现有 Timeline 时间段匹配规则。
-        # 不调用 _find_active_period，避免 last_wins 策略产生调度日志。
-        candidates = []
-
-        for idx, key in enumerate(day_plan.get("periods", [])):
-            period = self.timeline["periods"].get(key)
-            if period is None:
-                continue
-
-            if self._in_range(now_hhmm, period["start"], period["end"]):
-                candidates.append((idx, key))
-
-        if not candidates:
-            period_key = None
-        elif len(candidates) == 1:
-            period_key = candidates[0][1]
-        else:
-            policy = self.timeline.get("overlap", {}).get(
-                "policy", "error_on_overlap"
-            )
-
-            if policy == "error_on_overlap":
-                raise ValueError(
-                    f"检测到时间段重叠冲突: "
-                    f"{', '.join(item[1] for item in candidates)} "
-                    f"在 {now_hhmm} 重叠"
-                )
-
-            period_key = candidates[-1][1]
-
-        merged = self._merge_with_default(period_key)
-        return bool(merged.get("analyze", False))
-
-    def resolve(self) -> ResolvedSchedule:
-        """
-        解析当前时间对应的调度配置
-
-        Returns:
-            ResolvedSchedule 包含当前应执行的行为
-        """
-        if not self.enabled:
-            # 调度未启用时返回默认的全功能配置，report_mode 回退使用 config.yaml 的 report.mode
-            return ResolvedSchedule(
-                period_key=None,
-                period_name=None,
-                day_plan="disabled",
-                collect=True,
-                analyze=True,
-                push=True,
-                report_mode=self.fallback_report_mode,
-                ai_mode="follow_report",
-                once_analyze=False,
-                once_push=False,
-            )
-
-        now = self.get_time()
-        weekday = now.isoweekday()  # 1=周一 ... 7=周日
-        now_hhmm = now.strftime("%H:%M")
-
-        # 查找当天的日计划
-        day_plan_key = self.timeline["week_map"].get(weekday)
-        if day_plan_key is None:
-            raise ValueError(f"week_map 缺少星期映射: {weekday}")
-
-        day_plan = self.timeline["day_plans"].get(day_plan_key)
-        if day_plan is None:
-            raise ValueError(f"week_map[{weekday}] 引用了不存在的 day_plan: {day_plan_key}")
-
-        # 查找当前活跃的时间段
-        period_key = self._find_active_period(now_hhmm, day_plan)
-
-        # 合并默认配置和时间段配置
-        merged = self._merge_with_default(period_key)
-
-        # 打印调度日志
-        weekday_names = {1: "一", 2: "二", 3: "三", 4: "四", 5: "五", 6: "六", 7: "日"}
-        period_display = "默认配置（未命中任何时间段）"
-        if period_key:
-            period_cfg = self.timeline["periods"][period_key]
-            period_name = period_cfg.get("name", period_key)
-            start = period_cfg.get("start", "?")
-            end = period_cfg.get("end", "?")
-            period_display = f"{period_name} ({start}-{end})"
-
-        print(f"[调度] 星期{weekday_names.get(weekday, '?')}，日计划: {day_plan_key}")
-        print(f"[调度] 当前时间段: {period_display}")
-
-        resolved = ResolvedSchedule(
-            period_key=period_key,
-            period_name=(
-                self.timeline["periods"][period_key].get("name")
-                if period_key
-                else None
-            ),
-            day_plan=day_plan_key,
-            collect=merged.get("collect", True),
-            analyze=merged.get("analyze", False),
-            push=merged.get("push", False),
-            report_mode=merged.get("report_mode", "current"),
-            ai_mode=self._resolve_ai_mode(merged),
-            once_analyze=merged.get("once", {}).get("analyze", False),
-            once_push=merged.get("once", {}).get("push", False),
-            frequency_file=merged.get("frequency_file"),
-            filter_method=merged.get("filter_method"),
-            interests_file=merged.get("interests_file"),
-        )
-
-        # 打印行为摘要
-        actions = []
-        if resolved.collect:
-            actions.append("采集")
-        if resolved.analyze:
-            actions.append(f"分析(AI:{resolved.ai_mode})")
-        if resolved.push:
-            actions.append(f"推送(模式:{resolved.report_mode})")
-        print(f"[调度] 行为: {', '.join(actions) if actions else '无'}")
-        if resolved.frequency_file:
-            print(f"[调度] 频率词文件: {resolved.frequency_file}")
-
-        return resolved
-
-    def _find_active_period(
-        self, now_hhmm: str, day_plan: Dict[str, Any]
-    ) -> Optional[str]:
-        """
-        查找当前时间命中的活跃时间段
-
-        Args:
-            now_hhmm: 当前时间 HH:MM
-            day_plan: 日计划配置
-
-        Returns:
-            命中的 period key，或 None
-        """
-        candidates = []
-        for idx, key in enumerate(day_plan.get("periods", [])):
-            period = self.timeline["periods"].get(key)
-            if period is None:
-                continue
-            if self._in_range(now_hhmm, period["start"], period["end"]):
-                candidates.append((idx, key))
-
-        if not candidates:
-            return None
-
-        # 检查冲突
-        if len(candidates) > 1:
-            policy = self.timeline.get("overlap", {}).get("policy", "error_on_overlap")
-            conflicting = [c[1] for c in candidates]
-
-            if policy == "error_on_overlap":
-                raise ValueError(
-                    f"检测到时间段重叠冲突: {', '.join(conflicting)} 在 {now_hhmm} 重叠。"
-                    f"请调整时间段配置，或将 overlap.policy 设为 'last_wins'"
-                )
-
-            # last_wins：输出重叠警告，列表中后面的优先
-            print(
-                f"[调度] 检测到时间段重叠: {', '.join(conflicting)} 在 {now_hhmm} 重叠"
-            )
-            winner = candidates[-1]
-            print(f"[调度] 冲突策略: last_wins，生效时间段: {winner[1]}")
-            return winner[1]
-
-        return candidates[0][1]
-
-    @staticmethod
-    def _in_range(now_hhmm: str, start: str, end: str) -> bool:
-        """
-        检查时间是否在范围内（支持跨日）
-
-        Args:
-            now_hhmm: 当前时间 HH:MM
-
-pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
-$
+**关于14:33：盘中状态核验**  ，这个我只想在启动的时候获取当前状态，因为这是在将近尾盘的时间，过了14:33更新的数据没有同步也没事
+
+
+\
+pengfei@LAPTOP-97KRK4BC MINGW64 \~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)\
+$ echo "========== 1. AKShare dependency =========="\
+sed -n '1,55p' pyproject.toml\
+\
+echo "========== 2. QuoteFetcher =========="\
+sed -n '1,280p' trendradar/market_data/quote_fetcher.py\
+\
+echo "========== 3. Trading Status =========="\
+sed -n '1,300p' trendradar/market_data/trading_status.py\
+\
+echo "========== 4. Lifecycle Parser =========="\
+sed -n '1,280p' trendradar/market_data/lifecycle_evidence_parser.py\
+\
+echo "========== 5. Lifecycle Candidate Builder =========="\
+sed -n '1,260p' trendradar/market_data/lifecycle_candidate_builder.py\
+\
+echo "========== 6. MarketRadar =========="\
+grep -n -E "def \_\_init\_\_|def \_scan|fetch_quotes|QuoteFetcher|validate_security_master" trendradar/market_data/market_radar.py\
+\
+echo "========== 7. Schedule Config =========="\
+grep -n -E "08:33|14:33|08:00|14:00|schedule|period|analyze" config/config.yaml\
+\
+echo "========== 8. Scheduler =========="\
+sed -n '1,300p' trendradar/core/scheduler.py\
+\========== 1. AKShare dependency ==========\
+[project]\
+name = "trendradar"\
+version = "6.5.0"\
+description = "TrendRadar - 热点新闻聚合与分析工具"\
+requires-python = ">=3.10"\
+dependencies = [\
+&#x20;   "requests>=2.32.5,<3.0.0",\
+&#x20;   "openpyxl>=3.1.5,<4.0.0",\
+&#x20;   "pytz>=2025.2,<2026.0",\
+&#x20;   "PyYAML>=6.0.3,<7.0.0",\
+&#x20;   "fastmcp>=2.12.0,<2.14.0",\
+&#x20;   "websockets>=13.0,<14.0",\
+&#x20;   "feedparser>=6.0.0,<7.0.0",\
+&#x20;   "boto3>=1.35.0,<2.0.0",\
+&#x20;   "litellm>=1.57.0,<2.0.0",\
+&#x20;   "json-repair>=0.58.3,<1.0.0",\
+&#x20;   "tenacity==8.5.0"\
+]\
+\
+[project.optional-dependencies]\
+pdf = ["PyMuPDF>=1.24,<2.0", "pypdf>=7.0.1,<8.0.0"]\
+market-data = ["akshare>=1.17.0,<2.0.0"]\
+\
+[project.scripts]\
+trendradar = "trendradar.\_\_main\_\_:main"\
+trendradar-mcp = "mcp_server.server:run_server"\
+\
+[dependency-groups]\
+dev = []\
+\
+[build-system]\
+requires = ["hatchling"]\
+build-backend = "hatchling.build"\
+\
+[tool.hatch.build.targets.wheel]\
+packages = ["trendradar", "mcp_server"]\
+\========== 2. QuoteFetcher ==========\
+\# 本文件负责候选A股批量行情获取、接口返回规范化、来源时间标记及主备行情源降级。\
+"""Batch A-share quote providers and a failover facade.\
+\
+Eastmoney public endpoints are unofficial and do not provide a contractual SLA.\
+"""\
+\
+from \_\_future\_\_ import annotations\
+\
+import math\
+from dataclasses import replace\
+from datetime import datetime, timezone\
+from typing import Iterable, Mapping, Protocol, Sequence\
+\
+import requests\
+import pytz\
+\
+from trendradar.market_data.models import QuoteSnapshot, Security\
+from trendradar.market_data.security_master import normalize_security_code\
+\
+\
+EASTMONEY_ULIST_URL = "https\://push2.eastmoney.com/api/qt/ulist.np/get"\
+EASTMONEY_FIELDS = "f2,f3,f4,f5,f6,f8,f10,f12,f13,f14,f15,f16,f17,f18,f124"\
+\
+\
+class QuoteSourceError(RuntimeError):\
+&#x20;   """Raised when a quote source cannot return a valid candidate snapshot."""\
+\
+\
+class QuoteProvider(Protocol):\
+&#x20;   source_name: str\
+\
+&#x20;   def fetch_quotes(self, securities: Sequence[Security]) -> Sequence[QuoteSnapshot]\: ...\
+\
+\
+def eastmoney_secid(security: Security) -> str:\
+&#x20;   """Build Eastmoney secid for batch ulist requests."""\
+&#x20;   code = normalize_security_code(security.code)\
+&#x20;   if security.exchange == "SH" or code.startswith("6"):\
+&#x20;       return f"1.{code}"\
+&#x20;   \# Eastmoney uses market id 0 for Shenzhen and BJ instruments in its quote list.\
+&#x20;   return f"0.{code}"\
+\
+\
+def \_parse_number(value: object, \*, allow_zero: bool = True) -> float | None:\
+&#x20;   if value is None or value == "" or value == "-" or value == "—":\
+&#x20;       return None\
+&#x20;   try:\
+&#x20;       parsed = float(value)\
+&#x20;   except (TypeError, ValueError):\
+&#x20;       return None\
+&#x20;   if parsed != parsed or parsed in (float("inf"), float("-inf")):\
+&#x20;       return None\
+&#x20;   if not allow_zero and parsed == 0:\
+&#x20;       return None\
+&#x20;   return parsed\
+\
+\
+def \_is_finite_number(value: object) -> bool:\
+&#x20;   try:\
+&#x20;       return math.isfinite(float(value))\
+&#x20;   except (TypeError, ValueError, OverflowError):\
+&#x20;       return False\
+\
+\
+def \_provider_timestamp(value: object) -> tuple[str, str]\:\
+&#x20;   """Return a trustworthy provider timestamp and its quality classification."""\
+&#x20;   if value is None or value == "" or value == "-" or value == "—":\
+&#x20;       return "", "missing"\
+&#x20;   parsed = \_parse_number(value, allow_zero=False)\
+&#x20;   if parsed is None:\
+&#x20;       return "", "invalid"\
+&#x20;   try:\
+&#x20;       if parsed > 10_000_000_000:\
+&#x20;           parsed /= 1000\
+\
+&#x20;       \# Allow minor clock skew, but reject provider timestamps\
+&#x20;       \# that are more than 120 seconds ahead of local UTC time.\
+&#x20;       if parsed > datetime.now(timezone.utc).timestamp() + 120:\
+&#x20;           return "", "invalid"\
+\
+&#x20;       timestamp = datetime.fromtimestamp(\
+&#x20;           parsed, timezone.utc\
+&#x20;       ).astimezone(pytz.timezone("Asia/Shanghai")).isoformat(timespec="seconds")\
+&#x20;       return timestamp, "provider"\
+&#x20;   except (OverflowError, OSError, ValueError):\
+&#x20;       return "", "invalid"\
+\
+\
+def \_diff_records(diff: object) -> list[Mapping[str, object]]\:\
+&#x20;   if isinstance(diff, list):\
+&#x20;       values = diff\
+&#x20;   elif isinstance(diff, dict):\
+&#x20;       values = list(diff.values())\
+&#x20;   else:\
+&#x20;       raise QuoteSourceError("行情响应data.diff类型不合法")\
+&#x20;   if not all(isinstance(item, dict) for item in values):\
+&#x20;       raise QuoteSourceError("行情响应diff包含非对象记录")\
+&#x20;   return values\
+\
+\
+class EastmoneyBatchQuoteProvider:\
+&#x20;   """Fetch quotes for only the supplied candidate securities in bounded batches.\
+\
+&#x20;   This avoids whole-market pagination drift and makes request volume proportional\
+&#x20;   to the event-driven candidate pool, not to all listed A-share securities.\
+&#x20;   """\
+\
+&#x20;   source_name = "eastmoney_ulist"\
+\
+&#x20;   def \_\_init\_\_(\
+&#x20;       self,\
+&#x20;       session: requests.Session | None = None,\
+&#x20;       batch_size: int = 100,\
+&#x20;       timeout: tuple[float, float] = (5.0, 20.0),\
+&#x20;   ):\
+&#x20;       if batch_size < 1 or batch_size > 500:\
+&#x20;           raise ValueError("batch_size必须在1到500之间")\
+&#x20;       self.\_owns_session = session is None\
+&#x20;       self.session = session if session is not None else requests.Session()\
+&#x20;       self.\_closed = False\
+&#x20;       self.batch_size = batch_size\
+&#x20;       self.timeout = timeout\
+\
+&#x20;   def close(self) -> None:\
+&#x20;       """关闭由当前 Provider 自己创建的 HTTP Session。"""\
+&#x20;       if self.\_closed:\
+&#x20;           return\
+\
+&#x20;       self.\_closed = True\
+&#x20;       if self.\_owns_session:\
+&#x20;           self.session.close()\
+\
+&#x20;   def \_fetch_batch(self, secids: Sequence[str]) -> list[Mapping[str, object]]\:\
+&#x20;       params = {\
+&#x20;           "fltt": "2",\
+&#x20;           "secids": ",".join(secids),\
+&#x20;           "fields": EASTMONEY_FIELDS,\
+&#x20;       }\
+&#x20;       try:\
+&#x20;           response = self.session.get(\
+&#x20;               EASTMONEY_ULIST_URL, params=params, timeout=self.timeout,\
+&#x20;               headers={"User-Agent": "TrendRadar-market-data/1.0"},\
+&#x20;           )\
+&#x20;           response.raise_for_status()\
+&#x20;           payload = response.json()\
+&#x20;       except (requests.RequestException, ValueError) as exc:\
+&#x20;           raise QuoteSourceError(f"东方财富批量行情请求失败: {exc}") from exc\
+\
+&#x20;       data = payload.get("data") if isinstance(payload, dict) else None\
+&#x20;       if not isinstance(data, dict) or "diff" not in data:\
+&#x20;           raise QuoteSourceError("东方财富批量行情响应结构异常")\
+&#x20;       return \_diff_records(data.get("diff"))\
+\
+&#x20;   def fetch_quotes(self, securities: Sequence[Security]) -> Sequence[QuoteSnapshot]\:\
+&#x20;       by_code: dict[str, Security] = {}\
+&#x20;       for security in securities:\
+&#x20;           code = normalize_security_code(security.code)\
+&#x20;           if code in by_code:\
+&#x20;               \# Duplicate input should not inflate result counts or requests.\
+&#x20;               continue\
+&#x20;           by_code[code] = security\
+&#x20;       if not by_code:\
+&#x20;           return []\
+\
+&#x20;       secid_to_code = {eastmoney_secid(item): code for code, item in by_code.items()}\
+&#x20;       secids = list(secid_to_code)\
+&#x20;       collected_at = datetime.now(timezone.utc).astimezone(pytz.timezone("Asia/Shanghai")).isoformat(timespec="seconds")\
+&#x20;       output: list[QuoteSnapshot] = []\
+&#x20;       seen: set[str] = set()\
+\
+&#x20;       batch_errors: list[QuoteSourceError] = []\
+&#x20;       for start in range(0, len(secids), self.batch_size):\
+&#x20;           batch = secids[start:start + self.batch_size]\
+&#x20;           try:\
+&#x20;               records = self.\_fetch_batch(batch)\
+&#x20;           except QuoteSourceError as exc:\
+&#x20;               batch_errors.append(exc)\
+&#x20;               continue\
+&#x20;           for record in records:\
+&#x20;               code_raw = str(record.get("f12", "")).strip()\
+&#x20;               if not code_raw\.isdigit():\
+&#x20;                   continue\
+&#x20;               code = normalize_security_code(code_raw)\
+&#x20;               if code not in by_code:\
+&#x20;                   continue\
+&#x20;               if code in seen:\
+&#x20;                   raise QuoteSourceError(f"行情响应重复证券代码: {code}")\
+&#x20;               seen.add(code)\
+&#x20;               price = \_parse_number(record.get("f2"), allow_zero=False)\
+&#x20;               change_pct = \_parse_number(record.get("f3"))\
+&#x20;               turnover = \_parse_number(record.get("f6"))\
+&#x20;               \# f10 is volume ratio in the clist endpoint; ulist payloads can\
+&#x20;               \# omit it, so leave it unset unless supplied by the provider.\
+&#x20;               volume_ratio = \_parse_number(record.get("f10"))\
+&#x20;               if price is None:\
+&#x20;                   \# zero/missing latest price may indicate suspension or a\
+&#x20;                   \# provider anomaly. It is omitted; callers can flag missing.\
+&#x20;                   continue\
+&#x20;               source_timestamp, timestamp_quality = \_provider_timestamp(record.get("f124"))\
+&#x20;               output.append(QuoteSnapshot(\
+&#x20;                   code=code,\
+&#x20;                   timestamp=source_timestamp or collected_at,\
+&#x20;                   source_timestamp=source_timestamp,\
+&#x20;                   collected_at=collected_at,\
+&#x20;                   timestamp_quality=timestamp_quality,\
+&#x20;                   price=price,\
+&#x20;                   change_pct=change_pct,\
+&#x20;                   turnover=turnover,\
+&#x20;                   volume_ratio=volume_ratio,\
+&#x20;                   source=self.source_name,\
+&#x20;                   delayed=True,\
+&#x20;               ))\
+\
+&#x20;       if not output:\
+&#x20;           if batch_errors:\
+&#x20;               raise QuoteSourceError("行情批次全部请求失败") from batch_errors[0]\
+&#x20;           raise QuoteSourceError("东方财富批量行情未返回可用候选报价")\
+&#x20;       return output\
+\
+\
+class QuoteFetcher:\
+&#x20;   """Primary/fallback orchestration; a source failure does not crash news collection."""\
+\
+&#x20;   def \_\_init\_\_(self, providers: Iterable[QuoteProvider]):\
+&#x20;       self.providers = tuple(providers)\
+&#x20;       if not self.providers:\
+&#x20;           raise ValueError("至少需要配置一个行情provider")\
+&#x20;       self.\_closed = False\
+\
+&#x20;   def close(self) -> None:\
+&#x20;       """关闭当前 QuoteFetcher 持有的 Provider。"""\
+&#x20;       if self.\_closed:\
+&#x20;           return\
+\
+&#x20;       self.\_closed = True\
+&#x20;       errors = []\
+\
+&#x20;       for provider in self.providers:\
+&#x20;           close = getattr(provider, "close", None)\
+&#x20;           if not callable(close):\
+&#x20;               continue\
+&#x20;           try:\
+&#x20;               close()\
+&#x20;           except Exception as exc:\
+&#x20;               errors.append(exc)\
+\
+&#x20;       if errors:\
+&#x20;           raise RuntimeError(\
+&#x20;               f"{len(errors)} 个行情 Provider 关闭失败"\
+&#x20;           ) from errors[0]\
+\
+&#x20;   def fetch(self, securities: Sequence[Security]) -> tuple[list[QuoteSnapshot], str]\:\
+&#x20;       if not securities:\
+&#x20;           return [], "empty_candidate_set"\
+\
+&#x20;       requested_by_code: dict[str, Security] = {}\
+&#x20;       for security in securities:\
+&#x20;           code = normalize_security_code(security.code)\
+&#x20;           requested_by_code.setdefault(code, security)\
+\
+&#x20;       collected: dict[str, QuoteSnapshot] = {}\
+&#x20;       successful_sources: list[str] = []\
+&#x20;       errors: list[str] = []\
+\
+&#x20;       for provider in self.providers:\
+&#x20;           missing_codes = set(requested_by_code) - set(collected)\
+&#x20;           if not missing_codes:\
+&#x20;               break\
+&#x20;           missing_securities = [requested_by_code[code] for code in sorted(missing_codes)]\
+&#x20;           try:\
+&#x20;               quotes = list(provider.fetch_quotes(missing_securities))\
+&#x20;               if not quotes:\
+&#x20;                   raise QuoteSourceError("行情源返回零条候选报价")\
+\
+&#x20;               source_quotes: dict[str, QuoteSnapshot] = {}\
+&#x20;               for quote in quotes:\
+&#x20;                   if not isinstance(quote, QuoteSnapshot):\
+&#x20;                       raise QuoteSourceError("行情源返回了非QuoteSnapshot记录")\
+&#x20;                   try:\
+&#x20;                       code = normalize_security_code(quote.code)\
+\========== 3. Trading Status ==========\
+"""Independent intraday trading-status evaluation."""\
+\
+from dataclasses import dataclass\
+from datetime import datetime\
+from typing import Any\
+\
+\
+\_ALLOWED_LEVELS = {"P0": 0, "P1": 1, "P2": 2}\
+\_SUPPORTED_EVENTS = {"suspension", "trading", "resumption"}\
+\
+\
+@dataclass(frozen=True)\
+class TradingStatusEvidence:\
+&#x20;   security_code: str\
+&#x20;   source: str\
+&#x20;   evidence_level: str\
+&#x20;   event_type: str\
+&#x20;   effective_from: str\
+&#x20;   effective_until: str\
+&#x20;   event_status: str\
+&#x20;   source_published_at: str\
+&#x20;   retrieved_at: str\
+&#x20;   raw_payload: dict[str, Any]\
+\
+\
+@dataclass(frozen=True)\
+class TradingStatusResult:\
+&#x20;   security_code: str\
+&#x20;   status: str\
+&#x20;   evaluated_at: str\
+&#x20;   exclusion_reason: str | None = None\
+&#x20;   conflict_detected: bool = False\
+&#x20;   evidence: tuple[TradingStatusEvidence, ...] = ()\
+\
+\
+def \_parse_aware_datetime(value: str) -> datetime | None:\
+&#x20;   if not isinstance(value, str) or not value.strip():\
+&#x20;       return None\
+&#x20;   try:\
+&#x20;       parsed = datetime.fromisoformat(value)\
+&#x20;   except (TypeError, ValueError):\
+&#x20;       return None\
+&#x20;   if parsed.tzinfo is None or parsed.utcoffset() is None:\
+&#x20;       return None\
+&#x20;   return parsed\
+\
+\
+class TradingStatusEvaluator:\
+&#x20;   """Evaluate a security's status at a timezone-aware point in time."""\
+\
+&#x20;   def evaluate(\
+&#x20;       self,\
+&#x20;       \*,\
+&#x20;       security_code: str,\
+&#x20;       evaluated_at: str,\
+&#x20;       evidences: list[TradingStatusEvidence],\
+&#x20;       listing_status: str = "active",\
+&#x20;   ) -> TradingStatusResult:\
+&#x20;       evaluated = \_parse_aware_datetime(evaluated_at)\
+&#x20;       if evaluated is None:\
+&#x20;           raise ValueError("evaluated_at 必须是带时区的 ISO 8601 时间")\
+&#x20;       if not isinstance(security_code, str) or not security_code.strip():\
+&#x20;           raise ValueError("security_code 不能为空")\
+&#x20;       if not isinstance(evidences, (list, tuple)):\
+&#x20;           raise TypeError("evidences 必须是列表或元组")\
+\
+&#x20;       def result(status, reason=None, conflict=False, selected=()):\
+&#x20;           return TradingStatusResult(\
+&#x20;               security_code=security_code,\
+&#x20;               status=status,\
+&#x20;               evaluated_at=evaluated_at,\
+&#x20;               exclusion_reason=reason,\
+&#x20;               conflict_detected=conflict,\
+&#x20;               evidence=tuple(selected),\
+&#x20;           )\
+\
+&#x20;       if listing_status in {"not_yet_listed", "pending"}:\
+&#x20;           return result("not_yet_listed", "security_not_yet_listed")\
+&#x20;       if listing_status in {"delisted", "terminated"}:\
+&#x20;           return result("delisted", "security_delisted")\
+\
+&#x20;       if listing_status != "active":\
+&#x20;           return result("unknown", "trading_status_unknown")\
+\
+&#x20;       eligible = []\
+\
+&#x20;       for item in evidences:\
+&#x20;           if not isinstance(item, TradingStatusEvidence):\
+&#x20;               raise TypeError("evidences 中的每项必须是 TradingStatusEvidence")\
+&#x20;           if item.security_code != security_code:\
+&#x20;               continue\
+&#x20;           if item.evidence_level not in \_ALLOWED_LEVELS:\
+&#x20;               continue\
+&#x20;           if item.event_type not in \_SUPPORTED_EVENTS:\
+&#x20;               continue\
+&#x20;           if item.event_status != "active":\
+&#x20;               continue\
+\
+&#x20;           published = \_parse_aware_datetime(item.source_published_at)\
+&#x20;           if published is None or published > evaluated:\
+&#x20;               continue\
+\
+&#x20;           retrieved = \_parse_aware_datetime(item.retrieved_at)\
+&#x20;           if retrieved is None or retrieved > evaluated:\
+&#x20;               continue\
+\
+&#x20;           start = \_parse_aware_datetime(item.effective_from)\
+&#x20;           end = \_parse_aware_datetime(item.effective_until)\
+&#x20;           if start is None or end is None or end < start:\
+&#x20;               continue\
+&#x20;           if not (start <= evaluated <= end):\
+&#x20;               continue\
+\
+&#x20;           event_result = (\
+&#x20;               "suspended"\
+&#x20;               if item.event_type == "suspension"\
+&#x20;               else "trading"\
+&#x20;           )\
+&#x20;           eligible.append((item, event_result, published, start))\
+\
+&#x20;       if not eligible:\
+&#x20;           return result("unknown", "trading_status_unknown")\
+\
+&#x20;       best_level = min(\
+&#x20;           \_ALLOWED_LEVELS[item.evidence_level]\
+&#x20;           for item, \_, \_, \_ in eligible\
+&#x20;       )\
+&#x20;       highest = [\
+&#x20;           entry\
+&#x20;           for entry in eligible\
+&#x20;           if \_ALLOWED_LEVELS[entry[0].evidence_level] == best_level\
+&#x20;       ]\
+\
+&#x20;       statuses = {status for \_, status, \_, \_ in highest}\
+&#x20;       selected = tuple(item for item, \_, \_, \_ in highest)\
+\
+&#x20;       if len(statuses) != 1:\
+&#x20;           latest_published = max(\
+&#x20;               published for \_, \_, published, \_ in highest\
+&#x20;           )\
+&#x20;           latest_entries = [\
+&#x20;               entry for entry in highest\
+&#x20;               if entry[2] == latest_published\
+&#x20;           ]\
+&#x20;           latest_statuses = {\
+&#x20;               status for \_, status, \_, \_ in latest_entries\
+&#x20;           }\
+\
+&#x20;           resolved_status = None\
+\
+&#x20;           if len(latest_statuses) == 1:\
+&#x20;               candidate_status = next(iter(latest_statuses))\
+&#x20;               latest_effective_from = max(\
+&#x20;                   start for \_, \_, \_, start in latest_entries\
+&#x20;               )\
+&#x20;               opposite_entries = [\
+&#x20;                   entry for entry in highest\
+&#x20;                   if entry[1] != candidate_status\
+&#x20;               ]\
+\
+&#x20;               if opposite_entries and all(\
+&#x20;                   published < latest_published\
+&#x20;                   and start < latest_effective_from\
+&#x20;                   for \_, \_, published, start in opposite_entries\
+&#x20;               ):\
+&#x20;                   resolved_status = candidate_status\
+\
+&#x20;           if resolved_status is None:\
+&#x20;               return result(\
+&#x20;                   "unknown",\
+&#x20;                   "trading_status_conflict",\
+&#x20;                   conflict=True,\
+&#x20;                   selected=selected,\
+&#x20;               )\
+\
+&#x20;           status = resolved_status\
+&#x20;       else:\
+&#x20;           status = next(iter(statuses))\
+&#x20;       reason = (\
+&#x20;           "trading_status_suspended"\
+&#x20;           if status == "suspended"\
+&#x20;           else None\
+&#x20;       )\
+&#x20;       return result(status, reason, selected=selected)\
+\========== 4. Lifecycle Parser ==========\
+\# 本文件从公告文本中提取证券代码、生命周期事件及带语义标签的日期证据。\
+"""Rule-based extraction of lifecycle facts from Chinese exchange announcement text."""\
+\
+from \_\_future\_\_ import annotations\
+\
+import re\
+from dataclasses import asdict, dataclass\
+from datetime import date\
+\
+\
+CODE_RE = re.compile(r"(?\<!\d)(\d{6})(?!\d)")\
+\# PDF 文本层常在数字与年月日单位之间插入空格，日期正则需兼容该格式。\
+DATE_PATTERNS = (\
+&#x20;   re.compile(r"(?P\<year>20\d{2})\s\*年\s\*(?P\<month>\d{1,2})\s\*月\s\*(?P\<day>\d{1,2})\s\*日?"),\
+&#x20;   re.compile(r"(?P\<year>20\d{2})\s\*[-/.]\s\*(?P\<month>\d{1,2})\s\*[-/.]\s\*(?P\<day>\d{1,2})"),\
+)\
+\
+EVENT_RULES = (\
+&#x20;   ("delisting", ("终止上市", "终止挂牌", "摘牌", "退市")),\
+&#x20;   ("delisting_decision", ("终止挂牌决定", "终止上市决定", "终止挂牌的决定", "终止上市的决定", "决定终止挂牌", "决定终止上市")),\
+&#x20;   ("delisting_arrangement_period", ("摘牌整理期", "退市整理期")),\
+&#x20;   ("suspension", ("暂停上市", "停牌", "暂停交易")),\
+&#x20;   ("resumption", ("恢复上市", "恢复交易", "复牌")),\
+&#x20;   ("listing", ("首次公开发行", "上市交易", "上市公告书", "正式上市")),\
+&#x20;   ("relisting", ("重新上市",)),\
+&#x20;   ("transfer_to_neeq", ("退市板块", "两网及退市公司", "转入全国股转系统")),\
+&#x20;   ("cash_tender_offer", ("现金选择权", "现金要约收购", "要约收购")),\
+&#x20;   ("reorganization", ("破产重整", "重整计划", "司法重整")),\
+&#x20;   ("merger", ("吸收合并", "合并实施")),\
+)\
+\
+DATE_LABEL_RULES = (\
+&#x20;   ("last_trading_date", ("最后交易日", "最后一个交易日", "终止上市前最后交易日")),\
+&#x20;   ("delisting_date", ("摘牌日", "终止上市日", "终止上市日期")),\
+&#x20;   ("decision_date", ("决定日期", "作出决定之日", "核准日期", "批复日期")),\
+&#x20;   ("effective_date", ("生效日", "实施日", "正式生效")),\
+&#x20;   ("transfer_start_date", ("开始转让日", "转让起始日", "挂牌转让日")),\
+&#x20;   ("announcement_date", ("公告日期", "公告日", "发布日期", "发布于")),\
+&#x20;   ("decision_date", ("收到终止挂牌决定", "收到终止上市决定")),\
+&#x20;   ("review_result_date", ("未提出复核申请", "未提交复核申请", "复核申请")),\
+&#x20;   ("arrangement_start_date", ("进入摘牌整理期", "进入退市整理期")),\
+&#x20;   ("delisting_date", ("终止挂牌", "终止上市", "将于")),\
+)\
+\
+\
+@dataclass(frozen=True)\
+class DateEvidence:\
+&#x20;   value: str\
+&#x20;   date_type: str\
+&#x20;   date_status: str\
+&#x20;   context: str\
+\
+\
+@dataclass(frozen=True)\
+class ParsedLifecycleEvidence:\
+&#x20;   security_codes: tuple[str, ...]\
+&#x20;   event_types: tuple[str, ...]\
+&#x20;   date_evidence: tuple[DateEvidence, ...]\
+&#x20;   matched_terms: tuple[str, ...]\
+\
+&#x20;   def to_dict(self) -> dict:\
+&#x20;       return {\
+&#x20;           "security_codes": list(self.security_codes),\
+&#x20;           "event_types": list(self.event_types),\
+&#x20;           "date_evidence": [asdict(item) for item in self.date_evidence],\
+&#x20;           "matched_terms": list(self.matched_terms),\
+&#x20;       }\
+\
+\
+def \_normalize_date(match: re.Match) -> str | None:\
+&#x20;   try:\
+&#x20;       parsed = date(\
+&#x20;           int(match.group("year")),\
+&#x20;           int(match.group("month")),\
+&#x20;           int(match.group("day")),\
+&#x20;       )\
+&#x20;   except ValueError:\
+&#x20;       return None\
+&#x20;   return parsed.isoformat()\
+\
+\
+def \_date_type(context: str) -> str:\
+&#x20;   before, \_, after = context.partition("⟦DATE⟧")\
+&#x20;   \# 优先使用当前日期之后的直接语义，避免前文其他日期的标签抢占判断。\
+&#x20;   if "未提出复核申请" in after or "未提交复核申请" in after or "提出复核申请" in after:\
+&#x20;       return "review_result_date"\
+&#x20;   \# 日期后紧接指定信息披露平台的公布语义时，应识别为公告日期，\
+&#x20;   \# 避免前文“收到终止挂牌决定”污染这条日期。\
+&#x20;   if any(term in after for term in ("指定信息披露平台公布", "指定信息披露平台发布", "公告发布")):\
+&#x20;       return "announcement_date"\
+&#x20;   \# NEEQ 券商风险提示常写作“某日系摘牌整理期最后一个交易日”，\
+&#x20;   \# 该日期不能被前面的“股票将于”误判为正式终止挂牌日期。\
+&#x20;   \# 仅识别“该日期系……最后一个交易日”这种明确回指当前日期的后置表达；\
+&#x20;   \# 若后文是“最后交易日为2024-03-08”，标签属于后一个日期，不能污染当前日期。\
+&#x20;   if re.search(r"系.{0,32}最后(?:一个)?交易日", after):\
+&#x20;       return "last_trading_date"\
+&#x20;   if after.startswith(("终止挂牌", "终止上市")):\
+&#x20;       return "delisting_date"\
+&#x20;   if any(term in after for term in ("进入摘牌整理期", "进入退市整理期")):\
+&#x20;       return "arrangement_start_date"\
+&#x20;   if "复牌" in after or "恢复交易" in after:\
+&#x20;       return "resumption_date"\
+&#x20;   if ("决定" in after and ("终止" in after or "挂牌" in after)) or ("收到" in after and "通知书" in after):\
+&#x20;       return "decision_date"\
+\
+&#x20;   \# 后置语义不足时，再使用当前日期之前最近的明确标签。\
+&#x20;   preceding = []\
+&#x20;   for date_type, terms in DATE_LABEL_RULES:\
+&#x20;       for term in terms:\
+&#x20;           position = before.rfind(term)\
+&#x20;           if position >= 0:\
+&#x20;               preceding.append((position, len(term), date_type))\
+&#x20;   if preceding:\
+&#x20;       return max(preceding)[2]\
+&#x20;   return "unspecified"\
+\
+\
+def \_date_context(text: str, start: int, end: int) -> str:\
+&#x20;   \# 日期上下文必须限制在相邻日期之间，防止前一日期的标签污染后一日期。\
+&#x20;   all_matches = [\
+&#x20;       match\
+&#x20;       for pattern in DATE_PATTERNS\
+&#x20;       for match in pattern.finditer(text)\
+&#x20;   ]\
+&#x20;   previous_ends = [match.end() for match in all_matches if match.end() <= start]\
+&#x20;   next_starts = [match.start() for match in all_matches if match.start() >= end]\
+&#x20;   before_start = max(max(previous_ends, default=0), start - 64)\
+&#x20;   after_end = min(min(next_starts, default=len(text)), end + 96)\
+&#x20;   before = text[before_start:start]\
+&#x20;   after = text[end:after_end]\
+&#x20;   return f"{before}⟦DATE⟧{after}"\
+\
+\
+def parse_lifecycle_announcement(text: str) -> ParsedLifecycleEvidence:\
+&#x20;   """Extract textual clues only; extracted dates remain unverified legal evidence."""\
+&#x20;   if not isinstance(text, str):\
+&#x20;       raise TypeError("公告文本必须是字符串")\
+&#x20;   if not text.strip():\
+&#x20;       return ParsedLifecycleEvidence((), (), (), ())\
+\
+&#x20;   codes = tuple(sorted(set(CODE_RE.findall(text))))\
+&#x20;   events = []\
+&#x20;   terms = []\
+&#x20;   for event_type, keywords in EVENT_RULES:\
+&#x20;       hits = [keyword for keyword in keywords if keyword in text]\
+&#x20;       if hits:\
+&#x20;           events.append(event_type)\
+&#x20;           terms.extend(hits)\
+\
+&#x20;   date_items = []\
+&#x20;   seen = set()\
+&#x20;   for pattern in DATE_PATTERNS:\
+&#x20;       for match in pattern.finditer(text):\
+&#x20;           value = \_normalize_date(match)\
+&#x20;           if not value:\
+&#x20;               continue\
+&#x20;           context = \_date_context(text, match.start(), match.end())\
+&#x20;           date_type = \_date_type(context)\
+&#x20;           key = (value, date_type)\
+&#x20;           if key in seen:\
+&#x20;               continue\
+&#x20;           seen.add(key)\
+&#x20;           date_items.append(DateEvidence(\
+&#x20;               value=value,\
+&#x20;               date_type=date_type,\
+&#x20;               date_status="unknown",\
+&#x20;               context=context.strip(),\
+&#x20;           ))\
+\
+&#x20;   return ParsedLifecycleEvidence(\
+&#x20;       security_codes=codes,\
+&#x20;       event_types=tuple(events),\
+&#x20;       date_evidence=tuple(sorted(date_items, key=lambda item: (item.value, item.date_type))),\
+&#x20;       matched_terms=tuple(dict.fromkeys(terms)),\
+&#x20;   )\
+\
+\
+def extract_security_codes(text: str) -> tuple[str, ...]\:\
+&#x20;   """Convenience helper returning distinct six-digit codes in source order."""\
+&#x20;   if not isinstance(text, str):\
+&#x20;       raise TypeError("公告文本必须是字符串")\
+&#x20;   return tuple(dict.fromkeys(CODE_RE.findall(text)))\
+\========== 5. Lifecycle Candidate Builder ==========\
+\# 本文件将官方公告抓取结果与解析证据转换为待人工审核的生命周期候选记录。\
+"""Build review-only lifecycle evidence candidate rows from fetched documents."""\
+\
+from \_\_future\_\_ import annotations\
+\
+import hashlib\
+import json\
+from datetime import datetime, timezone\
+from typing import Iterable\
+from urllib.parse import urljoin, urlsplit\
+\
+from trendradar.market_data.lifecycle_evidence_fetcher import FetchedDocument\
+from trendradar.market_data.lifecycle_evidence_parser import ParsedLifecycleEvidence\
+from trendradar.market_data.lifecycle_source_registry import get_source, is_allowed_url\
+\
+\
+EXCHANGE_BY_SOURCE = {"sse": "SSE", "szse": "SZSE", "neeq": "NEEQ"}\
+CORPORATE_ACTION_TYPES = {\
+&#x20;   "cash_tender_offer": "cash_tender_offer",\
+&#x20;   "reorganization": "reorganization",\
+&#x20;   "merger": "merger",\
+&#x20;   "relisting": "delisted_then_relisted",\
+}\
+RELATIONSHIP_TYPES = {\
+&#x20;   "merger_into", "spin_off", "restructuring_successor", "other",\
+}\
+\
+\
+def \_candidate_id(\
+&#x20;   source_id: str,\
+&#x20;   source_url: str,\
+&#x20;   candidate_kind: str,\
+&#x20;   security_code: str,\
+&#x20;   related_security_code: str,\
+&#x20;   event_type: str,\
+&#x20;   action_type: str,\
+&#x20;   relationship_type: str,\
+) -> str:\
+&#x20;   identity = "|".join((\
+&#x20;       source_id, source_url, candidate_kind,\
+&#x20;       security_code, related_security_code,\
+&#x20;       event_type, action_type, relationship_type,\
+&#x20;   ))\
+&#x20;   digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:32]\
+&#x20;   return f"life-{digest}"\
+\
+\
+def build_lifecycle_evidence_candidates(\
+&#x20;   document: FetchedDocument,\
+&#x20;   parsed: ParsedLifecycleEvidence,\
+&#x20;   \*,\
+&#x20;   source_title: str,\
+&#x20;   source_published_at: str = "",\
+&#x20;   retrieved_at: str | None = None,\
+&#x20;   relationship_hints: Iterable[dict] = (),\
+&#x20;   announcement_metadata: dict | None = None,\
+&#x20;   source_text: str | None = None,\
+) -> list[dict]\:\
+&#x20;   """Build pending review rows; relationship direction must be supplied explicitly.\
+\
+&#x20;   The parser deliberately does not infer successor direction from code order.\
+&#x20;   Optional relationship_hints are therefore caller-supplied evidence proposals,\
+&#x20;   never inferred from the sorted security-code list.\
+&#x20;   """\
+&#x20;   if not isinstance(document, FetchedDocument):\
+&#x20;       raise TypeError("document 必须是 FetchedDocument")\
+&#x20;   if not isinstance(parsed, ParsedLifecycleEvidence):\
+&#x20;       raise TypeError("parsed 必须是 ParsedLifecycleEvidence")\
+&#x20;   if not source_title or not source_title.strip():\
+&#x20;       raise ValueError("source_title 不能为空")\
+\
+&#x20;   source = get_source(document.source_id)\
+&#x20;   if (\
+&#x20;       document.status_code != 200\
+&#x20;       or not is_allowed_url(document.source_id, document.requested_url)\
+&#x20;       or not is_allowed_url(document.source_id, document.final_url)\
+&#x20;   ):\
+&#x20;       raise ValueError("只有成功获取且请求/最终URL均在官方白名单内的文档才能构建候选")\
+\
+&#x20;   actual_hash = hashlib.sha256(document.body).hexdigest()\
+&#x20;   if actual_hash != document.content_sha256:\
+&#x20;       raise ValueError("FetchedDocument 的 content_sha256 与原文不一致")\
+\
+&#x20;   retrieved = retrieved_at or datetime.now(timezone.utc).isoformat()\
+&#x20;   issuer_identity_hint = None\
+&#x20;   if announcement_metadata is not None:\
+&#x20;       if document.source_id != "neeq" or not isinstance(announcement_metadata, dict):\
+&#x20;           raise ValueError("announcement_metadata 仅允许用于 NEEQ 公告，且必须是 dict")\
+&#x20;       record = announcement_metadata.get("record")\
+&#x20;       if not isinstance(record, dict):\
+&#x20;           raise ValueError("announcement_metadata.record 必须是公告列表原始记录")\
+&#x20;       company_code = str(record.get("companyCd") or "").strip()\
+&#x20;       company_name = str(record.get("companyName") or "").strip()\
+&#x20;       attachment_path = str(record.get("destFilePath") or "").strip()\
+&#x20;       metadata_source_url = str(announcement_metadata.get("source_url") or "").strip()\
+&#x20;       metadata_hash = str(announcement_metadata.get("response_sha256") or "").lower().strip()\
+&#x20;       metadata_retrieved_at = str(announcement_metadata.get("retrieved_at") or "").strip()\
+&#x20;       if not (len(company_code) == 6 and company_code.isdigit() and company_name and attachment_path):\
+&#x20;           raise ValueError("NEEQ 公告元数据缺少有效 companyCd、companyName 或 destFilePath")\
+&#x20;       attachment_url = urljoin("https\://www\.neeq.com.cn/", attachment_path)\
+&#x20;       if (\
+&#x20;           not is_allowed_url("neeq", attachment_url)\
+&#x20;           or urlsplit(attachment_url).path != urlsplit(document.final_url).path\
+&#x20;       ):\
+&#x20;           raise ValueError("NEEQ 公告元数据附件路径与当前 PDF 不一致")\
+&#x20;       if parsed.security_codes and company_code not in parsed.security_codes:\
+&#x20;           raise ValueError("NEEQ 公告元数据 companyCd 与正文证券代码不一致")\
+&#x20;       if not is_allowed_url("neeq", metadata_source_url):\
+&#x20;           raise ValueError("NEEQ 公告列表元数据来源 URL 不在官方白名单内")\
+&#x20;       if len(metadata_hash) != 64 or any(ch not in "0123456789abcdef" for ch in metadata_hash):\
+&#x20;           raise ValueError("NEEQ 公告列表响应必须提供有效 SHA-256")\
+&#x20;       if not metadata_retrieved_at:\
+&#x20;           raise ValueError("NEEQ 公告列表元数据必须提供采集时间")\
+&#x20;       issuer_identity_hint = {\
+&#x20;           "exchange": "NEEQ",\
+&#x20;           "issuer_code": company_code,\
+&#x20;           "issuer_name": company_name,\
+&#x20;           "identity_resolution_status": "metadata_linked_pending_review",\
+&#x20;           "match_method": "exact_attachment_path",\
+&#x20;           "announcement_title": str(record.get("disclosureTitle") or ""),\
+&#x20;           "publish_date": str(record.get("publishDate") or ""),\
+&#x20;           "attachment_url": attachment_url,\
+&#x20;           "metadata_source_url": metadata_source_url,\
+&#x20;           "metadata_response_sha256": metadata_hash,\
+&#x20;           "metadata_retrieved_at": metadata_retrieved_at,\
+&#x20;           "review_required": True,\
+&#x20;       }\
+&#x20;   exchange = EXCHANGE_BY_SOURCE.get(document.source_id, "")\
+&#x20;   if source_text is not None and not isinstance(source_text, str):\
+&#x20;       raise TypeError("source_text 必须是字符串或 None")\
+&#x20;   \# PDF/HTML 等必须使用已提取的可读正文；原始 document.body 仅作兼容性回退。\
+&#x20;   decoded_text = source_text if source_text is not None else document.body.decode("utf-8", errors="replace")\
+&#x20;   candidates: list[dict] = []\
+\
+&#x20;   def append_candidate(\
+&#x20;       \*,\
+&#x20;       candidate_kind: str,\
+&#x20;       security_code: str,\
+&#x20;       related_security_code: str = "",\
+&#x20;       event_type: str = "",\
+&#x20;       action_type: str = "",\
+&#x20;       relationship_type: str = "",\
+&#x20;       event_date: str = "",\
+&#x20;       date_status: str = "unknown",\
+&#x20;       context: str = "",\
+&#x20;       extra_payload: dict | None = None,\
+&#x20;   ) -> None:\
+&#x20;       payload = {\
+&#x20;           "requested_url": document.requested_url,\
+&#x20;           "final_url": document.final_url,\
+&#x20;           "status_code": document.status_code,\
+&#x20;           "content_type": document.content_type,\
+&#x20;           "parsed_evidence": parsed.to_dict(),\
+&#x20;           "relationship_direction_inferred": False,\
+&#x20;       }\
+&#x20;       if extra_payload:\
+&#x20;           payload.update(extra_payload)\
+&#x20;       if issuer_identity_hint:\
+&#x20;           payload["issuer_identity_hint"] = issuer_identity_hint\
+&#x20;       candidates.append({\
+&#x20;           "candidate_id": \_candidate_id(\
+&#x20;               document.source_id, document.final_url,\
+&#x20;               candidate_kind, security_code, related_security_code,\
+&#x20;               event_type, action_type,\
+&#x20;               relationship_type,\
+&#x20;           ),\
+&#x20;           "candidate_kind": candidate_kind,\
+&#x20;           "security_code": security_code,\
+&#x20;           "related_security_code": related_security_code,\
+&#x20;           "exchange": exchange,\
+&#x20;           "event_type": event_type,\
+&#x20;           "action_type": action_type,\
+&#x20;           "relationship_type": relationship_type,\
+&#x20;           "event_date": event_date,\
+&#x20;           "date_status": date_status,\
+&#x20;           "source_name": source.name,\
+&#x20;           "source_title": source_title.strip(),\
+&#x20;           "source_url": document.final_url,\
+&#x20;           "source_published_at": source_published_at,\
+&#x20;           "retrieved_at": retrieved,\
+&#x20;           "content_sha256": document.content_sha256,\
+&#x20;           "evidence_excerpt": context[:1200] or decoded_text[:1200],\
+&#x20;           "payload_json": payload,\
+&#x20;           "evidence_grade": "official",\
+&#x20;       })\
+\
+&#x20;   \# 解析器尚未建立事件与日期之间的句法依存关系；仅在事件和日期都唯一时关联，\
+&#x20;   \# 否则把日期证据保留在 payload 中，不冒险把公告日/最后交易日错配到事件。\
+&#x20;   associated_date = (\
+&#x20;       parsed.date_evidence[0]\
+&#x20;       if len(parsed.event_types) == 1 and len(parsed.date_evidence) == 1\
+&#x20;       else None\
+&#x20;   )\
+&#x20;   for code in parsed.security_codes:\
+&#x20;       for event_type in parsed.event_types:\
+&#x20;           if event_type in CORPORATE_ACTION_TYPES:\
+&#x20;               append_candidate(\
+&#x20;                   candidate_kind="corporate_action",\
+&#x20;                   security_code=code,\
+&#x20;                   event_type=event_type,\
+&#x20;                   action_type=CORPORATE_ACTION_TYPES[event_type],\
+&#x20;                   event_date=associated_date.value if associated_date else "",\
+&#x20;                   date_status=associated_date.date_status if associated_date else "unknown",\
+&#x20;                   context=associated_date.context if associated_date else "",\
+&#x20;               )\
+&#x20;           else:\
+&#x20;               append_candidate(\
+&#x20;                   candidate_kind="event",\
+&#x20;                   security_code=code,\
+&#x20;                   event_type=event_type,\
+&#x20;                   event_date=associated_date.value if associated_date else "",\
+&#x20;                   date_status=associated_date.date_status if associated_date else "unknown",\
+&#x20;                   context=associated_date.context if associated_date else "",\
+&#x20;               )\
+\
+&#x20;   \# 公告正文未出现六位代码时，仍保留事件线索；证券身份留待后续人工匹配。\
+&#x20;   if not parsed.security_codes:\
+&#x20;       for event_type in parsed.event_types:\
+&#x20;           if event_type in CORPORATE_ACTION_TYPES:\
+&#x20;               append_candidate(\
+&#x20;                   candidate_kind="corporate_action",\
+&#x20;                   security_code="",\
+&#x20;                   event_type=event_type,\
+&#x20;                   action_type=CORPORATE_ACTION_TYPES[event_type],\
+&#x20;                   extra_payload={\
+&#x20;                       "identity_resolution_status": (\
+&#x20;                           "metadata_linked_pending_review" if issuer_identity_hint else "unresolved"\
+&#x20;                       ),\
+&#x20;                       "identity_resolution_reason": (\
+&#x20;                           "official_announcement_metadata_linked_by_attachment_path"\
+&#x20;                           if issuer_identity_hint else "security_code_not_found_in_document"\
+&#x20;                       ),\
+&#x20;                   },\
+&#x20;               )\
+&#x20;           else:\
+&#x20;               append_candidate(\
+&#x20;                   candidate_kind="event",\
+&#x20;                   security_code="",\
+&#x20;                   event_type=event_type,\
+&#x20;                   extra_payload={\
+&#x20;                       "identity_resolution_status": (\
+&#x20;                           "metadata_linked_pending_review" if issuer_identity_hint else "unresolved"\
+&#x20;                       ),\
+&#x20;                       "identity_resolution_reason": (\
+&#x20;                           "official_announcement_metadata_linked_by_attachment_path"\
+&#x20;                           if issuer_identity_hint else "security_code_not_found_in_document"\
+&#x20;                       ),\
+&#x20;                   },\
+&#x20;               )\
+\
+&#x20;   for hint in relationship_hints:\
+&#x20;       if not isinstance(hint, dict):\
+&#x20;           raise TypeError("relationship_hints 的每项必须是 dict")\
+&#x20;       security_code = str(hint.get("security_code") or "").strip()\
+&#x20;       related_code = str(hint.get("related_security_code") or "").strip()\
+&#x20;       relationship_type = str(hint.get("relationship_type") or "").strip()\
+&#x20;       if security_code not in parsed.security_codes or related_code not in parsed.security_codes:\
+&#x20;           raise ValueError("关系候选中的证券代码必须同时出现在解析证据中")\
+&#x20;       if security_code == related_code or relationship_type not in RELATIONSHIP_TYPES:\
+&#x20;           raise ValueError("关系候选证券代码或 relationship_type 无效")\
+\========== 6. MarketRadar ==========\
+14:from trendradar.market_data.quote_fetcher import QuoteFetcher\
+18:from trendradar.market_data.security_master import validate_security_master\
+27:    def \_\_init\_\_(self, quote_fetcher: QuoteFetcher, max_candidates: int = 100,\
+40:    def \_scan(self, events: Sequence[MarketEvent], securities: Mapping[str, Security],\
+56:            for security in validate_security_master(securities.values())\
+99:        # QuoteFetcher facade returns (quotes, source); accept list-only providers\
+\========== 7. Schedule Config ==========\
+42:schedule:\
+183:# 3) 如果你开了 schedule，这里的 mode 只是默认值，会被 timeline 时段覆盖\
+197:  mode: "incremental"                 # 报告模式（开启 schedule 后作为默认值，会被 timeline 时段覆盖）\
+531:                                        # 开启 schedule 后此项仍为总开关：false=永远不分析，true=由调度控制\
+\========== 8. Scheduler ==========\
+\# coding=utf-8\
+"""\
+时间线调度器\
+\
+统一的时间线调度系统，替代分散的 push_window / analysis_window 逻辑。\
+基于 periods + day_plans + week_map 模型实现灵活的时间段调度。\
+"""\
+\
+import copy\
+import re\
+from dataclasses import dataclass\
+from typing import Any, Callable, Dict, List, Optional\
+\
+from datetime import datetime\
+\
+\
+@dataclass\
+class ResolvedSchedule:\
+&#x20;   """当前时间解析后的调度结果"""\
+&#x20;   period_key: Optional[str]       # 命中的 period key，None=默认配置\
+&#x20;   period_name: Optional[str]      # 命中的展示名称\
+&#x20;   day_plan: str                   # 当前日计划\
+&#x20;   collect: bool\
+&#x20;   analyze: bool\
+&#x20;   push: bool\
+&#x20;   report_mode: str\
+&#x20;   ai_mode: str\
+&#x20;   once_analyze: bool\
+&#x20;   once_push: bool\
+&#x20;   frequency_file: Optional[str] = None  # 频率词文件路径，None=使用默认\
+&#x20;   filter_method: Optional[str] = None   # 筛选策略: "keyword"|"ai"，None=使用全局配置\
+&#x20;   interests_file: Optional[str] = None  # AI 筛选兴趣文件，None=使用默认\
+\
+\
+class Scheduler:\
+&#x20;   """\
+&#x20;   时间线调度器\
+\
+&#x20;   根据 timeline 配置（periods + day_plans + week_map）解析当前时间应执行的行为。\
+&#x20;   支持：\
+&#x20;   \- 预设模板 + 自定义模式\
+&#x20;   \- 跨日时间段（如 22:00-07:00）\
+&#x20;   \- 每天 / 每周差异化配置\
+&#x20;   \- once 执行去重（analyze / push 独立维度）\
+&#x20;   \- 冲突策略（error_on_overlap / last_wins）\
+&#x20;   """\
+\
+&#x20;   def \_\_init\_\_(\
+&#x20;       self,\
+&#x20;       schedule_config: Dict[str, Any],\
+&#x20;       timeline_data: Dict[str, Any],\
+&#x20;       storage_backend: Any,\
+&#x20;       get_time_func: Callable[[], datetime],\
+&#x20;       fallback_report_mode: str = "current",\
+&#x20;   ):\
+&#x20;       """\
+&#x20;       初始化调度器\
+\
+&#x20;       Args:\
+&#x20;           schedule_config: config.yaml 中的 schedule 段（含 preset 等）\
+&#x20;           timeline_data: timeline.yaml 的完整数据\
+&#x20;           storage_backend: 存储后端（用于 once 去重记录）\
+&#x20;           get_time_func: 获取当前时间的函数（应使用配置的时区）\
+&#x20;           fallback_report_mode: 调度未启用时回退使用的 report_mode（来自 config.yaml 的 report.mode）\
+&#x20;       """\
+&#x20;       self.schedule_config = schedule_config\
+&#x20;       self.storage = storage_backend\
+&#x20;       self.get_time = get_time_func\
+&#x20;       self.enabled = schedule_config.get("enabled", True)\
+&#x20;       self.fallback_report_mode = fallback_report_mode\
+\
+&#x20;       \# 加载并构建最终 timeline\
+&#x20;       self.timeline = self.\_build_timeline(schedule_config, timeline_data)\
+&#x20;       if self.enabled:\
+&#x20;           self.\_validate_timeline(self.timeline)\
+\
+&#x20;   def \_build_timeline(\
+&#x20;       self,\
+&#x20;       schedule_config: Dict[str, Any],\
+&#x20;       timeline_data: Dict[str, Any],\
+&#x20;   ) -> Dict[str, Any]\:\
+&#x20;       """从 preset 或 custom 构建 timeline"""\
+&#x20;       preset = schedule_config.get("preset", "always_on")\
+\
+&#x20;       if preset == "custom":\
+&#x20;           timeline = copy.deepcopy(timeline_data.get("custom", {}))\
+&#x20;       else:\
+&#x20;           presets = timeline_data.get("presets", {})\
+&#x20;           if preset not in presets:\
+&#x20;               raise ValueError(\
+&#x20;                   f"未知的预设模板: '{preset}'，可选值: "\
+&#x20;                   f"{', '.join(presets.keys())}, custom"\
+&#x20;               )\
+&#x20;           timeline = copy.deepcopy(presets[preset])\
+\
+&#x20;       \# 确保 periods 是 dict（可能为空 {}）\
+&#x20;       if timeline.get("periods") is None:\
+&#x20;           timeline["periods"] = {}\
+\
+&#x20;       return timeline\
+\
+\
+&#x20;   def is_ai_allowed_now(self) -> bool:\
+&#x20;       """\
+&#x20;       无日志地检查当前 Timeline 是否允许 AI 请求。\
+\
+&#x20;       注意：\
+&#x20;       1\. Schedule 禁用时始终拒绝 AI 请求。\
+&#x20;       2\. 使用 Scheduler 当前 Timeline 作为唯一规则来源。\
+&#x20;       3\. 每次调用都重新获取当前时间，不缓存授权结果。\
+&#x20;       4\. 不执行 once 去重，也不修改调度状态。\
+&#x20;       """\
+&#x20;       if not self.enabled:\
+&#x20;           return False\
+\
+&#x20;       now = self.get_time()\
+&#x20;       weekday = now\.isoweekday()\
+&#x20;       now_hhmm = now\.strftime("%H:%M")\
+\
+&#x20;       day_plan_key = self.timeline["week_map"].get(weekday)\
+&#x20;       if day_plan_key is None:\
+&#x20;           return False\
+\
+&#x20;       day_plan = self.timeline["day_plans"].get(day_plan_key)\
+&#x20;       if day_plan is None:\
+&#x20;           return False\
+\
+&#x20;       \# 复用现有 Timeline 时间段匹配规则。\
+&#x20;       \# 不调用 \_find_active_period，避免 last_wins 策略产生调度日志。\
+&#x20;       candidates = []\
+\
+&#x20;       for idx, key in enumerate(day_plan.get("periods", [])):\
+&#x20;           period = self.timeline["periods"].get(key)\
+&#x20;           if period is None:\
+&#x20;               continue\
+\
+&#x20;           if self.\_in_range(now_hhmm, period["start"], period["end"]):\
+&#x20;               candidates.append((idx, key))\
+\
+&#x20;       if not candidates:\
+&#x20;           period_key = None\
+&#x20;       elif len(candidates) == 1:\
+&#x20;           period_key = candidates[0][1]\
+&#x20;       else:\
+&#x20;           policy = self.timeline.get("overlap", {}).get(\
+&#x20;               "policy", "error_on_overlap"\
+&#x20;           )\
+\
+&#x20;           if policy == "error_on_overlap":\
+&#x20;               raise ValueError(\
+&#x20;                   f"检测到时间段重叠冲突: "\
+&#x20;                   f"{', '.join(item[1] for item in candidates)} "\
+&#x20;                   f"在 {now_hhmm} 重叠"\
+&#x20;               )\
+\
+&#x20;           period_key = candidates[-1][1]\
+\
+&#x20;       merged = self.\_merge_with_default(period_key)\
+&#x20;       return bool(merged.get("analyze", False))\
+\
+&#x20;   def resolve(self) -> ResolvedSchedule:\
+&#x20;       """\
+&#x20;       解析当前时间对应的调度配置\
+\
+&#x20;       Returns:\
+&#x20;           ResolvedSchedule 包含当前应执行的行为\
+&#x20;       """\
+&#x20;       if not self.enabled:\
+&#x20;           \# 调度未启用时返回默认的全功能配置，report_mode 回退使用 config.yaml 的 report.mode\
+&#x20;           return ResolvedSchedule(\
+&#x20;               period_key=None,\
+&#x20;               period_name=None,\
+&#x20;               day_plan="disabled",\
+&#x20;               collect=True,\
+&#x20;               analyze=True,\
+&#x20;               push=True,\
+&#x20;               report_mode=self.fallback_report_mode,\
+&#x20;               ai_mode="follow_report",\
+&#x20;               once_analyze=False,\
+&#x20;               once_push=False,\
+&#x20;           )\
+\
+&#x20;       now = self.get_time()\
+&#x20;       weekday = now\.isoweekday()  # 1=周一 ... 7=周日\
+&#x20;       now_hhmm = now\.strftime("%H:%M")\
+\
+&#x20;       \# 查找当天的日计划\
+&#x20;       day_plan_key = self.timeline["week_map"].get(weekday)\
+&#x20;       if day_plan_key is None:\
+&#x20;           raise ValueError(f"week_map 缺少星期映射: {weekday}")\
+\
+&#x20;       day_plan = self.timeline["day_plans"].get(day_plan_key)\
+&#x20;       if day_plan is None:\
+&#x20;           raise ValueError(f"week_map[{weekday}] 引用了不存在的 day_plan: {day_plan_key}")\
+\
+&#x20;       \# 查找当前活跃的时间段\
+&#x20;       period_key = self.\_find_active_period(now_hhmm, day_plan)\
+\
+&#x20;       \# 合并默认配置和时间段配置\
+&#x20;       merged = self.\_merge_with_default(period_key)\
+\
+&#x20;       \# 打印调度日志\
+&#x20;       weekday_names = {1: "一", 2: "二", 3: "三", 4: "四", 5: "五", 6: "六", 7: "日"}\
+&#x20;       period_display = "默认配置（未命中任何时间段）"\
+&#x20;       if period_key:\
+&#x20;           period_cfg = self.timeline["periods"][period_key]\
+&#x20;           period_name = period_cfg.get("name", period_key)\
+&#x20;           start = period_cfg.get("start", "?")\
+&#x20;           end = period_cfg.get("end", "?")\
+&#x20;           period_display = f"{period_name} ({start}-{end})"\
+\
+&#x20;       print(f"[调度] 星期{weekday_names.get(weekday, '?')}，日计划: {day_plan_key}")\
+&#x20;       print(f"[调度] 当前时间段: {period_display}")\
+\
+&#x20;       resolved = ResolvedSchedule(\
+&#x20;           period_key=period_key,\
+&#x20;           period_name=(\
+&#x20;               self.timeline["periods"][period_key].get("name")\
+&#x20;               if period_key\
+&#x20;               else None\
+&#x20;           ),\
+&#x20;           day_plan=day_plan_key,\
+&#x20;           collect=merged.get("collect", True),\
+&#x20;           analyze=merged.get("analyze", False),\
+&#x20;           push=merged.get("push", False),\
+&#x20;           report_mode=merged.get("report_mode", "current"),\
+&#x20;           ai_mode=self.\_resolve_ai_mode(merged),\
+&#x20;           once_analyze=merged.get("once", {}).get("analyze", False),\
+&#x20;           once_push=merged.get("once", {}).get("push", False),\
+&#x20;           frequency_file=merged.get("frequency_file"),\
+&#x20;           filter_method=merged.get("filter_method"),\
+&#x20;           interests_file=merged.get("interests_file"),\
+&#x20;       )\
+\
+&#x20;       \# 打印行为摘要\
+&#x20;       actions = []\
+&#x20;       if resolved.collect:\
+&#x20;           actions.append("采集")\
+&#x20;       if resolved.analyze:\
+&#x20;           actions.append(f"分析(AI:{resolved.ai_mode})")\
+&#x20;       if resolved.push:\
+&#x20;           actions.append(f"推送(模式:{resolved.report_mode})")\
+&#x20;       print(f"[调度] 行为: {', '.join(actions) if actions else '无'}")\
+&#x20;       if resolved.frequency_file:\
+&#x20;           print(f"[调度] 频率词文件: {resolved.frequency_file}")\
+\
+&#x20;       return resolved\
+\
+&#x20;   def \_find_active_period(\
+&#x20;       self, now_hhmm: str, day_plan: Dict[str, Any]\
+&#x20;   ) -> Optional[str]\:\
+&#x20;       """\
+&#x20;       查找当前时间命中的活跃时间段\
+\
+&#x20;       Args:\
+&#x20;           now_hhmm: 当前时间 HH:MM\
+&#x20;           day_plan: 日计划配置\
+\
+&#x20;       Returns:\
+&#x20;           命中的 period key，或 None\
+&#x20;       """\
+&#x20;       candidates = []\
+&#x20;       for idx, key in enumerate(day_plan.get("periods", [])):\
+&#x20;           period = self.timeline["periods"].get(key)\
+&#x20;           if period is None:\
+&#x20;               continue\
+&#x20;           if self.\_in_range(now_hhmm, period["start"], period["end"]):\
+&#x20;               candidates.append((idx, key))\
+\
+&#x20;       if not candidates:\
+&#x20;           return None\
+\
+&#x20;       \# 检查冲突\
+&#x20;       if len(candidates) > 1:\
+&#x20;           policy = self.timeline.get("overlap", {}).get("policy", "error_on_overlap")\
+&#x20;           conflicting = [c[1] for c in candidates]\
+\
+&#x20;           if policy == "error_on_overlap":\
+&#x20;               raise ValueError(\
+&#x20;                   f"检测到时间段重叠冲突: {', '.join(conflicting)} 在 {now_hhmm} 重叠。"\
+&#x20;                   f"请调整时间段配置，或将 overlap.policy 设为 'last_wins'"\
+&#x20;               )\
+\
+&#x20;           \# last_wins：输出重叠警告，列表中后面的优先\
+&#x20;           print(\
+&#x20;               f"[调度] 检测到时间段重叠: {', '.join(conflicting)} 在 {now_hhmm} 重叠"\
+&#x20;           )\
+&#x20;           winner = candidates[-1]\
+&#x20;           print(f"[调度] 冲突策略: last_wins，生效时间段: {winner[1]}")\
+&#x20;           return winner[1]\
+\
+&#x20;       return candidates[0][1]\
+\
+&#x20;   @staticmethod\
+&#x20;   def \_in_range(now_hhmm: str, start: str, end: str) -> bool:\
+&#x20;       """\
+&#x20;       检查时间是否在范围内（支持跨日）\
+\
+&#x20;       Args:\
+&#x20;           now_hhmm: 当前时间 HH:MM\
+\
+pengfei@LAPTOP-97KRK4BC MINGW64 \~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)\
+$\
