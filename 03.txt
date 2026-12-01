@@ -3,2110 +3,1277 @@ pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-
 $ python - <<'PY'
 from pathlib import Path
 
-checks = {
-    "trendradar/market_data/database_snapshot.py": [(1, 300)],
-    "trendradar/market_data/database_backend.py": [(220, 380)],
-    "trendradar/market_data/database_lifecycle.py": [(1, 100), (180, 358)],
+targets = {
+    "trendradar/market_data/market_radar.py": [(207, 320)],
+    "trendradar/market_data/result_store.py": [(1, 300)],
+    "trendradar/market_data/runner.py": [(1, 125)],
+    "trendradar/market_data/sector_data_provider.py": [(266, 390)],
 }
 
-for filename, ranges in checks.items():
+for filename, sections in targets.items():
     path = Path(filename)
-    print(f"\n{'='*20} {filename} {'='*20}")
-
-    if not path.is_file():
-        print("文件不存在")
-        continue
-
     lines = path.read_text(encoding="utf-8").splitlines()
 
-    for start, end in ranges:
-        print(f"\n--- {start}-{end} ---")
-        for i in range(start - 1, min(end, len(lines))):
-            print(f"{i+1}: {lines[i]}")
+    print(f"\n{'=' * 90}\nFILE: {filename}")
 
-PYint("\n只读检查完成。")1}: {lines[j]}" for j in range(start, end)
+    for first, last in sections:
+        end = min(last, len(lines))
+        print(f"\n--- lines {first}-{end} ---")
+        for i in range(first - 1, end):
+            print(f"{i + 1:5}: {lines[i]}")
 
-==================== trendradar/market_data/database_snapshot.py ====================
+print("\n" + "=" * 90)
+PY                  shown.add(i) 1:5}: {lines[i]}")art, end)):rms)arts):
 
---- 1-300 ---
-1: """Safe SQLite snapshots and restore operations for the market database."""
-2:
-3: from __future__ import annotations
-4:
-5: import logging
-6: import os
-7: import sqlite3
-8: import tempfile
-9: from pathlib import Path
-10: logger = logging.getLogger(__name__)
-11:
-12: class MarketDatabaseSnapshotError(RuntimeError):
-13:     """Base error for market database snapshot operations."""
-14:
-15:
-16: class MarketDatabaseValidationError(MarketDatabaseSnapshotError):
-17:     """Raised when a database snapshot is invalid or incompatible."""
-18:
-19:
-20: class MarketDatabaseRestoreError(MarketDatabaseSnapshotError):
-21:     """Raised when restoring a market database fails."""
-22:
-23:
-24: def _resolved(path: str | Path) -> Path:
-25:     return Path(path).expanduser().resolve()
-26:
-27:
-28: def _validate_connection(
-29:     connection: sqlite3.Connection,
-30:     *,
-31:     expected_schema_version: int | None = None,
-32:     allowed_schema_versions: tuple[int, ...] | None = None,
-33: ) -> dict:
-34:     if (
-35:         expected_schema_version is not None
-36:         and allowed_schema_versions is not None
-37:     ):
-38:         raise ValueError(
-39:             "Specify either expected_schema_version or "
-40:             "allowed_schema_versions, not both"
-41:         )
-42:
-43:     if allowed_schema_versions is not None:
-44:         if any(
-45:             isinstance(version, bool)
-46:             or not isinstance(version, int)
-47:             or version <= 0
-48:             for version in allowed_schema_versions
-49:         ):
-50:             raise ValueError(
-51:                 "allowed_schema_versions must contain positive integers"
-52:             )
-53:     integrity = connection.execute("PRAGMA integrity_check").fetchone()
-54:     if integrity is None or integrity[0] != "ok":
-55:         raise MarketDatabaseValidationError(
-56:             f"SQLite integrity check failed: {integrity[0] if integrity else 'no result'}"
-57:         )
-58:
-59:     tables = {
-60:         row[0]
-61:         for row in connection.execute(
-62:             "SELECT name FROM sqlite_master WHERE type='table'"
-63:         )
-64:     }
-65:
-66:     required_tables = {
-67:         "schema_meta",
-68:         "security_master",
-69:         "market_events",
-70:     }
-71:     missing = required_tables - tables
-72:     if missing:
-73:         raise MarketDatabaseValidationError(
-74:             f"Missing required market tables: {', '.join(sorted(missing))}"
-75:         )
-76:
-77:     row = connection.execute(
-78:         "SELECT value FROM schema_meta WHERE key='schema_version'"
-79:     ).fetchone()
-80:     if row is None:
-81:         raise MarketDatabaseValidationError(
-82:             "Market database schema_version is missing"
-83:         )
-84:
-85:     try:
-86:         schema_version = int(row[0])
-87:     except (TypeError, ValueError) as exc:
-88:         raise MarketDatabaseValidationError(
-89:             "Market database schema_version is invalid"
-90:         ) from exc
-91:
-92:     if expected_schema_version is not None:
-93:         if schema_version != expected_schema_version:
-94:             raise MarketDatabaseValidationError(
-95:                 f"Schema version mismatch: expected {expected_schema_version}, "
-96:                 f"got {schema_version}"
-97:             )
-98:
-99:     if allowed_schema_versions is not None:
-100:         if schema_version not in allowed_schema_versions:
-101:             raise MarketDatabaseValidationError(
-102:                 f"Schema version {schema_version} is not in allowed versions "
-103:                 f"{tuple(allowed_schema_versions)}"
-104:             )
-105:
-106:     return {
-107:         "status": "valid",
-108:         "schema_version": schema_version,
-109:         "table_count": len(tables),
-110:     }
-111:
-112:
-113: def validate_snapshot(
-114:     snapshot_path: str | Path,
-115:     *,
-116:     expected_schema_version: int | None = None,
-117:     allowed_schema_versions: tuple[int, ...] | None = None,
-118: ) -> dict:
-119:     """Validate a SQLite market snapshot without modifying it."""
-120:     path = _resolved(snapshot_path)
-121:     if not path.is_file():
-122:         raise MarketDatabaseValidationError(
-123:             f"Snapshot file does not exist: {path}"
-124:         )
-125:
-126:     try:
-127:         connection = sqlite3.connect(
-128:             f"file:{path.as_posix()}?mode=ro",
-129:             uri=True,
-130:             timeout=20,
-131:         )
-132:         try:
-133:             return _validate_connection(
-134:                 connection,
-135:                 expected_schema_version=expected_schema_version,
-136:                 allowed_schema_versions=allowed_schema_versions,
-137:             )
-138:         finally:
-139:             connection.close()
-140:     except MarketDatabaseValidationError:
-141:         raise
-142:     except sqlite3.Error as exc:
-143:         raise MarketDatabaseValidationError(
-144:             f"Unable to read snapshot: {exc}"
-145:         ) from exc
-146:
-147:
-148:
-149:
-150: def create_snapshot(
-151:     source_db_path: str | Path,
-152:     snapshot_path: str | Path,
-153:     *,
-154:     expected_schema_version: int | None = None,
-155: ) -> dict:
-156:     """Create a consistent SQLite snapshot using SQLite's backup API."""
-157:     source = _resolved(source_db_path)
-158:     destination = _resolved(snapshot_path)
-159:
-160:     if not source.is_file():
-161:         raise MarketDatabaseSnapshotError(
-162:             f"Source market database does not exist: {source}"
-163:         )
-164:
-165:     if source == destination:
-166:         raise MarketDatabaseSnapshotError(
-167:             "Snapshot destination must differ from source database"
-168:         )
-169:
-170:     destination.parent.mkdir(parents=True, exist_ok=True)
-171:
-172:     fd, temporary_name = tempfile.mkstemp(
-173:         prefix=f".{destination.name}.",
-174:         suffix=".tmp",
-175:         dir=str(destination.parent),
-176:     )
-177:     os.close(fd)
-178:     temporary = Path(temporary_name)
-179:
-180:     source_connection = None
-181:     snapshot_connection = None
-182:
-183:     try:
-184:         try:
-185:             source_connection = sqlite3.connect(str(source), timeout=20)
-186:             snapshot_connection = sqlite3.connect(
-187:                 str(temporary),
-188:                 timeout=20,
-189:             )
-190:
-191:             source_connection.backup(snapshot_connection)
-192:             snapshot_connection.commit()
-193:
-194:         finally:
-195:             try:
-196:                 if snapshot_connection is not None:
-197:                     snapshot_connection.close()
-198:             finally:
-199:                 if source_connection is not None:
-200:                     source_connection.close()
-201:
-202:         # Both SQLite connections must be closed before validation
-203:         # and atomic replacement, especially on Windows.
-204:         validation = validate_snapshot(
-205:             temporary,
-206:             expected_schema_version=expected_schema_version,
-207:         )
-208:
-209:         os.replace(temporary, destination)
-210:
-211:         return {
-212:             **validation,
-213:             "status": "success",
-214:             "snapshot_path": str(destination),
-215:         }
-216:
-217:     except Exception as exc:
-218:         if isinstance(exc, MarketDatabaseSnapshotError):
-219:             raise
-220:
-221:         raise MarketDatabaseSnapshotError(
-222:             f"Unable to create market database snapshot: {exc}"
-223:         ) from exc
-224:
-225:     finally:
-226:         if temporary.exists():
-227:             temporary.unlink()
-228:
-229: def _cleanup_temporary_files(paths: list[Path | None]) -> None:
-230:     """Best-effort cleanup without stopping after the first failure."""
-231:     for path in paths:
-232:         if path is None:
-233:             continue
-234:
-235:         try:
-236:             path.unlink(missing_ok=True)
-237:         except OSError:
-238:             logger.warning(
-239:                 "Unable to remove temporary database file: %s",
-240:                 path,
-241:                 exc_info=True,
-242:             )
-243:
-244: def restore_snapshot(
-245:     snapshot_path: str | Path,
-246:     target_db_path: str | Path,
-247:     *,
-248:     expected_schema_version: int | None = None,
-249:     allowed_schema_versions: tuple[int, ...] | None = None,
-250: ) -> dict:
-251:     """Restore a validated snapshot while preserving the previous database."""
-252:     snapshot = _resolved(snapshot_path)
-253:     target = _resolved(target_db_path)
-254:
-255:     if not snapshot.is_file():
-256:         raise MarketDatabaseRestoreError(
-257:             f"Snapshot file does not exist: {snapshot}"
-258:         )
-259:
-260:     if snapshot == target:
-261:         raise MarketDatabaseRestoreError(
-262:             "Snapshot and target database paths must differ"
-263:         )
-264:
-265:     try:
-266:         validation = validate_snapshot(
-267:             snapshot,
-268:             expected_schema_version=expected_schema_version,
-269:             allowed_schema_versions=allowed_schema_versions,
-270:         )
-271:     except MarketDatabaseSnapshotError as exc:
-272:         raise MarketDatabaseRestoreError(
-273:             f"Refusing to restore invalid snapshot: {exc}"
-274:         ) from exc
-275:
-276:     target.parent.mkdir(parents=True, exist_ok=True)
-277:
-278:     # Never replace a database while SQLite sidecars exist.
-279:     for suffix in ("-wal", "-shm"):
-280:         sidecar = Path(f"{target}{suffix}")
-281:         if sidecar.exists():
-282:             raise MarketDatabaseRestoreError(
-283:                 f"Target database has an active SQLite sidecar: {sidecar}"
-284:             )
-285:
-286:     fd, temporary_name = tempfile.mkstemp(
-287:         prefix=f".{target.name}.",
-288:         suffix=".restore",
-289:         dir=str(target.parent),
-290:     )
-291:     os.close(fd)
-292:     temporary = Path(temporary_name)
-293:
-294:     backup_path: Path | None = None
-295:     backup_reservation: Path | None = None
-296:     backup_temporary: Path | None = None
-297:
-298:     try:
-299:
-300:         source_connection = None
+==========================================================================================
+FILE: trendradar/market_data/market_radar.py
 
-==================== trendradar/market_data/database_backend.py ====================
+--- lines 207-316 ---
+  207:     def scan_and_persist(
+  208:         self,
+  209:         events: Sequence[MarketEvent],
+  210:         securities: Mapping[str, Security],
+  211:         *,
+  212:         run_at: str | None = None,
+  213:         run_type: str = "snapshot",
+  214:         trusted_relations: Mapping[str, Sequence[MappingEvidence]] | None = None,
+  215:         direct_event_evidence: Mapping[str, Sequence[MappingEvidence]] | None = None,
+  216:         source_status: str = "",
+  217:         quote_source: str = "",
+  218:         quote_data_at: str = "",
+  219:         notes: str = "",
+  220:     ) -> list[Candidate]:
+  221:         """Persist ranked candidates and return the push selection."""
+  222:         selected, _ = self.scan_and_persist_with_run(
+  223:             events,
+  224:             securities,
+  225:             run_at=run_at,
+  226:             run_type=run_type,
+  227:             trusted_relations=trusted_relations,
+  228:             direct_event_evidence=direct_event_evidence,
+  229:             source_status=source_status,
+  230:             quote_source=quote_source,
+  231:             quote_data_at=quote_data_at,
+  232:             notes=notes,
+  233:         )
+  234:         return selected
+  235:
+  236:     def scan_and_persist_with_run(
+  237:         self,
+  238:         events: Sequence[MarketEvent],
+  239:         securities: Mapping[str, Security],
+  240:         *,
+  241:         run_at: str | None = None,
+  242:         run_type: str = "snapshot",
+  243:         trusted_relations: Mapping[str, Sequence[MappingEvidence]] | None = None,
+  244:         direct_event_evidence: Mapping[str, Sequence[MappingEvidence]] | None = None,
+  245:         source_status: str = "",
+  246:         quote_source: str = "",
+  247:         quote_data_at: str = "",
+  248:         notes: str = "",
+  249:     ) -> tuple[list[Candidate], int]:
+  250:         """Persist candidates and return the selection with its exact run ID."""
+  251:         if self.result_store is None:
+  252:             raise RuntimeError("result_store is required for scan_and_persist")
+  253:
+  254:         run_at = run_at or datetime.now(_SHANGHAI_TZ).isoformat(
+  255:             timespec="seconds"
+  256:         )
+  257:
+  258:         started = perf_counter()
+  259:         run_id = self.result_store.start_run(run_at, run_type, notes)
+  260:
+  261:         try:
+  262:             ranked, actual_source, actual_data_at, quality_status = self._scan(
+  263:                 events,
+  264:                 securities,
+  265:                 trusted_relations,
+  266:                 direct_event_evidence,
+  267:                 limit_results=False,
+  268:             )
+  269:
+  270:             selected = ranked[:self.push_limit]
+  271:
+  272:             self.result_store.finish_run(
+  273:                 run_id,
+  274:                 ranked,
+  275:                 status=quality_status,
+  276:                 pushed_codes=[
+  277:                     candidate.security.code for candidate in selected
+  278:                 ],
+  279:                 source_status=(
+  280:                     source_status
+  281:                     or (
+  282:                         f"quote:{quality_status}:{actual_source}"
+  283:                         if actual_source
+  284:                         else "quote:empty"
+  285:                     )
+  286:                 ),
+  287:                 quote_source=quote_source or actual_source,
+  288:                 quote_data_at=quote_data_at or actual_data_at,
+  289:                 duration_ms=int((perf_counter() - started) * 1000),
+  290:                 notes=notes,
+  291:             )
+  292:
+  293:             return selected, run_id
+  294:
+  295:         except Exception as exc:
+  296:             try:
+  297:                 self.result_store.finish_run(
+  298:                     run_id,
+  299:                     [],
+  300:                     status="failed",
+  301:                     source_status=(
+  302:                         source_status
+  303:                         or f"quote:failed:{type(exc).__name__}"
+  304:                     ),
+  305:                     quote_source=quote_source,
+  306:                     quote_data_at=quote_data_at,
+  307:                     duration_ms=int((perf_counter() - started) * 1000),
+  308:                     notes=f"{notes} | {type(exc).__name__}: {exc}".strip(" |"),
+  309:                 )
+  310:             except Exception:
+  311:                 logger.exception(
+  312:                     "Failed to persist radar failure status for run %s",
+  313:                     run_id,
+  314:                 )
+  315:
+  316:             raise
 
---- 220-380 ---
-220:             if not temp_path.is_file() or temp_path.stat().st_size == 0:
-221:                 raise MarketDatabaseRemoteError(
-222:                     "远程市场数据库下载结果为空。"
-223:                 )
-224:
-225:             try:
-226:                 validation = validate_snapshot(
-227:                     temp_path,
-228:                     allowed_schema_versions=self.download_allowed_schema_versions,
-229:                 )
-230:             except MarketDatabaseValidationError as exc:
-231:                 raise MarketDatabaseRemoteError(
-232:                     f"远程市场数据库完整性验证失败，拒绝替换本地数据库: {exc}"
-233:                 ) from exc
-234:
-235:             os.replace(temp_path, destination)
-236:
-237:             return {
-238:                 "status": "success",
-239:                 "object_key": self.object_key,
-240:                 "destination": str(destination),
-241:                 "size_bytes": destination.stat().st_size,
-242:                 "schema_version": validation["schema_version"],
-243:                 "table_count": validation["table_count"],
-244:             }
-245:         finally:
-246:             temp_path.unlink(missing_ok=True)
-247:
-248:
-249:     def upload_database(self, snapshot_path: str | Path) -> dict[str, Any]:
-250:         """Validate a SQLite snapshot before uploading it."""
-251:         snapshot_path = Path(snapshot_path)
-252:
-253:         if not snapshot_path.is_file():
-254:             raise MarketDatabaseRemoteError(
-255:                 f"市场数据库快照不存在: {snapshot_path}"
-256:             )
-257:
-258:         if snapshot_path.stat().st_size == 0:
-259:             raise MarketDatabaseRemoteError(
-260:                 "市场数据库快照为空，拒绝上传。"
-261:             )
-262:
-263:         try:
-264:             validation = validate_snapshot(
-265:                 snapshot_path,
-266:                 expected_schema_version=self.upload_expected_schema_version,
-267:             )
-268:         except MarketDatabaseValidationError as exc:
-269:             raise MarketDatabaseRemoteError(
-270:                 f"市场数据库快照验证失败，拒绝上传: {exc}"
-271:             ) from exc
-272:
-273:         try:
-274:             self.client.upload_file(
-275:                 str(snapshot_path),
-276:                 self.bucket_name,
-277:                 self.object_key,
-278:             )
-279:         except Exception as exc:
-280:             raise MarketDatabaseRemoteError(
-281:                 f"上传市场数据库失败: {exc}"
-282:             ) from exc
-283:
-284:         return {
-285:             "status": "success",
-286:             "object_key": self.object_key,
-287:             "size_bytes": snapshot_path.stat().st_size,
-288:             "schema_version": validation["schema_version"],
-289:             "table_count": validation["table_count"],
-290:         }
+==========================================================================================
+FILE: trendradar/market_data/result_store.py
 
-==================== trendradar/market_data/database_lifecycle.py ====================
+--- lines 1-300 ---
+    1: # 本文件持久化市场雷达每次运行的状态、全量排序候选、评分证据与推送标记，供历史复盘和质量评估使用。
+    2:
+    3: """SQLite persistence for radar runs and complete candidate snapshots."""
+    4:
+    5:
+    6:
+    7: import json
+    8:
+    9: import sqlite3
+   10:
+   11: from contextlib import contextmanager
+   12:
+   13: from pathlib import Path
+   14:
+   15: from typing import Iterator, Sequence
+   16:
+   17:
+   18:
+   19: from trendradar.market_data.models import Candidate
+   20:
+   21:
+   22:
+   23:
+   24:
+   25: class RadarResultStore:
+   26:
+   27:     """Persist run metadata and all ranked candidates, not only push selections."""
+   28:
+   29:
+   30:
+   31:     def __init__(self, db_path: str = "output/market/market.db"):
+   32:
+   33:         self.db_path = Path(db_path)
+   34:
+   35:         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+   36:
+   37:         with self.connect() as conn:
+   38:
+   39:             conn.execute("""CREATE TABLE IF NOT EXISTS radar_runs (
+   40:
+   41:                 run_id INTEGER PRIMARY KEY AUTOINCREMENT,
+   42:
+   43:                 run_at TEXT NOT NULL,
+   44:
+   45:                 run_type TEXT NOT NULL DEFAULT 'snapshot' CHECK(run_type IN ('snapshot','intraday','backfill','manual','scheduled')),
+   46:
+   47:                 status TEXT NOT NULL DEFAULT 'started' CHECK(status IN ('started','success','partial','failed')),
+   48:
+   49:                 candidate_count INTEGER NOT NULL DEFAULT 0,
+   50:
+   51:                 pushed_count INTEGER NOT NULL DEFAULT 0,
+   52:
+   53:                 source_status TEXT NOT NULL DEFAULT '',
+   54:
+   55:                 quote_source TEXT NOT NULL DEFAULT '',
+   56:
+   57:                 quote_data_at TEXT NOT NULL DEFAULT '',
+   58:
+   59:                 duration_ms INTEGER NOT NULL DEFAULT 0 CHECK(duration_ms >= 0),
+   60:
+   61:                 notes TEXT NOT NULL DEFAULT ''
+   62:
+   63:             )""")
+   64:
+   65:             conn.execute("""CREATE TABLE IF NOT EXISTS radar_candidates (
+   66:
+   67:                 run_id INTEGER NOT NULL,
+   68:
+   69:                 code TEXT NOT NULL,
+   70:
+   71:                 tier TEXT NOT NULL CHECK(tier IN ('A','B','C')),
+   72:
+   73:                 score REAL NOT NULL DEFAULT 0,
+   74:
+   75:                 causal_status TEXT NOT NULL DEFAULT 'unverified',
+   76:
+   77:                 reasons TEXT NOT NULL DEFAULT '',
+   78:
+   79:                 evidence_json TEXT NOT NULL DEFAULT '[]',
+   80:
+   81:                 quote_timestamp TEXT NOT NULL DEFAULT '',
+   82:
+   83:                 quote_source_timestamp TEXT NOT NULL DEFAULT '',
+   84:
+   85:                 quote_timestamp_quality TEXT NOT NULL DEFAULT 'legacy_unknown',
+   86:
+   87:                 pushed INTEGER NOT NULL DEFAULT 0 CHECK(pushed IN (0,1)),
+   88:
+   89:                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+   90:
+   91:                 PRIMARY KEY(run_id,code),
+   92:
+   93:                 FOREIGN KEY(run_id) REFERENCES radar_runs(run_id) ON DELETE CASCADE
+   94:
+   95:             )""")
+   96:
+   97:             columns = {row["name"] for row in conn.execute("PRAGMA table_info(radar_candidates)")}
+   98:
+   99:             if "quote_source_timestamp" not in columns:
+  100:
+  101:                 conn.execute(
+  102:
+  103:                     "ALTER TABLE radar_candidates ADD COLUMN quote_source_timestamp TEXT NOT NULL DEFAULT ''"
+  104:
+  105:                 )
+  106:
+  107:             if "quote_timestamp_quality" not in columns:
+  108:
+  109:                 conn.execute(
+  110:
+  111:                     "ALTER TABLE radar_candidates ADD COLUMN quote_timestamp_quality TEXT NOT NULL DEFAULT 'legacy_unknown'"
+  112:
+  113:                 )
+  114:
+  115:             conn.execute("CREATE INDEX IF NOT EXISTS idx_radar_runs_time_status ON radar_runs(run_at DESC,status)")
+  116:
+  117:             conn.execute("CREATE INDEX IF NOT EXISTS idx_radar_candidates_code_run ON radar_candidates(code,run_id DESC)")
+  118:
+  119:             conn.execute("CREATE INDEX IF NOT EXISTS idx_radar_candidates_run_score ON radar_candidates(run_id,score DESC)")
+  120:
+  121:
+  122:
+  123:     @contextmanager
+  124:
+  125:     def connect(self) -> Iterator[sqlite3.Connection]:
+  126:
+  127:         conn = sqlite3.connect(str(self.db_path), timeout=20)
+  128:
+  129:         conn.row_factory = sqlite3.Row
+  130:
+  131:         conn.execute("PRAGMA foreign_keys=ON")
+  132:
+  133:         conn.execute("PRAGMA busy_timeout=20000")
+  134:
+  135:         try:
+  136:
+  137:             yield conn
+  138:
+  139:             conn.commit()
+  140:
+  141:         except Exception:
+  142:
+  143:             conn.rollback()
+  144:
+  145:             raise
+  146:
+  147:         finally:
+  148:
+  149:             conn.close()
+  150:
+  151:
+  152:
+  153:     def start_run(
+  154:
+  155:         self,
+  156:
+  157:         run_at: str,
+  158:
+  159:         run_type: str = "snapshot",
+  160:
+  161:         notes: str = "",
+  162:
+  163:     ) -> int:
+  164:
+  165:         valid_run_types = {
+  166:
+  167:             "snapshot",
+  168:
+  169:             "intraday",
+  170:
+  171:             "backfill",
+  172:
+  173:             "manual",
+  174:
+  175:             "scheduled",
+  176:
+  177:         }
+  178:
+  179:
+  180:
+  181:         if not run_at.strip() or run_type not in valid_run_types:
+  182:
+  183:             raise ValueError("run_at and a valid run_type are required")
+  184:
+  185:
+  186:
+  187:         with self.connect() as conn:
+  188:
+  189:             row = conn.execute(
+  190:
+  191:                 """
+  192:
+  193:                 INSERT INTO radar_runs(
+  194:
+  195:                     run_at,
+  196:
+  197:                     run_type,
+  198:
+  199:                     status,
+  200:
+  201:                     notes
+  202:
+  203:                 )
+  204:
+  205:                 VALUES (?, ?, 'started', ?)
+  206:
+  207:                 RETURNING run_id
+  208:
+  209:                 """,
+  210:
+  211:                 (run_at.strip(), run_type, notes.strip()),
+  212:
+  213:             ).fetchone()
+  214:
+  215:
+  216:
+  217:             return int(row["run_id"])
+  218:
+  219:
+  220:
+  221:     @staticmethod
+  222:
+  223:     def _evidence_json(candidate: Candidate) -> str:
+  224:
+  225:         return json.dumps([{
+  226:
+  227:             "target_code": item.target_code,
+  228:
+  229:             "mapping_type": item.mapping_type,
+  230:
+  231:             "confidence": item.confidence,
+  232:
+  233:             "evidence": item.evidence,
+  234:
+  235:             "source": item.source,
+  236:
+  237:             "source_url": item.source_url,
+  238:
+  239:             "direction": item.direction,
+  240:
+  241:             "verified": item.verified,
+  242:
+  243:         } for item in candidate.evidence], ensure_ascii=False, separators=(",", ":"))
+  244:
+  245:
+  246:
+  247:     def finish_run(self, run_id: int, candidates: Sequence[Candidate], *, status: str,
+  248:
+  249:                    pushed_codes: Sequence[str] = (), source_status: str = "",
+  250:
+  251:                    quote_source: str = "", quote_data_at: str = "", duration_ms: int = 0,
+  252:
+  253:                    notes: str = "") -> None:
+  254:
+  255:         if status not in {"success", "partial", "failed"} or duration_ms < 0:
+  256:
+  257:             raise ValueError("invalid run status or duration")
+  258:
+  259:         pushed = set(pushed_codes)
+  260:
+  261:         with self.connect() as conn:
+  262:
+  263:             exists = conn.execute("SELECT run_id FROM radar_runs WHERE run_id=?", (run_id,)).fetchone()
+  264:
+  265:             if exists is None:
+  266:
+  267:                 raise LookupError(f"radar run {run_id} not found")
+  268:
+  269:             conn.execute("DELETE FROM radar_candidates WHERE run_id=?", (run_id,))
+  270:
+  271:             conn.executemany("""INSERT INTO radar_candidates
+  272:
+  273:                 (run_id,code,tier,score,causal_status,reasons,evidence_json,quote_timestamp,
+  274:
+  275:                  quote_source_timestamp,quote_timestamp_quality,pushed)
+  276:
+  277:                 VALUES(?,?,?,?,?,?,?,?,?,?,?)""", [(
+  278:
+  279:                 run_id, c.security.code, c.tier, float(c.score), c.causal_status,
+  280:
+  281:                 " | ".join(c.reasons), self._evidence_json(c),
+  282:
+  283:                 c.quote.timestamp if c.quote else "",
+  284:
+  285:                 c.quote.source_timestamp if c.quote else "",
+  286:
+  287:                 c.quote.timestamp_quality if c.quote else "legacy_unknown",
+  288:
+  289:                 int(c.security.code in pushed),
+  290:
+  291:             ) for c in candidates])
+  292:
+  293:             conn.execute("""UPDATE radar_runs SET status=?,candidate_count=?,pushed_count=?,source_status=?,
+  294:
+  295:                 quote_source=?,quote_data_at=?,duration_ms=?,notes=? WHERE run_id=?""",
+  296:
+  297:                 (status, len(candidates), len(pushed.intersection({c.security.code for c in candidates})),
+  298:
+  299:                  source_status, quote_source, quote_data_at, duration_ms, notes, run_id))
+  300:
 
---- 1-100 ---
-1:
-2: """Safe lifecycle management for the independent market SQLite database."""
-3:
-4: from __future__ import annotations
-5:
-6: import json
-7: import logging
-8: import os
-9: import re
-10: import tempfile
-11: from pathlib import Path
-12: from typing import Any
-13: from uuid import uuid4
-14:
-15: logger = logging.getLogger(__name__)
-16:
-17: from .database_snapshot import (
-18:     _cleanup_temporary_files,
-19:     create_snapshot,
-20:     restore_snapshot,
-21:     validate_snapshot,
-22: )
-23: from .database_backend import (
-24:     MarketDatabaseNotFoundError,
-25:     MarketDatabaseRemoteError,
-26: )
-27: from .storage import MarketStorage
-28:
-29:
-30: class MarketDatabaseLifecycleError(RuntimeError):
-31:     """Raised when the market database lifecycle cannot proceed."""
-32:
-33:
-34: class MarketDatabaseLockError(MarketDatabaseLifecycleError):
-35:     """Raised when another process owns the market database."""
-36:
-37:
-38: class MarketDatabaseLifecycle:
-39:     """Coordinate local database initialization, remote restore and upload.
-40:
-41:     The lifecycle lock is held from start() until finish() or abort().
-42:     """
-43:
-44:     VALID_MODES = {"local", "auto", "remote"}
-45:
-46:     def __init__(
-47:         self,
-48:         db_path: str | Path,
-49:         *,
-50:         backend: Any = None,
-51:         storage_mode: str = "local",
-52:         run_id: str | None = None,
-53:         download_allowed_schema_versions: tuple[int, ...] = (18, 19, 20, 21),
-54:         current_schema_version: int = MarketStorage.SCHEMA_VERSION,
-55:     ) -> None:
-56:         self.db_path = Path(db_path)
-57:         self.backend = backend
-58:         self.storage_mode = str(storage_mode).strip().lower()
-59:
-60:         if self.storage_mode not in self.VALID_MODES:
-61:             raise ValueError(
-62:                 f"Unsupported storage_mode: {self.storage_mode}"
-63:             )
-64:
-65:         if self.storage_mode == "remote" and backend is None:
-66:             raise MarketDatabaseLifecycleError(
-67:                 "Remote storage is required but no backend is configured"
-68:             )
-69:
-70:         if (
-71:             not isinstance(download_allowed_schema_versions, (tuple, list))
-72:             or not download_allowed_schema_versions
-73:             or any(
-74:                 isinstance(version, bool)
-75:                 or not isinstance(version, int)
-76:                 or version <= 0
-77:                 for version in download_allowed_schema_versions
-78:             )
-79:         ):
-80:             raise ValueError(
-81:                 "download_allowed_schema_versions must contain "
-82:                 "positive integers"
-83:             )
-84:
-85:         if (
-86:             isinstance(current_schema_version, bool)
-87:             or not isinstance(current_schema_version, int)
-88:             or current_schema_version <= 0
-89:         ):
-90:             raise ValueError(
-91:                 "current_schema_version must be a positive integer"
-92:             )
-93:
-94:         self.download_allowed_schema_versions = tuple(
-95:             download_allowed_schema_versions
-96:         )
-97:         self.current_schema_version = current_schema_version
-98:         self.run_id = uuid4().hex if run_id is None else run_id
-99:
-100:         if (
+==========================================================================================
+FILE: trendradar/market_data/runner.py
 
---- 180-358 ---
-180:                 f"Market database is locked: {self.lock_path}. "
-181:                 "Check whether another workflow is running. "
-182:                 "Do not delete the lock until its owner is confirmed stopped."
-183:             ) from exc
-184:
-185:         except Exception:
-186:             if lock_fd is not None:
-187:                 try:
-188:                     os.close(lock_fd)
-189:                 except OSError:
-190:                     logger.warning(
-191:                         "Unable to close market database lock file descriptor "
-192:                         "during acquisition cleanup",
-193:                         exc_info=True,
-194:                     )
-195:
-196:                 try:
-197:                     if self._lock_file_matches_identity():
-198:                         self.lock_path.unlink(missing_ok=True)
-199:                 except OSError:
-200:                     logger.warning(
-201:                         "Unable to remove market database lock file "
-202:                         "during acquisition cleanup: %s",
-203:                         self.lock_path,
-204:                         exc_info=True,
-205:                     )
-206:                 finally:
-207:                     self._lock_identity = None
-208:
-209:             raise
-210:
-211:     def _release_lock(self) -> None:
-212:         if self._lock_fd is None:
-213:             return
-214:
-215:         lock_fd = self._lock_fd
-216:         self._lock_fd = None
-217:
-218:         try:
-219:             os.close(lock_fd)
-220:         except OSError:
-221:             logger.warning(
-222:                 "Unable to close market database lock file descriptor",
-223:                 exc_info=True,
-224:             )
-225:
-226:         try:
-227:             if self._lock_file_matches_identity():
-228:                 try:
-229:                     self.lock_path.unlink(missing_ok=True)
-230:                 except OSError:
-231:                     logger.warning(
-232:                         "Unable to remove market database lock file: %s",
-233:                         self.lock_path,
-234:                         exc_info=True,
-235:                     )
-236:         finally:
-237:             self._lock_identity = None
-238:
-239:     def _initialize_local_database(self) -> dict[str, Any]:
-240:         self.storage = MarketStorage(str(self.db_path))
-241:
-242:         return {
-243:             "status": "initialized_or_opened",
-244:             "source": "local",
-245:             "db_path": str(self.db_path),
-246:         }
-247:
-248:     def _restore_remote_database(self) -> dict[str, Any]:
-249:         if self.backend is None:
-250:             if self.storage_mode == "remote":
-251:                 raise MarketDatabaseLifecycleError(
-252:                     "Remote storage backend is unavailable"
-253:                 )
-254:
-255:             return self._initialize_local_database()
-256:
-257:         if not self.backend.remote_database_exists():
-258:             # A missing remote object is different from a remote service error.
-259:             # Preserve an existing local database instead of replacing it.
-260:             return self._initialize_local_database()
-261:
-262:         download_path = self.db_path.with_name(
-263:             f".{self.db_path.name}.{self.run_id}.download"
-264:         )
-265:         staging_path = self.db_path.with_name(
-266:             f".{self.db_path.name}.{self.run_id}.staging"
-267:         )
-268:
-269:         try:
-270:             download_result = self.backend.download_database(
-271:                 download_path
-272:             )
-273:
-274:             # Restore the remote snapshot to an isolated staging database.
-275:             # The production database remains untouched during migration.
-276:             staging_restore_result = restore_snapshot(
-277:                 download_path,
-278:                 staging_path,
-279:                 allowed_schema_versions=(
-280:                     self.download_allowed_schema_versions
-281:                 ),
-282:             )
-283:
-284:             # MarketStorage performs any required schema migration.
-285:             staging_storage = MarketStorage(str(staging_path))
-286:             del staging_storage
-287:
-288:             staging_validation = validate_snapshot(
-289:                 staging_path,
-290:                 expected_schema_version=self.current_schema_version,
-291:             )
-292:
-293:             # Only a successfully migrated and validated database may
-294:             # replace the production database. restore_snapshot preserves
-295:             # the previous database in a unique backup file.
-296:             restore_result = restore_snapshot(
-297:                 staging_path,
-298:                 self.db_path,
-299:                 expected_schema_version=self.current_schema_version,
-300:             )
-301:
-302:             self.storage = MarketStorage(str(self.db_path))
-303:
-304:             return {
-305:                 "status": "restored",
-306:                 "source": "remote",
-307:                 "download": download_result,
-308:                 "staging_restore": staging_restore_result,
-309:                 "staging_validation": staging_validation,
-310:                 "restore": restore_result,
-311:             }
-312:         finally:
-313:             _cleanup_temporary_files(
-314:                 [
-315:                     download_path,
-316:                     Path(f"{download_path}-wal"),
-317:                     Path(f"{download_path}-shm"),
-318:                     staging_path,
-319:                     Path(f"{staging_path}-wal"),
-320:                     Path(f"{staging_path}-shm"),
-321:                 ]
-322:             )
-323:
-324:
-325:
-326:     def start(self) -> dict[str, Any]:
-327:         """Acquire exclusive ownership and prepare the database."""
-328:         if self._started:
-329:             raise MarketDatabaseLifecycleError(
-330:                 "Database lifecycle has already started"
-331:             )
-332:
-333:         if self._finished:
-334:             raise MarketDatabaseLifecycleError(
-335:                 "Database lifecycle has already finished"
-336:             )
-337:
-338:         self._acquire_lock()
-339:
-340:         try:
-341:             if self.storage_mode == "local":
-342:                 result = self._initialize_local_database()
-343:             else:
-344:                 result = self._restore_remote_database()
-345:
-346:             database_status = result.get("status", "")
-347:
-348:             result["database_status"] = database_status
-349:             result["status"] = "success"
-350:
-351:             self._started = True
-352:             return result
-353:
-354:         except Exception:
-355:             self._release_lock()
-356:             raise
-357:
-358:     def finish(self) -> dict[str, Any]:
+--- lines 1-125 ---
+    1: """Runnable entry point for one complete market-opportunity radar scan.
+    2:
+    3: Run with:
+    4:     python -m trendradar.market_data.runner
+    5:     python -m trendradar.market_data.runner --refresh-universe
+    6: """
+    7: from __future__ import annotations
+    8:
+    9: import argparse
+   10: import json
+   11: from datetime import datetime
+   12: from zoneinfo import ZoneInfo
+   13: from pathlib import Path
+   14: from typing import Sequence
+   15: _SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")
+   16:
+   17: from trendradar.market_data.macro_event_fetcher import MacroEventFetcher
+   18: from trendradar.market_data.market_radar import MarketRadar
+   19: from trendradar.market_data.trading_status_service import build_trading_status_service
+   20: from trendradar.market_data.models import MarketEvent
+   21: from trendradar.market_data.quote_fetcher import EastmoneyBatchQuoteProvider, QuoteFetcher
+   22: from trendradar.market_data.relation_store import CrossMarketRelationStore
+   23: from trendradar.market_data.result_store import RadarResultStore
+   24: from trendradar.market_data.security_master_provider import (
+   25:     DataSourceStatusRecordingError,
+   26:     EastmoneySecurityMasterProvider,
+   27:     SecurityMasterUpdater,
+   28: )
+   29: from trendradar.market_data.storage import MarketStorage
+   30: from trendradar.market_data.database_lifecycle import (
+   31:     MarketDatabaseLifecycle,
+   32: )
+   33: from trendradar.market_data.us_event_fetcher import USEventFetcher
+   34: from trendradar.market_data.listing_status_provider import (
+   35:     ExchangeListingStatusUpdater,
+   36: )
+   37: from trendradar.market_data.sector_data_provider import (
+   38:     AkShareShenwanProvider, SectorDataUpdater,
+   39: )
+   40:
+   41:
+   42:
+   43: def run_once(
+   44:     *,
+   45:     db_path: str = "output/market/market.db",
+   46:     events: Sequence[MarketEvent],
+   47:     quote_fetcher: object,
+   48:     run_type: str = "manual",
+   49:     max_candidates: int = 100,
+   50:     push_limit: int = 10,
+   51:     storage: MarketStorage | None = None,
+   52: ) -> dict:
+   53:     """Run and persist one scan; dependencies are injectable for offline tests."""
+   54:     if storage is None:
+   55:         storage = MarketStorage(db_path)
+   56:     else:
+   57:         expected_path = Path(db_path).resolve()
+   58:         actual_path = Path(storage.db_path).resolve()
+   59:
+   60:         if expected_path != actual_path:
+   61:             raise ValueError(
+   62:                 "db_path must match the injected MarketStorage database path"
+   63:             )
+   64:
+   65:     trading_status_service = build_trading_status_service(storage)
+   66:
+   67:     event_list = list(events)
+   68:     storage.save_events(event_list)
+   69:     securities = {item.code: item for item in storage.load_securities()}
+   70:     result_store = RadarResultStore(db_path)
+   71:     relation_store = CrossMarketRelationStore(db_path)
+   72:     radar = MarketRadar(
+   73:         quote_fetcher=quote_fetcher,
+   74:         max_candidates=max_candidates,
+   75:         push_limit=push_limit,
+   76:         relation_store=relation_store,
+   77:         result_store=result_store,
+   78:         trading_status_service=trading_status_service,
+   79:     )
+   80:     selected, radar_run_id = radar.scan_and_persist_with_run(
+   81:         event_list,
+   82:         securities,
+   83:         run_type=run_type,
+   84:         source_status=f"events:loaded:{len(event_list)}",
+   85:         notes=f"events={len(event_list)}; securities={len(securities)}",
+   86:     )
+   87:
+   88:     persisted = result_store.get_run(radar_run_id)
+   89:     if persisted is None:
+   90:         raise RuntimeError(
+   91:             f"Radar run {radar_run_id} completed without a persisted record"
+   92:         )
+   93:     return {
+   94:         "status": persisted["run"]["status"],
+   95:         "run": persisted["run"],
+   96:         "event_count": len(event_list),
+   97:         "security_count": len(securities),
+   98:         "selected_count": len(selected),
+   99:         "candidates": persisted["candidates"],
+  100:     }
+  101:
+  102:
+  103:
+  104:
+  105: def _close_resource_safely(resource: object, label: str) -> None:
+  106:     """Best-effort cleanup: resource cleanup must not override business results."""
+  107:     close = getattr(resource, "close", None)
+  108:     if not callable(close):
+  109:         return
+  110:
+  111:     try:
+  112:         close()
+  113:     except Exception as exc:
+  114:         print(
+  115:             f"[Market Cleanup] {label} 关闭失败: "
+  116:             f"{type(exc).__name__}: {exc}"
+  117:         )
+  118:
+  119:
+  120: def _refresh_security_master(storage: MarketStorage) -> object:
+  121:     """Refresh security master and always close the locally owned Provider."""
+  122:     provider = EastmoneySecurityMasterProvider()
+  123:     try:
+  124:         return SecurityMasterUpdater(provider, storage).update()
+  125:     finally:
 
-========== 版本相关测试文件 ==========
+==========================================================================================
+FILE: trendradar/market_data/sector_data_provider.py
 
---- tests\market_data\test_audit_remote_database.py ---
-38:             backend = backend_class.return_value
-39:             backend.download_database.return_value = {
-40:                 "status": "success",
-41:                 "schema_version": 14,
-42:             }
-43:
-44:             result = audit.download_and_audit_remote(
-45:                 self.remote_config,
-49:         backend_class.assert_called_once_with(
-50:             self.remote_config,
-51:             object_key="market/market.db",
-52:             expected_schema_version=14,
-53:         )
-54:         backend.download_database.assert_called_once_with(self.destination)
-55:         audit_mock.assert_called_once_with(self.destination)
-56:         backend.upload_database.assert_not_called()
+--- lines 266-382 ---
+  266: class SectorDataUpdater:
+  267:     """Validate a complete sector snapshot and atomically replace one provider's data."""
+  268:
+  269:     def __init__(self, provider: SectorDataProvider, storage: object,
+  270:                  minimum_sectors: int = 20, minimum_memberships: int = 1000,
+  271:                  maximum_unmatched_ratio: float = 0.05, minimum_matched_securities: int = 500):
+  272:         if minimum_sectors < 1 or minimum_memberships < 1:
+  273:             raise ValueError("行业和成员关系最小数量必须为正数")
+  274:         if not 0 <= maximum_unmatched_ratio < 1:
+  275:             raise ValueError("maximum_unmatched_ratio必须在[0,1)范围内")
+  276:         self.provider = provider
+  277:         self.storage = storage
+  278:         self.minimum_sectors = minimum_sectors
+  279:         self.minimum_memberships = minimum_memberships
+  280:         self.maximum_unmatched_ratio = maximum_unmatched_ratio
+  281:         self.minimum_matched_securities = minimum_matched_securities
+  282:
+  283:     def update(self) -> SectorRefreshResult:
+  284:         snapshot = self.provider.fetch_snapshot()
+  285:         if not snapshot.sectors or len(snapshot.sectors) < self.minimum_sectors:
+  286:             raise SecurityMasterSourceError("行业快照为空或数量不足，拒绝写库")
+  287:         if not snapshot.memberships or len(snapshot.memberships) < self.minimum_memberships:
+  288:             raise SecurityMasterSourceError("行业成员快照为空或数量不足，拒绝写库")
+  289:         sector_codes = [item.sector_code for item in snapshot.sectors]
+  290:         if len(set(sector_codes)) != len(sector_codes):
+  291:             raise SecurityMasterSourceError("行业快照包含重复行业代码")
+  292:         if any(not item.sector_code or not item.sector_name.strip()
+  293:                or item.sector_type != "industry" for item in snapshot.sectors):
+  294:             raise SecurityMasterSourceError("行业快照包含非法行业记录")
+  295:         sector_by_code = {item.sector_code: item for item in snapshot.sectors}
+  296:         for item in snapshot.sectors:
+  297:             if item.sector_code.startswith("SW1:"):
+  298:                 if item.parent_sector_code:
+  299:                     raise SecurityMasterSourceError(
+  300:                         f"申万一级行业不得设置父级行业: {item.sector_code}"
+  301:                     )
+  302:             elif item.sector_code.startswith("SW2:"):
+  303:                 parent = sector_by_code.get(item.parent_sector_code)
+  304:                 if not parent or not item.parent_sector_code.startswith("SW1:"):
+  305:                     raise SecurityMasterSourceError(
+  306:                         f"申万二级行业父级不存在或层级错误: {item.sector_code} -> {item.parent_sector_code}"
+  307:                     )
+  308:             elif item.parent_sector_code:
+  309:                 raise SecurityMasterSourceError(
+  310:                     f"非申万行业不能使用申万父级字段: {item.sector_code}"
+  311:                 )
+  312:         membership_keys = set()
+  313:         for item in snapshot.memberships:
+  314:             key = (item.security_code, item.sector_code, item.valid_from)
+  315:             if key in membership_keys:
+  316:                 raise SecurityMasterSourceError(f"行业成员关系重复: {key}")
+  317:             membership_keys.add(key)
+  318:             if item.sector_code not in set(sector_codes):
+  319:                 # Parent sector records are included in the same snapshot.
+  320:                 raise SecurityMasterSourceError(f"成员关系引用未知行业: {item.sector_code}")
+  321:             if not re.fullmatch(r"\d{6}", item.security_code):
+  322:                 raise SecurityMasterSourceError(f"行业成员证券代码非法: {item.security_code}")
+  323:             if not 0 <= item.confidence <= 1:
+  324:                 raise SecurityMasterSourceError("行业成员置信度必须在0到1之间")
+  325:
+  326:         with self.storage.connect() as connection:
+  327:             known = {
+  328:                 row[0] for row in connection.execute(
+  329:                     "SELECT code FROM security_master WHERE exchange IN ('SH','SZ')"
+  330:                 )
+  331:             }
+  332:             incoming_codes = {item.security_code for item in snapshot.memberships}
+  333:             excluded = {
+  334:                 code for code in incoming_codes
+  335:                 if _is_strategy_excluded_security(code)
+  336:             }
+  337:             eligible_incoming = incoming_codes - excluded
+  338:             eligible_known = {
+  339:                 code for code in known
+  340:                 if not _is_strategy_excluded_security(code)
+  341:             }
+  342:             matched = eligible_incoming & eligible_known
+  343:             unmatched = eligible_incoming - eligible_known
+  344:             unmatched_ratio = len(unmatched) / max(1, len(eligible_incoming))
+  345:             if len(matched) < self.minimum_matched_securities or unmatched_ratio > self.maximum_unmatched_ratio:
+  346:                 raise SecurityMasterSourceError(
+  347:                     "申万成员与本地证券主数据匹配异常: "
+  348:                     f"matched={len(matched)}, unmatched={len(unmatched)}, "
+  349:                     f"excluded={len(excluded)}, "
+  350:                     f"ratio={unmatched_ratio:.2%}"
+  351:                 )
+  352:
+  353:             # Only replace records owned by this provider. Other taxonomies survive.
+  354:             connection.execute(
+  355:                 "DELETE FROM sector_membership WHERE source=?", (snapshot.provider,)
+  356:             )
+  357:             connection.execute(
+  358:                 "DELETE FROM sector_master WHERE provider=?", (snapshot.provider,)
+  359:             )
+  360:             connection.executemany(
+  361:                 """INSERT INTO sector_master
+  362:                 (sector_code,sector_name,sector_type,parent_sector_code,provider,source_url,source_updated_at)
+  363:                 VALUES(?,?,?,?,?,?,?)""",
+  364:                 [(item.sector_code, item.sector_name, item.sector_type, item.parent_sector_code,
+  365:                   snapshot.provider, item.source_url, item.source_updated_at or snapshot.fetched_at)
+  366:                  for item in snapshot.sectors],
+  367:             )
+  368:             connection.executemany(
+  369:                 """INSERT INTO sector_membership
+  370:                 (security_code,sector_code,valid_from,valid_to,source,source_url,confidence)
+  371:                 VALUES(?,?,?,'',?,?,?)""",
+  372:                 [(item.security_code, item.sector_code, item.valid_from, snapshot.provider,
+  373:                   item.source_url, item.confidence)
+  374:                  for item in snapshot.memberships if item.security_code in matched],
+  375:             )
+  376:
+  377:         return SectorRefreshResult(
+  378:             provider=snapshot.provider, sector_count=len(snapshot.sectors),
+  379:             membership_count=sum(1 for item in snapshot.memberships if item.security_code in matched),
+  380:             matched_security_count=len(matched), unmatched_security_count=len(unmatched),
+  381:             excluded_security_count=len(excluded),
+  382:         )
 
---- tests\market_data\test_audit_remote_security_master.py ---
-28:                 );
-29:
-30:                 INSERT INTO schema_meta(key, value)
-31:                 VALUES ('schema_version', '14');
-32:
-33:                 CREATE TABLE security_master (
-34:                     code TEXT PRIMARY KEY,
-35:                     name TEXT NOT NULL,
-69:         report = audit_database(self.db_path)
-70:
-71:         self.assertEqual(report["status"], "passed")
-72:         self.assertEqual(report["schema_version"], 14)
-73:         self.assertEqual(report["security_total"], 10)
-74:
-75:     def test_counts_listing_statuses_and_sources(self):
-76:         report = audit_database(self.db_path)
-115:         after = hashlib.sha256(self.db_path.read_bytes()).hexdigest()
-116:         self.assertEqual(before, after)
-117:
-118:     def test_rejects_wrong_schema_version(self):
-119:         connection = sqlite3.connect(self.db_path)
-120:         try:
-121:             connection.execute(
-122:                 "UPDATE schema_meta SET value='13' WHERE key='schema_version'"
-119:         connection = sqlite3.connect(self.db_path)
-120:         try:
-121:             connection.execute(
-122:                 "UPDATE schema_meta SET value='13' WHERE key='schema_version'"
-123:             )
-124:             connection.commit()
-125:         finally:
-126:             connection.close()
+==========================================================================================
+NOTIFICATION IMPLEMENTATIONS
 
---- tests\market_data\test_database_backend.py ---
-29:         "TestOperation",
-30:     )
-31:
-32: def make_valid_database_bytes(schema_version=18):
-33:     connection = sqlite3.connect(":memory:")
-34:     try:
-35:         connection.execute(
-36:             """
-43:         connection.execute(
-44:             """
-45:             INSERT INTO schema_meta (key, value)
-46:             VALUES ('schema_version', ?)
-47:             """,
-48:             (str(schema_version),),
-49:         )
-50:         connection.execute(
-45:             INSERT INTO schema_meta (key, value)
-46:             VALUES ('schema_version', ?)
-47:             """,
-48:             (str(schema_version),),
-49:         )
-50:         connection.execute(
-51:             """
-52:             CREATE TABLE security_master (
-105:                 "REGION": "",
-106:             },
-107:             client=self.client,
-108:             download_allowed_schema_versions=(18, 19),
-109:             upload_expected_schema_version=19,
-110:         )
-111:
-112:     def path(self, name):
-106:             },
-107:             client=self.client,
-108:             download_allowed_schema_versions=(18, 19),
-109:             upload_expected_schema_version=19,
-110:         )
-111:
-112:     def path(self, name):
-113:         return Path(self.temp_dir.name) / name
-117:             MarketDatabaseBackend(
-118:                 {"BUCKET_NAME": "trendradar-data"},
-119:                 client=self.client,
-120:                 download_allowed_schema_versions=(18, 19),
-121:                 upload_expected_schema_version=19,
-122:             )
-123:
-124:     def test_remote_database_exists(self):
-118:                 {"BUCKET_NAME": "trendradar-data"},
-119:                 client=self.client,
-120:                 download_allowed_schema_versions=(18, 19),
-121:                 upload_expected_schema_version=19,
-122:             )
-123:
-124:     def test_remote_database_exists(self):
-125:         self.assertTrue(self.backend.remote_database_exists())
-156:             result["size_bytes"],
-157:             len(self.client.download_content),
-158:         )
-159:         self.assertEqual(result["schema_version"], 18)
-160:
-161:     def test_download_missing_database_raises_not_found(self):
-162:         self.client.download_error = make_client_error(
-163:             "NoSuchKey", 404
-252:                 "REGION": "",
-253:             },
-254:             client=self.client,
-255:             download_allowed_schema_versions=(18, 19),
-256:             upload_expected_schema_version=19,
-257:         )
-258:
-259:     def test_download_accepts_schema_v18(self):
-253:             },
-254:             client=self.client,
-255:             download_allowed_schema_versions=(18, 19),
-256:             upload_expected_schema_version=19,
-257:         )
-258:
-259:     def test_download_accepts_schema_v18(self):
-260:         self.client.download_content = make_valid_database_bytes(18)
-263:         result = backend.download_database(self.path("market-v18.db"))
-264:
-265:         self.assertEqual(result["status"], "success")
-266:         self.assertEqual(result["schema_version"], 18)
-267:
-268:     def test_rejects_empty_download_allowed_schema_versions(self):
-269:         with self.assertRaises(MarketDatabaseConfigurationError):
-270:             MarketDatabaseBackend(
-265:         self.assertEqual(result["status"], "success")
-266:         self.assertEqual(result["schema_version"], 18)
-267:
-268:     def test_rejects_empty_download_allowed_schema_versions(self):
-269:         with self.assertRaises(MarketDatabaseConfigurationError):
-270:             MarketDatabaseBackend(
-271:                 {
-272:                     "BUCKET_NAME": "trendradar-data",
-275:                     "SECRET_ACCESS_KEY": "test-secret-key",
-276:                 },
-277:                 client=self.client,
-278:                 download_allowed_schema_versions=(),
-279:                 upload_expected_schema_version=19,
-280:             )
-281:
-282:     def test_rejects_invalid_upload_expected_schema_version(self):
-276:                 },
-277:                 client=self.client,
-278:                 download_allowed_schema_versions=(),
-279:                 upload_expected_schema_version=19,
-280:             )
-281:
-282:     def test_rejects_invalid_upload_expected_schema_version(self):
-283:         for version in (0, -1, True, "19"):
-279:                 upload_expected_schema_version=19,
-280:             )
-281:
-282:     def test_rejects_invalid_upload_expected_schema_version(self):
-283:         for version in (0, -1, True, "19"):
-284:             with self.subTest(version=version):
-285:                 with self.assertRaises(MarketDatabaseConfigurationError):
-286:                     MarketDatabaseBackend(
-291:                             "SECRET_ACCESS_KEY": "test-secret-key",
-292:                         },
-293:                         client=self.client,
-294:                         download_allowed_schema_versions=(18, 19),
-295:                         upload_expected_schema_version=version,
-296:                     )
-297:
-298:     def test_download_accepts_schema_v19(self):
-292:                         },
-293:                         client=self.client,
-294:                         download_allowed_schema_versions=(18, 19),
-295:                         upload_expected_schema_version=version,
-296:                     )
-297:
-298:     def test_download_accepts_schema_v19(self):
-299:         self.client.download_content = make_valid_database_bytes(19)
-302:         result = backend.download_database(self.path("market-v19.db"))
-303:
-304:         self.assertEqual(result["status"], "success")
-305:         self.assertEqual(result["schema_version"], 19)
-306:
-307:     def test_download_rejects_schema_v17(self):
-308:         self.client.download_content = make_valid_database_bytes(17)
-309:         backend = self.make_version_policy_backend()
-329:         result = backend.upload_database(snapshot)
-330:
-331:         self.assertEqual(result["status"], "success")
-332:         self.assertEqual(result["schema_version"], 19)
-333:         self.assertEqual(len(self.client.upload_calls), 1)
-334:
-335:
-336: if __name__ == "__main__":
+--- trendradar\context.py ---
+   34:     render_html_content,
+   35: )
+   36: from trendradar.notification import (
+   37:     render_feishu_content,
+   38:     render_dingtalk_content,
+   39:     split_content_into_batches,
+   40:     NotificationDispatcher,
+   41: )
+   42: from trendradar.ai import AITranslator
+   43: from trendradar.ai.filter import AIFilter, AIFilterResult
+   44: from trendradar.ai.request_guard import (
+   45:     AIRequestGuard,
+  374:
+  375:     # === 通知内容渲染 ===
+  376:
+  377:     def render_feishu(
+  378:         self,
+  379:         report_data: Dict,
+  380:         update_info: Optional[Dict] = None,
+  381:         mode: str = "daily",
+  382:     ) -> str:
+  383:         """渲染飞书内容"""
+  384:         return render_feishu_content(
+  385:             report_data=report_data,
+  391:             show_new_section=self.show_new_section,
+  392:         )
+  393:
+  394:     def render_dingtalk(
+  395:         self,
+  396:         report_data: Dict,
+  397:         update_info: Optional[Dict] = None,
+  398:         mode: str = "daily",
+  399:     ) -> str:
+  400:         """渲染钉钉内容"""
+  401:         return render_dingtalk_content(
+  402:             report_data=report_data,
+  446:             max_bytes=max_bytes,
+  447:             mode=mode,
+  448:             batch_sizes={
+  449:                 "dingtalk": self.config.get("DINGTALK_BATCH_SIZE", 20000),
+  450:                 "feishu": self.config.get("FEISHU_BATCH_SIZE", 29000),
+  451:                 "default": self.config.get("MESSAGE_BATCH_SIZE", 4000),
+  452:             },
+  453:             feishu_separator=self.config.get("FEISHU_MESSAGE_SEPARATOR", "---"),
+  454:             region_order=self.region_order,
+  455:             get_time_func=self.get_time,
+  456:             rss_items=rss_items,
+  457:             rss_new_items=rss_new_items,
 
---- tests\market_data\test_database_lifecycle.py ---
-15:     MarketDatabaseLockError,
-16: )
-17: from trendradar.market_data.database_snapshot import (
-18:     create_snapshot,
-19:     validate_snapshot,
-20: )
-21: from trendradar.market_data.storage import MarketStorage
-22:
-16: )
-17: from trendradar.market_data.database_snapshot import (
-18:     create_snapshot,
-19:     validate_snapshot,
-20: )
-21: from trendradar.market_data.storage import MarketStorage
-22:
-23:
-57:         if self.remote_database is None:
-58:             raise RuntimeError("Remote database source is missing")
-59:
-60:         validation = validate_snapshot(
-61:             self.remote_database,
-62:             allowed_schema_versions=(18, 19, 20, 21),
-63:         )
-64:         return create_snapshot(
-59:
-60:         validation = validate_snapshot(
-61:             self.remote_database,
-62:             allowed_schema_versions=(18, 19, 20, 21),
-63:         )
-64:         return create_snapshot(
-65:             self.remote_database,
-66:             destination,
-61:             self.remote_database,
-62:             allowed_schema_versions=(18, 19, 20, 21),
-63:         )
-64:         return create_snapshot(
-65:             self.remote_database,
-66:             destination,
-67:             expected_schema_version=validation["schema_version"],
-68:         )
-64:         return create_snapshot(
-65:             self.remote_database,
-66:             destination,
-67:             expected_schema_version=validation["schema_version"],
-68:         )
-69:
-70:     def upload_database(self, snapshot_path):
-71:         self.upload_calls += 1
-73:         if self.fail_upload:
-74:             raise RuntimeError("Simulated remote upload failure")
-75:
-76:         validate_snapshot(
-77:             snapshot_path,
-78:             expected_schema_version=21,
-79:         )
-80:
-75:
-76:         validate_snapshot(
-77:             snapshot_path,
-78:             expected_schema_version=21,
-79:         )
-80:
-81:         if self.remote_database is not None:
-82:             shutil.copy2(snapshot_path, self.remote_database)
-215:     def tearDown(self):
-216:         self.temp_dir.cleanup()
-217:
-218:     def create_database(self, path: Path, schema_version: int = 19):
-219:         storage = MarketStorage(str(path))
-220:         if schema_version != MarketStorage.SCHEMA_VERSION:
-221:             with storage.connect() as connection:
-222:                 connection.execute(
-217:
-218:     def create_database(self, path: Path, schema_version: int = 19):
-219:         storage = MarketStorage(str(path))
-220:         if schema_version != MarketStorage.SCHEMA_VERSION:
-221:             with storage.connect() as connection:
-222:                 connection.execute(
-223:                     "UPDATE schema_meta SET value=? WHERE key='schema_version'",
-224:                     (str(schema_version),),
-220:         if schema_version != MarketStorage.SCHEMA_VERSION:
-221:             with storage.connect() as connection:
-222:                 connection.execute(
-223:                     "UPDATE schema_meta SET value=? WHERE key='schema_version'",
-224:                     (str(schema_version),),
-225:                 )
-226:
-227:     def test_local_mode_never_uploads_even_with_backend(self):
-221:             with storage.connect() as connection:
-222:                 connection.execute(
-223:                     "UPDATE schema_meta SET value=? WHERE key='schema_version'",
-224:                     (str(schema_version),),
-225:                 )
-226:
-227:     def test_local_mode_never_uploads_even_with_backend(self):
-228:         backend = FakeBackend(exists=False)
-265:         self.assertEqual(backend.upload_calls, 1)
-266:
-267:     def test_remote_v18_database_is_migrated_to_v21(self):
-268:         self.create_database(self.remote_path, schema_version=18)
-269:         backend = FakeBackend(
-270:             remote_database=self.remote_path,
-271:             exists=True,
-272:         )
-275:             backend=backend,
-276:             storage_mode="remote",
-277:             run_id="remote-v18-restore-test",
-278:             download_allowed_schema_versions=(18, 19, 20, 21),
-279:             current_schema_version=21,
-280:         )
-281:
-282:         result = lifecycle.start()
-276:             storage_mode="remote",
-277:             run_id="remote-v18-restore-test",
-278:             download_allowed_schema_versions=(18, 19, 20, 21),
-279:             current_schema_version=21,
-280:         )
-281:
-282:         result = lifecycle.start()
-283:
-283:
-284:         self.assertEqual(result["status"], "success")
-285:         self.assertEqual(
-286:             validate_snapshot(
-287:                 self.db_path,
-288:                 expected_schema_version=21,
-289:             )["schema_version"],
-290:             21,
-285:         self.assertEqual(
-286:             validate_snapshot(
-287:                 self.db_path,
-288:                 expected_schema_version=21,
-289:             )["schema_version"],
-290:             21,
-291:         )
-292:         lifecycle.finish()
-286:             validate_snapshot(
-287:                 self.db_path,
-288:                 expected_schema_version=21,
-289:             )["schema_version"],
-290:             21,
-291:         )
-292:         lifecycle.finish()
-293:         self.assertEqual(backend.upload_calls, 1)
-293:         self.assertEqual(backend.upload_calls, 1)
-294:
-295:     def test_remote_v19_database_is_restored(self):
-296:         self.create_database(self.remote_path, schema_version=19)
-297:         backend = FakeBackend(
-298:             remote_database=self.remote_path,
-299:             exists=True,
-300:         )
-303:             backend=backend,
-304:             storage_mode="remote",
-305:             run_id="remote-v19-restore-test",
-306:             download_allowed_schema_versions=(18, 19, 20, 21),
-307:             current_schema_version=21,
-308:         )
-309:
-310:         result = lifecycle.start()
-304:             storage_mode="remote",
-305:             run_id="remote-v19-restore-test",
-306:             download_allowed_schema_versions=(18, 19, 20, 21),
-307:             current_schema_version=21,
-308:         )
-309:
-310:         result = lifecycle.start()
-311:
-311:
-312:         self.assertEqual(result["status"], "success")
-313:         self.assertEqual(
-314:             validate_snapshot(
-315:                 self.db_path,
-316:                 expected_schema_version=21,
-317:             )["schema_version"],
-318:             21,
-313:         self.assertEqual(
-314:             validate_snapshot(
-315:                 self.db_path,
-316:                 expected_schema_version=21,
-317:             )["schema_version"],
-318:             21,
-319:         )
-320:         lifecycle.finish()
-314:             validate_snapshot(
-315:                 self.db_path,
-316:                 expected_schema_version=21,
-317:             )["schema_version"],
-318:             21,
-319:         )
-320:         lifecycle.finish()
-321:         self.assertEqual(backend.upload_calls, 1)
-323:     def test_remote_v17_database_is_rejected_without_replacing_local(self):
-324:         self.create_database(self.db_path)
-325:         original_bytes = self.db_path.read_bytes()
-326:         self.create_database(self.remote_path, schema_version=17)
-327:
-328:         backend = FakeBackend(
-329:             remote_database=self.remote_path,
-330:             exists=True,
-334:             backend=backend,
-335:             storage_mode="remote",
-336:             run_id="remote-v17-reject-test",
-337:             download_allowed_schema_versions=(18, 19, 20, 21),
-338:             current_schema_version=21,
-339:         )
-340:
-341:         with self.assertRaises(Exception):
-335:             storage_mode="remote",
-336:             run_id="remote-v17-reject-test",
-337:             download_allowed_schema_versions=(18, 19, 20, 21),
-338:             current_schema_version=21,
-339:         )
-340:
-341:         with self.assertRaises(Exception):
-342:             lifecycle.start()
-347:     def test_staging_migration_failure_preserves_local_database(self):
-348:         self.create_database(self.db_path)
-349:         original_bytes = self.db_path.read_bytes()
-350:         self.create_database(self.remote_path, schema_version=18)
-351:
-352:         backend = FakeBackend(
-353:             remote_database=self.remote_path,
-354:             exists=True,
-358:             backend=backend,
-359:             storage_mode="remote",
-360:             run_id="staging-migration-failure-test",
-361:             download_allowed_schema_versions=(18, 19, 20, 21),
-362:             current_schema_version=21,
-363:         )
-364:
-365:         with patch(
-359:             storage_mode="remote",
-360:             run_id="staging-migration-failure-test",
-361:             download_allowed_schema_versions=(18, 19, 20, 21),
-362:             current_schema_version=21,
-363:         )
-364:
-365:         with patch(
-366:             "trendradar.market_data.database_lifecycle.MarketStorage",
-396:         self.assertEqual(backend.download_calls, 1)
-397:         self.assertTrue(self.db_path.exists())
-398:
-399:         validation = validate_snapshot(
-400:             self.db_path,
-401:             expected_schema_version=21,
-402:         )
-403:         self.assertEqual(validation["status"], "valid")
-398:
-399:         validation = validate_snapshot(
-400:             self.db_path,
-401:             expected_schema_version=21,
-402:         )
-403:         self.assertEqual(validation["status"], "valid")
-404:
-405:         lifecycle.finish()
+--- trendradar\__main__.py ---
+  214:             "mode_name": "增量模式",
+  215:             "description": "增量模式（只关注新增新闻，无新增时不推送）",
+  216:             "report_type": "增量分析",
+  217:             "should_send_notification": True,
+  218:         },
+  219:         "current": {
+  220:             "mode_name": "当前榜单模式",
+  221:             "description": "当前榜单模式（当前榜单匹配新闻 + 新增新闻区域 + 按时推送）",
+  222:             "report_type": "当前榜单",
+  223:             "should_send_notification": True,
+  224:         },
+  225:         "daily": {
+  226:             "mode_name": "全天汇总模式",
+  227:             "description": "全天汇总模式（所有匹配新闻 + 新增新闻区域 + 按时推送）",
+  228:             "report_type": "全天汇总",
+  229:             "should_send_notification": True,
+  230:         },
+  231:     }
+  232:
+  233:     def __init__(self, config: Optional[Dict] = None):
+  234:         # 使用传入的配置或加载新配置
+  235:         if config is None:
+  236:             print("正在加载配置...")
+  237:             config = load_config()
+  328:         cfg = self.ctx.config
+  329:         return any(
+  330:             [
+  331:                 cfg["FEISHU_WEBHOOK_URL"],
+  332:                 cfg["DINGTALK_WEBHOOK_URL"],
+  333:                 cfg["WEWORK_WEBHOOK_URL"],
+  334:                 (cfg["TELEGRAM_BOT_TOKEN"] and cfg["TELEGRAM_CHAT_ID"]),
+  335:                 (
+  336:                     cfg["EMAIL_FROM"]
+  337:                     and cfg["EMAIL_PASSWORD"]
+  338:                     and cfg["EMAIL_TO"]
+  339:                 ),
+  927:
+  928:         return stats, html_file, ai_result, rss_items
+  929:
+  930:     def _send_notification_if_needed(
+  931:         self,
+  932:         stats: List[Dict],
+  933:         report_type: str,
+  934:         mode: str,
+  935:         failed_ids: Optional[List] = None,
+  936:         new_titles: Optional[Dict] = None,
+  937:         id_to_name: Optional[Dict] = None,
+  938:         html_file_path: Optional[str] = None,
+ 1702:             print(f"最新报告已更新: output/html/latest/{self.report_mode}.html")
+ 1703:
+ 1704:         # 发送通知
+ 1705:         if mode_strategy["should_send_notification"]:
+ 1706:             standalone_data = self._prepare_standalone_data(
+ 1707:                 results, id_to_name, title_info, raw_rss_items
+ 1708:             )
+ 1709:             self._send_notification_if_needed(
+ 1710:                 stats,
+ 1711:                 mode_strategy["report_type"],
+ 1712:                 self.report_mode,
+ 1713:                 failed_ids=failed_ids,
 
---- tests\market_data\test_database_snapshot.py ---
-7:     MarketDatabaseRestoreError,
-8:     MarketDatabaseSnapshotError,
-9:     MarketDatabaseValidationError,
-10:     create_snapshot,
-11:     restore_snapshot,
-12:     validate_snapshot,
-13: )
-14:
-8:     MarketDatabaseSnapshotError,
-9:     MarketDatabaseValidationError,
-10:     create_snapshot,
-11:     restore_snapshot,
-12:     validate_snapshot,
-13: )
-14:
-15:
-9:     MarketDatabaseValidationError,
-10:     create_snapshot,
-11:     restore_snapshot,
-12:     validate_snapshot,
-13: )
-14:
-15:
-16: class DatabaseSnapshotTests(unittest.TestCase):
-46:         self.assertFalse(second.exists())
-47:         self.assertFalse(third.exists())
-48:     def test_restore_rejects_corrupted_backup_before_publishing_it(self):
-49:         self._create_market_db(self.target, schema_version=13)
-50:         original_bytes = self.target.read_bytes()
-51:
-52:         create_snapshot(
-53:             self.source,
-49:         self._create_market_db(self.target, schema_version=13)
-50:         original_bytes = self.target.read_bytes()
-51:
-52:         create_snapshot(
-53:             self.source,
-54:             self.snapshot,
-55:             expected_schema_version=14,
-56:         )
-52:         create_snapshot(
-53:             self.source,
-54:             self.snapshot,
-55:             expected_schema_version=14,
-56:         )
-57:
-58:         from trendradar.market_data import database_snapshot
-59:
-57:
-58:         from trendradar.market_data import database_snapshot
-59:
-60:         real_validate = database_snapshot.validate_snapshot
-61:         backup_validation_calls = []
-62:
-63:         def reject_corrupted_backup(path, *args, **kwargs):
-64:             path = Path(path)
-71:             return real_validate(path, *args, **kwargs)
-72:
-73:         with mock.patch(
-74:             "trendradar.market_data.database_snapshot.validate_snapshot",
-75:             side_effect=reject_corrupted_backup,
-76:         ):
-77:             with self.assertRaises(MarketDatabaseRestoreError):
-78:                 restore_snapshot(
-75:             side_effect=reject_corrupted_backup,
-76:         ):
-77:             with self.assertRaises(MarketDatabaseRestoreError):
-78:                 restore_snapshot(
-79:                     self.snapshot,
-80:                     self.target,
-81:                     expected_schema_version=14,
-82:                 )
-78:                 restore_snapshot(
-79:                     self.snapshot,
-80:                     self.target,
-81:                     expected_schema_version=14,
-82:                 )
-83:
-84:         self.assertTrue(
-85:             backup_validation_calls,
-96:         )
-97:
-98:     def test_restore_preserves_backup_when_database_replace_fails(self):
-99:         self._create_market_db(self.target, schema_version=13)
-100:         create_snapshot(
-101:             self.source,
-102:             self.snapshot,
-103:             expected_schema_version=14,
-97:
-98:     def test_restore_preserves_backup_when_database_replace_fails(self):
-99:         self._create_market_db(self.target, schema_version=13)
-100:         create_snapshot(
-101:             self.source,
-102:             self.snapshot,
-103:             expected_schema_version=14,
-104:         )
-100:         create_snapshot(
-101:             self.source,
-102:             self.snapshot,
-103:             expected_schema_version=14,
-104:         )
-105:
-106:         original_bytes = self.target.read_bytes()
-107:
-117:             side_effect=failing_replace,
-118:         ):
-119:             with self.assertRaises(MarketDatabaseRestoreError):
-120:                 restore_snapshot(
-121:                     self.snapshot,
-122:                     self.target,
-123:                     expected_schema_version=14,
-124:                 )
-120:                 restore_snapshot(
-121:                     self.snapshot,
-122:                     self.target,
-123:                     expected_schema_version=14,
-124:                 )
-125:
-126:         self.assertEqual(self.target.read_bytes(), original_bytes)
-127:
-133:         self.assertTrue(backups, "原数据库备份应该保留下来")
-134:
-135:         self.assertEqual(
-136:             validate_snapshot(backups[-1])["schema_version"],
-137:             13,
-138:         )
-139:
-140:
-138:         )
-139:
-140:
-141:     def test_restore_snapshot_closes_source_when_target_connect_fails(self):
-142:         # Prepare a valid snapshot before patching sqlite3.connect.
-143:         create_snapshot(
-144:             self.source,
-145:             self.snapshot,
-140:
-141:     def test_restore_snapshot_closes_source_when_target_connect_fails(self):
-142:         # Prepare a valid snapshot before patching sqlite3.connect.
-143:         create_snapshot(
-144:             self.source,
-145:             self.snapshot,
-146:             expected_schema_version=14,
-147:         )
-143:         create_snapshot(
-144:             self.source,
-145:             self.snapshot,
-146:             expected_schema_version=14,
-147:         )
-148:
-149:         real_connect = sqlite3.connect
-150:         connections = []
-169:             nonlocal connect_count
-170:             connect_count += 1
-171:
-172:             # First connection: validate_snapshot().
-173:             if connect_count == 1:
-174:                 return real_connect(*args, **kwargs)
-175:
-176:             # Second connection: restore source snapshot.
-191:             side_effect=tracked_connect,
-192:         ):
-193:             with self.assertRaises(MarketDatabaseRestoreError):
-194:                 restore_snapshot(
-195:                     self.snapshot,
-196:                     self.target,
-197:                     expected_schema_version=14,
-198:                 )
-194:                 restore_snapshot(
-195:                     self.snapshot,
-196:                     self.target,
-197:                     expected_schema_version=14,
-198:                 )
-199:
-200:         self.assertEqual(len(connections), 1)
-201:         self.assertTrue(
-216:         self.temp_dir.cleanup()
-217:
-218:     @staticmethod
-219:     def _create_market_db(path, schema_version=14):
-220:         connection = sqlite3.connect(path)
-221:         try:
-222:             connection.execute(
-223:                 "CREATE TABLE schema_meta ("
-233:             )
-234:             connection.execute(
-235:                 "INSERT INTO schema_meta(key, value) VALUES(?, ?)",
-236:                 ("schema_version", str(schema_version)),
-237:             )
-238:             connection.commit()
-239:         finally:
-240:             connection.close()
-239:         finally:
-240:             connection.close()
-241:
-242:     def test_create_and_validate_snapshot(self):
-243:         result = create_snapshot(
-244:             self.source,
-245:             self.snapshot,
-246:             expected_schema_version=14,
-240:             connection.close()
-241:
-242:     def test_create_and_validate_snapshot(self):
-243:         result = create_snapshot(
-244:             self.source,
-245:             self.snapshot,
-246:             expected_schema_version=14,
-247:         )
-243:         result = create_snapshot(
-244:             self.source,
-245:             self.snapshot,
-246:             expected_schema_version=14,
-247:         )
-248:
-249:         self.assertEqual(result["status"], "success")
-250:         self.assertTrue(self.snapshot.is_file())
-249:         self.assertEqual(result["status"], "success")
-250:         self.assertTrue(self.snapshot.is_file())
-251:
-252:         validation = validate_snapshot(
-253:             self.snapshot,
-254:             expected_schema_version=14,
-255:         )
-256:         self.assertEqual(validation["status"], "valid")
-251:
-252:         validation = validate_snapshot(
-253:             self.snapshot,
-254:             expected_schema_version=14,
-255:         )
-256:         self.assertEqual(validation["status"], "valid")
-257:         self.assertEqual(validation["schema_version"], 14)
-258:
-254:             expected_schema_version=14,
-255:         )
-256:         self.assertEqual(validation["status"], "valid")
-257:         self.assertEqual(validation["schema_version"], 14)
-258:
-259:     def test_snapshot_contains_committed_wal_data(self):
-260:         connection = sqlite3.connect(self.source)
-261:         try:
-266:             )
-267:             connection.commit()
-268:
-269:             create_snapshot(
-270:                 self.source,
-271:                 self.snapshot,
-272:                 expected_schema_version=14,
-273:             )
-269:             create_snapshot(
-270:                 self.source,
-271:                 self.snapshot,
-272:                 expected_schema_version=14,
-273:             )
-274:         finally:
-275:             connection.close()
-276:
-283:         finally:
-284:             snapshot_connection.close()
-285:
-286:     def test_validate_rejects_wrong_schema_version(self):
-287:         with self.assertRaises(MarketDatabaseValidationError):
-288:             validate_snapshot(
-289:                 self.source,
-290:                 expected_schema_version=13,
-285:
-286:     def test_validate_rejects_wrong_schema_version(self):
-287:         with self.assertRaises(MarketDatabaseValidationError):
-288:             validate_snapshot(
-289:                 self.source,
-290:                 expected_schema_version=13,
-291:             )
-292:
-287:         with self.assertRaises(MarketDatabaseValidationError):
-288:             validate_snapshot(
-289:                 self.source,
-290:                 expected_schema_version=13,
-291:             )
-292:
-293:     def test_validate_accepts_schema_version_from_allowed_versions(self):
-294:         for version in (18, 19):
-290:                 expected_schema_version=13,
-291:             )
-292:
-293:     def test_validate_accepts_schema_version_from_allowed_versions(self):
-294:         for version in (18, 19):
-295:             with self.subTest(version=version):
-296:                 snapshot = self.root / f"allowed_{version}.db"
-297:                 self._create_market_db(snapshot, schema_version=version)
-294:         for version in (18, 19):
-295:             with self.subTest(version=version):
-296:                 snapshot = self.root / f"allowed_{version}.db"
-297:                 self._create_market_db(snapshot, schema_version=version)
-298:
-299:                 result = validate_snapshot(
-300:                     snapshot,
-301:                     allowed_schema_versions=(18, 19),
-296:                 snapshot = self.root / f"allowed_{version}.db"
-297:                 self._create_market_db(snapshot, schema_version=version)
-298:
-299:                 result = validate_snapshot(
-300:                     snapshot,
-301:                     allowed_schema_versions=(18, 19),
-302:                 )
-303:
-298:
-299:                 result = validate_snapshot(
-300:                     snapshot,
-301:                     allowed_schema_versions=(18, 19),
-302:                 )
-303:
-304:                 self.assertEqual(result["schema_version"], version)
-305:
-301:                     allowed_schema_versions=(18, 19),
-302:                 )
-303:
-304:                 self.assertEqual(result["schema_version"], version)
-305:
-306:     def test_validate_rejects_schema_version_outside_allowed_versions(self):
-307:         snapshot = self.root / "disallowed_17.db"
-308:         self._create_market_db(snapshot, schema_version=17)
-303:
-304:                 self.assertEqual(result["schema_version"], version)
-305:
-306:     def test_validate_rejects_schema_version_outside_allowed_versions(self):
-307:         snapshot = self.root / "disallowed_17.db"
-308:         self._create_market_db(snapshot, schema_version=17)
-309:
-310:         with self.assertRaises(MarketDatabaseValidationError):
-305:
-306:     def test_validate_rejects_schema_version_outside_allowed_versions(self):
-307:         snapshot = self.root / "disallowed_17.db"
-308:         self._create_market_db(snapshot, schema_version=17)
-309:
-310:         with self.assertRaises(MarketDatabaseValidationError):
-311:             validate_snapshot(
-312:                 snapshot,
-308:         self._create_market_db(snapshot, schema_version=17)
-309:
-310:         with self.assertRaises(MarketDatabaseValidationError):
-311:             validate_snapshot(
-312:                 snapshot,
-313:                 allowed_schema_versions=(18, 19),
-314:             )
-315:
-310:         with self.assertRaises(MarketDatabaseValidationError):
-311:             validate_snapshot(
-312:                 snapshot,
-313:                 allowed_schema_versions=(18, 19),
-314:             )
-315:
-316:     def test_validate_rejects_empty_allowed_schema_versions(self):
-317:         snapshot = self.root / "empty_allowed.db"
-313:                 allowed_schema_versions=(18, 19),
-314:             )
-315:
-316:     def test_validate_rejects_empty_allowed_schema_versions(self):
-317:         snapshot = self.root / "empty_allowed.db"
-318:         self._create_market_db(snapshot, schema_version=19)
-319:
-320:         with self.assertRaises(MarketDatabaseValidationError):
-315:
-316:     def test_validate_rejects_empty_allowed_schema_versions(self):
-317:         snapshot = self.root / "empty_allowed.db"
-318:         self._create_market_db(snapshot, schema_version=19)
-319:
-320:         with self.assertRaises(MarketDatabaseValidationError):
-321:             validate_snapshot(
-322:                 snapshot,
-318:         self._create_market_db(snapshot, schema_version=19)
-319:
-320:         with self.assertRaises(MarketDatabaseValidationError):
-321:             validate_snapshot(
-322:                 snapshot,
-323:                 allowed_schema_versions=(),
-324:             )
-325:
-320:         with self.assertRaises(MarketDatabaseValidationError):
-321:             validate_snapshot(
-322:                 snapshot,
-323:                 allowed_schema_versions=(),
-324:             )
-325:
-326:     def test_validate_rejects_conflicting_schema_version_policies(self):
-327:         snapshot = self.root / "conflicting_policy.db"
-323:                 allowed_schema_versions=(),
-324:             )
-325:
-326:     def test_validate_rejects_conflicting_schema_version_policies(self):
-327:         snapshot = self.root / "conflicting_policy.db"
-328:         self._create_market_db(snapshot, schema_version=19)
-329:
-330:         with self.assertRaises(ValueError):
-325:
-326:     def test_validate_rejects_conflicting_schema_version_policies(self):
-327:         snapshot = self.root / "conflicting_policy.db"
-328:         self._create_market_db(snapshot, schema_version=19)
-329:
-330:         with self.assertRaises(ValueError):
-331:             validate_snapshot(
-332:                 snapshot,
-328:         self._create_market_db(snapshot, schema_version=19)
-329:
-330:         with self.assertRaises(ValueError):
-331:             validate_snapshot(
-332:                 snapshot,
-333:                 expected_schema_version=19,
-334:                 allowed_schema_versions=(18, 19),
-335:             )
-330:         with self.assertRaises(ValueError):
-331:             validate_snapshot(
-332:                 snapshot,
-333:                 expected_schema_version=19,
-334:                 allowed_schema_versions=(18, 19),
-335:             )
-336:
-337:     def test_validate_rejects_missing_file(self):
-331:             validate_snapshot(
-332:                 snapshot,
-333:                 expected_schema_version=19,
-334:                 allowed_schema_versions=(18, 19),
-335:             )
-336:
-337:     def test_validate_rejects_missing_file(self):
-338:         with self.assertRaises(MarketDatabaseValidationError):
-336:
-337:     def test_validate_rejects_missing_file(self):
-338:         with self.assertRaises(MarketDatabaseValidationError):
-339:             validate_snapshot(self.root / "missing.db")
-340:
-341:     def test_validate_rejects_database_without_market_tables(self):
-342:         invalid = self.root / "invalid.db"
-343:         connection = sqlite3.connect(invalid)
-348:             connection.close()
-349:
-350:         with self.assertRaises(MarketDatabaseValidationError):
-351:             validate_snapshot(invalid)
-352:
-353:     def test_create_snapshot_rejects_same_source_and_destination(self):
-354:         with self.assertRaises(MarketDatabaseSnapshotError):
-355:             create_snapshot(self.source, self.source)
-350:         with self.assertRaises(MarketDatabaseValidationError):
-351:             validate_snapshot(invalid)
-352:
-353:     def test_create_snapshot_rejects_same_source_and_destination(self):
-354:         with self.assertRaises(MarketDatabaseSnapshotError):
-355:             create_snapshot(self.source, self.source)
-356:
-357:     def test_restore_snapshot_replaces_target_and_keeps_backup(self):
-352:
-353:     def test_create_snapshot_rejects_same_source_and_destination(self):
-354:         with self.assertRaises(MarketDatabaseSnapshotError):
-355:             create_snapshot(self.source, self.source)
-356:
-357:     def test_restore_snapshot_replaces_target_and_keeps_backup(self):
-358:         self._create_market_db(self.target, schema_version=13)
-359:         create_snapshot(
-354:         with self.assertRaises(MarketDatabaseSnapshotError):
-355:             create_snapshot(self.source, self.source)
-356:
-357:     def test_restore_snapshot_replaces_target_and_keeps_backup(self):
-358:         self._create_market_db(self.target, schema_version=13)
-359:         create_snapshot(
-360:             self.source,
-361:             self.snapshot,
-355:             create_snapshot(self.source, self.source)
-356:
-357:     def test_restore_snapshot_replaces_target_and_keeps_backup(self):
-358:         self._create_market_db(self.target, schema_version=13)
-359:         create_snapshot(
-360:             self.source,
-361:             self.snapshot,
-362:             expected_schema_version=14,
-356:
-357:     def test_restore_snapshot_replaces_target_and_keeps_backup(self):
-358:         self._create_market_db(self.target, schema_version=13)
-359:         create_snapshot(
-360:             self.source,
-361:             self.snapshot,
-362:             expected_schema_version=14,
-363:         )
-359:         create_snapshot(
-360:             self.source,
-361:             self.snapshot,
-362:             expected_schema_version=14,
-363:         )
-364:
-365:         result = restore_snapshot(
-366:             self.snapshot,
-362:             expected_schema_version=14,
-363:         )
-364:
-365:         result = restore_snapshot(
-366:             self.snapshot,
-367:             self.target,
-368:             expected_schema_version=14,
-369:         )
-365:         result = restore_snapshot(
-366:             self.snapshot,
-367:             self.target,
-368:             expected_schema_version=14,
-369:         )
-370:
-371:         self.assertEqual(result["status"], "success")
-372:         self.assertEqual(result["schema_version"], 14)
-369:         )
-370:
-371:         self.assertEqual(result["status"], "success")
-372:         self.assertEqual(result["schema_version"], 14)
-373:
-374:         backup = Path(result["previous_database_backup"])
-375:         self.assertTrue(backup.is_file())
-376:
-374:         backup = Path(result["previous_database_backup"])
-375:         self.assertTrue(backup.is_file())
-376:
-377:         target_validation = validate_snapshot(
-378:             self.target,
-379:             expected_schema_version=14,
-380:         )
-381:         self.assertEqual(target_validation["status"], "valid")
-376:
-377:         target_validation = validate_snapshot(
-378:             self.target,
-379:             expected_schema_version=14,
-380:         )
-381:         self.assertEqual(target_validation["status"], "valid")
-382:
-383:         backup_validation = validate_snapshot(
-380:         )
-381:         self.assertEqual(target_validation["status"], "valid")
-382:
-383:         backup_validation = validate_snapshot(
-384:             backup,
-385:             expected_schema_version=13,
-386:         )
-387:         self.assertEqual(backup_validation["schema_version"], 13)
-382:
-383:         backup_validation = validate_snapshot(
-384:             backup,
-385:             expected_schema_version=13,
-386:         )
-387:         self.assertEqual(backup_validation["schema_version"], 13)
-388:
-389:     def test_restore_rejects_invalid_snapshot_without_changing_target(self):
-384:             backup,
-385:             expected_schema_version=13,
-386:         )
-387:         self.assertEqual(backup_validation["schema_version"], 13)
-388:
-389:     def test_restore_rejects_invalid_snapshot_without_changing_target(self):
-390:         self._create_market_db(self.target, schema_version=13)
-391:
-387:         self.assertEqual(backup_validation["schema_version"], 13)
-388:
-389:     def test_restore_rejects_invalid_snapshot_without_changing_target(self):
-390:         self._create_market_db(self.target, schema_version=13)
-391:
-392:         with self.assertRaises(MarketDatabaseRestoreError):
-393:             restore_snapshot(
-394:                 self.root / "missing.db",
-390:         self._create_market_db(self.target, schema_version=13)
-391:
-392:         with self.assertRaises(MarketDatabaseRestoreError):
-393:             restore_snapshot(
-394:                 self.root / "missing.db",
-395:                 self.target,
-396:             )
-397:
-395:                 self.target,
-396:             )
-397:
-398:         validation = validate_snapshot(
-399:             self.target,
-400:             expected_schema_version=13,
-401:         )
-402:         self.assertEqual(validation["schema_version"], 13)
-397:
-398:         validation = validate_snapshot(
-399:             self.target,
-400:             expected_schema_version=13,
-401:         )
-402:         self.assertEqual(validation["schema_version"], 13)
-403:
-404:     def test_restore_rejects_target_with_wal_sidecar(self):
-399:             self.target,
-400:             expected_schema_version=13,
-401:         )
-402:         self.assertEqual(validation["schema_version"], 13)
-403:
-404:     def test_restore_rejects_target_with_wal_sidecar(self):
-405:         self._create_market_db(self.target)
-406:         Path(f"{self.target}-wal").write_bytes(b"")
-406:         Path(f"{self.target}-wal").write_bytes(b"")
-407:
-408:         with self.assertRaises(MarketDatabaseRestoreError):
-409:             restore_snapshot(self.snapshot, self.target)
-410:
-411:     def test_restore_does_not_overwrite_existing_backup(self):
-412:         self._create_market_db(self.target, schema_version=13)
-413:         create_snapshot(
-409:             restore_snapshot(self.snapshot, self.target)
-410:
-411:     def test_restore_does_not_overwrite_existing_backup(self):
-412:         self._create_market_db(self.target, schema_version=13)
-413:         create_snapshot(
-414:             self.source,
-415:             self.snapshot,
-416:             expected_schema_version=14,
-410:
-411:     def test_restore_does_not_overwrite_existing_backup(self):
-412:         self._create_market_db(self.target, schema_version=13)
-413:         create_snapshot(
-414:             self.source,
-415:             self.snapshot,
-416:             expected_schema_version=14,
-417:         )
-413:         create_snapshot(
-414:             self.source,
-415:             self.snapshot,
-416:             expected_schema_version=14,
-417:         )
-418:
-419:         existing_backup = self.target.with_name(
-420:             f"{self.target.name}.pre-restore.bak"
-421:         )
-422:         existing_backup.write_bytes(b"KEEP_EXISTING_BACKUP")
-423:
-424:         restore_snapshot(
-425:             self.snapshot,
-426:             self.target,
-427:             expected_schema_version=14,
-428:         )
-424:         restore_snapshot(
-425:             self.snapshot,
-426:             self.target,
-427:             expected_schema_version=14,
-428:         )
-429:
-430:         self.assertEqual(
-431:             existing_backup.read_bytes(),
-434:
-435:
-436:
-437:     def test_create_snapshot_closes_source_when_destination_connect_fails(self):
-438:         real_connect = sqlite3.connect
-439:         connections = []
-440:
-441:         class ConnectionProxy:
-468:             side_effect=tracked_connect,
-469:         ):
-470:             with self.assertRaises(MarketDatabaseSnapshotError):
-471:                 create_snapshot(self.source, self.snapshot)
-472:
-473:         self.assertEqual(len(connections), 1)
-474:         self.assertTrue(
-475:             connections[0].closed,
-477:         )
-478:
-479:     def test_restore_preserves_target_when_backup_copy_is_corrupted(self):
-480:         self._create_market_db(self.target, schema_version=13)
-481:         original_bytes = self.target.read_bytes()
-482:
-483:         create_snapshot(
-484:             self.source,
-480:         self._create_market_db(self.target, schema_version=13)
-481:         original_bytes = self.target.read_bytes()
-482:
-483:         create_snapshot(
-484:             self.source,
-485:             self.snapshot,
-486:             expected_schema_version=14,
-487:         )
-483:         create_snapshot(
-484:             self.source,
-485:             self.snapshot,
-486:             expected_schema_version=14,
-487:         )
-488:
-489:         real_replace = __import__("os").replace
-490:
-498:             side_effect=failing_replace,
-499:         ):
-500:             with self.assertRaises(MarketDatabaseRestoreError):
-501:                 restore_snapshot(
-502:                     self.snapshot,
-503:                     self.target,
-504:                     expected_schema_version=14,
-505:                 )
-501:                 restore_snapshot(
-502:                     self.snapshot,
-503:                     self.target,
-504:                     expected_schema_version=14,
-505:                 )
-506:
-507:         self.assertEqual(self.target.read_bytes(), original_bytes)
-508:
-511:         Path(f"{self.target}-shm").write_bytes(b"")
-512:
-513:         with self.assertRaises(MarketDatabaseRestoreError):
-514:             restore_snapshot(self.snapshot, self.target)
-515:
-516:
-517:     def test_restore_rejects_same_snapshot_and_target(self):
-518:         with self.assertRaises(MarketDatabaseRestoreError):
-516:
-517:     def test_restore_rejects_same_snapshot_and_target(self):
-518:         with self.assertRaises(MarketDatabaseRestoreError):
-519:             restore_snapshot(self.source, self.source)
-520:
-521:
-522: if __name__ == "__main__":
-523:     unittest.main()
+--- trendradar\ai\formatter.py ---
+   95:
+   96:
+   97: def render_ai_analysis_markdown(result: AIAnalysisResult) -> str:
+   98:     """渲染为通用 Markdown 格式（Telegram、企业微信、ntfy、Bark、Slack）"""
+   99:     if not result.success:
+  100:         return f"⚠️ AI 分析失败: {result.error}"
+  101:
+  102:     lines = ["**✨ AI 热点分析**", ""]
+  103:
+  104:     if result.core_trends:
+  105:         lines.extend(["**核心热点态势**", _format_list_content(result.core_trends), ""])
+  106:
+  130:     return "\n".join(lines)
+  131:
+  132:
+  133: def render_ai_analysis_feishu(result: AIAnalysisResult) -> str:
+  134:     """渲染为飞书卡片 Markdown 格式"""
+  135:     if not result.success:
+  136:         return f"⚠️ AI 分析失败: {result.error}"
+  137:
+  138:     lines = ["**✨ AI 热点分析**", ""]
+  139:
+  140:     if result.core_trends:
+  141:         lines.extend(["**核心热点态势**", _format_list_content(result.core_trends), ""])
+  166:     return "\n".join(lines)
+  167:
+  168:
+  169: def render_ai_analysis_dingtalk(result: AIAnalysisResult) -> str:
+  170:     """渲染为钉钉 Markdown 格式"""
+  171:     if not result.success:
+  172:         return f"⚠️ AI 分析失败: {result.error}"
+  173:
+  174:     lines = ["### ✨ AI 热点分析", ""]
+  175:
+  176:     if result.core_trends:
+  177:         lines.extend(
+  329: def get_ai_analysis_renderer(channel: str):
+  330:     """根据渠道获取对应的渲染函数"""
+  331:     renderers = {
+  332:         "feishu": render_ai_analysis_feishu,
+  333:         "dingtalk": render_ai_analysis_dingtalk,
+  334:         "wework": render_ai_analysis_markdown,
+  335:         "telegram": render_ai_analysis_markdown,
+  336:         "email": render_ai_analysis_html_rich,  # 邮件使用丰富样式，配合 HTML 报告的 CSS
+  337:         "ntfy": render_ai_analysis_markdown,
+  338:         "bark": render_ai_analysis_plain,
+  339:         "slack": render_ai_analysis_markdown,
+  340:     }
 
---- tests\market_data\test_event_review_pricing_repository.py ---
-113:         with self.storage.connect() as connection:
-114:             connection.execute("DROP TABLE event_review_model_pricing")
-115:             connection.execute(
-116:                 "UPDATE schema_meta SET value='13' WHERE key='schema_version'"
-117:             )
-118:
-119:         migrated = MarketStorage(str(Path(self.tmp.name) / "market.db"))
-120:         with migrated.connect() as connection:
-119:         migrated = MarketStorage(str(Path(self.tmp.name) / "market.db"))
-120:         with migrated.connect() as connection:
-121:             version = connection.execute(
-122:                 "SELECT value FROM schema_meta WHERE key='schema_version'"
-123:             ).fetchone()[0]
-124:             event_count = connection.execute(
-125:                 "SELECT COUNT(*) FROM market_events WHERE event_id='existing-event'"
-126:             ).fetchone()[0]
+--- trendradar\ai\__init__.py ---
+   11: from .formatter import (
+   12:     get_ai_analysis_renderer,
+   13:     render_ai_analysis_markdown,
+   14:     render_ai_analysis_feishu,
+   15:     render_ai_analysis_dingtalk,
+   16:     render_ai_analysis_html,
+   17:     render_ai_analysis_html_rich,
+   18:     render_ai_analysis_plain,
+   19: )
+   20:
+   21: __all__ = [
+   22:     # 分析器
+   32:     # 格式化
+   33:     "get_ai_analysis_renderer",
+   34:     "render_ai_analysis_markdown",
+   35:     "render_ai_analysis_feishu",
+   36:     "render_ai_analysis_dingtalk",
+   37:     "render_ai_analysis_html",
+   38:     "render_ai_analysis_html_rich",
+   39:     "render_ai_analysis_plain",
+   40: ]
 
---- tests\market_data\test_market_storage.py ---
-42:
-43:                 version = connection.execute(
-44:
-45:                     "SELECT value FROM schema_meta WHERE key='schema_version'"
-46:
-47:                 ).fetchone()[0]
-48:
-49:                 self.assertEqual(version, "21")
-174:
-175:                 connection.execute(
-176:
-177:                     "UPDATE schema_meta SET value='14' WHERE key='schema_version'"
-178:
-179:                 )
-180:
-181:
-188:
-189:                 version = connection.execute(
-190:
-191:                     "SELECT value FROM schema_meta WHERE key='schema_version'"
-192:
-193:                 ).fetchone()[0]
-194:
-195:                 tables = {
-236:
-237:                 connection.execute(
-238:
-239:                     "UPDATE schema_meta SET value='17' WHERE key='schema_version'"
-240:
-241:                 )
-242:
-243:
-268:
-269:                 version = connection.execute(
-270:
-271:                     "SELECT value FROM schema_meta WHERE key='schema_version'"
-272:
-273:                 ).fetchone()[0]
-274:
-275:                 triggers_after = {
-1036:
-1037:                 self.assertEqual(
-1038:
-1039:                     connection.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()[0],
-1040:
-1041:                     "21",
-1042:
-1043:                 )
-3168:
-3169:                 connection.execute(
-3170:
-3171:                     "UPDATE schema_meta SET value='16' WHERE key='schema_version'"
-3172:
-3173:                 )
-3174:
-3175:
-3210:
-3211:                 version = connection.execute(
-3212:
-3213:                     "SELECT value FROM schema_meta WHERE key='schema_version'"
-3214:
-3215:                 ).fetchone()[0]
-3216:
-3217:             self.assertEqual(version, "21")
-5955:                 ''')
-5956:                 connection.execute('''
-5957:                     UPDATE schema_meta SET value='18', updated_at=CURRENT_TIMESTAMP
-5958:                     WHERE key='schema_version'
-5959:                 ''')
-5960:                 errors = connection.execute('PRAGMA foreign_key_check').fetchall()
-5961:                 if errors:
-5962:                     raise AssertionError(f'构造 v18 数据库时外键检查失败：{errors}')
-6023:
-6024:                 old_version = connection.execute(
-6025:
-6026:                     "SELECT value FROM schema_meta WHERE key='schema_version'"
-6027:
-6028:                 ).fetchone()[0]
-6029:
-6030:
-6043:
-6044:                 version = connection.execute(
-6045:
-6046:                     "SELECT value FROM schema_meta WHERE key='schema_version'"
-6047:
-6048:                 ).fetchone()[0]
-6049:
-6050:
-6239:                 connection.execute("""
-6240:                     UPDATE schema_meta
-6241:                     SET value='17', updated_at=CURRENT_TIMESTAMP
-6242:                     WHERE key='schema_version'
-6243:                 """)
-6244:                 errors = connection.execute(
-6245:                     "PRAGMA foreign_key_check"
-6246:                 ).fetchall()
-6273:                             '2026-11-28T14:33:00+08:00', 1)
-6274:                 """, (old_run_id,))
-6275:
-6276:             # 初始化必须迁移旧 CHECK，而不只是更新 schema_version。
-6277:             migrated = MarketStorage(db_path)
-6278:             result_store = RadarResultStore(db_path)
-6279:
-6280:             scheduled_id = result_store.start_run(
-6285:             with migrated.connect() as connection:
-6286:                 version = connection.execute("""
-6287:                     SELECT value FROM schema_meta
-6288:                     WHERE key='schema_version'
-6289:                 """).fetchone()[0]
-6290:                 historical_run = connection.execute("""
-6291:                     SELECT run_id, run_type, status
-6292:                     FROM radar_runs WHERE run_id=?
-6360:                 connection.execute("""
-6361:                     UPDATE schema_meta
-6362:                     SET value='19'
-6363:                     WHERE key='schema_version'
-6364:                 """)
-6365:
-6366:                 old_tables = {
-6367:                     row[0]
-6380:             with migrated.connect() as connection:
-6381:                 version = connection.execute("""
-6382:                     SELECT value FROM schema_meta
-6383:                     WHERE key='schema_version'
-6384:                 """).fetchone()[0]
-6385:
-6386:             self.assertEqual(version, "21")
-6387:             with migrated.connect() as connection:
+--- trendradar\core\loader.py ---
+  102:     return {
+  103:         "ENABLE_NOTIFICATION": notification.get("enabled", True),
+  104:         "MESSAGE_BATCH_SIZE": batch_size.get("default", 4000),
+  105:         "DINGTALK_BATCH_SIZE": batch_size.get("dingtalk", 20000),
+  106:         "FEISHU_BATCH_SIZE": batch_size.get("feishu", 29000),
+  107:         "BARK_BATCH_SIZE": batch_size.get("bark", 3600),
+  108:         "SLACK_BATCH_SIZE": batch_size.get("slack", 4000),
+  109:         "BATCH_SEND_INTERVAL": advanced.get("batch_send_interval", 1.0),
+  110:         "FEISHU_MESSAGE_SEPARATOR": advanced.get("feishu_message_separator", "---"),
+  111:         "MAX_ACCOUNTS_PER_CHANNEL": _get_env_int("MAX_ACCOUNTS_PER_CHANNEL") or advanced.get("max_accounts_per_channel", 3),
+  112:     }
+  113:
+  403:     channels = notification.get("channels", {})
+  404:
+  405:     # 各渠道配置
+  406:     feishu = channels.get("feishu", {})
+  407:     dingtalk = channels.get("dingtalk", {})
+  408:     wework = channels.get("wework", {})
+  409:     telegram = channels.get("telegram", {})
+  410:     email = channels.get("email", {})
+  411:     ntfy = channels.get("ntfy", {})
+  412:     bark = channels.get("bark", {})
+  413:     slack = channels.get("slack", {})
+  414:     generic = channels.get("generic_webhook", {})
+  415:
+  416:     return {
+  417:         # 飞书
+  418:         "FEISHU_WEBHOOK_URL": _get_env_str("FEISHU_WEBHOOK_URL") or feishu.get("webhook_url", ""),
+  419:         # 钉钉
+  420:         "DINGTALK_WEBHOOK_URL": _get_env_str("DINGTALK_WEBHOOK_URL") or dingtalk.get("webhook_url", ""),
+  421:         # 企业微信
+  422:         "WEWORK_WEBHOOK_URL": _get_env_str("WEWORK_WEBHOOK_URL") or wework.get("webhook_url", ""),
+  423:         "WEWORK_MSG_TYPE": _get_env_str("WEWORK_MSG_TYPE") or wework.get("msg_type", "markdown"),
+  424:         # Telegram
+  425:         "TELEGRAM_BOT_TOKEN": _get_env_str("TELEGRAM_BOT_TOKEN") or telegram.get("bot_token", ""),
+  426:         "TELEGRAM_CHAT_ID": _get_env_str("TELEGRAM_CHAT_ID") or telegram.get("chat_id", ""),
 
---- tests\market_data\test_neeq_notice_coverage_audit.py ---
-53:         }]}
-54:         result = build_neeq_notice_coverage_audit(review, manifest)
-55:         item = result["items"][0]
-56:         self.assertEqual(result["schema_version"], 2)
-57:         self.assertEqual(result["distinct_notice_security_code_count"], 1)
-58:         self.assertEqual(result["repeated_notice_code_occurrence_count"], 1)
-59:         self.assertEqual(item["repeated_notice_codes"][0]["occurrence_count"], 2)
-60:         self.assertEqual(item["linked_candidate_codes_without_notice"], ["222222"])
+--- trendradar\notification\batch.py ---
+   12:     """根据 format_type 生成对应格式的批次头部
+   13:
+   14:     Args:
+   15:         format_type: 推送类型（telegram, slack, wework_text, bark, feishu, dingtalk, ntfy, wework）
+   16:         batch_num: 当前批次编号
+   17:         total_batches: 总批次数
+   18:
+   19:     Returns:
+   20:         格式化的批次头部字符串
+   21:     """
+   22:     if format_type == "telegram":
+   23:         return f"<b>[第 {batch_num}/{total_batches} 批次]</b>\n\n"
+   24:     elif format_type == "slack":
+   25:         return f"*[第 {batch_num}/{total_batches} 批次]*\n\n"
+   26:     elif format_type in ("wework_text", "bark"):
+   27:         # 企业微信文本模式和 Bark 使用纯文本格式
+   28:         return f"[第 {batch_num}/{total_batches} 批次]\n\n"
+   29:     else:
+   30:         # 飞书、钉钉、ntfy、企业微信 markdown 模式
+   31:         return f"**[第 {batch_num}/{total_batches} 批次]**\n\n"
+   32:
+   33:
+   34: def get_max_batch_header_size(format_type: str) -> int:
+   35:     """估算批次头部的最大字节数（假设最多 99 批次）
+   82:
+   83:     Args:
+   84:         batches: 原始批次列表
+   85:         format_type: 推送类型（bark, telegram, feishu 等）
+   86:         max_bytes: 该推送类型的最大字节限制
+   87:
+   88:     Returns:
+   89:         添加头部后的批次列表
+   90:     """
+   91:     if len(batches) <= 1:
+   92:         return batches
+   93:
 
---- tests\market_data\test_storage_integration.py ---
-50:             """)
-51:             connection.execute(
-52:                 "UPDATE schema_meta SET value='13' "
-53:                 "WHERE key='schema_version'"
-54:             )
-55:
-56:         with patch.object(
-57:             MarketStorage,
-76:             ).fetchone()["sql"]
-77:             version = connection.execute(
-78:                 "SELECT value FROM schema_meta "
-79:                 "WHERE key='schema_version'"
-80:             ).fetchone()["value"]
-81:
-82:         self.assertNotIn("timestamp_quality", columns)
-83:         self.assertNotIn("source_timestamp", columns)
-146:         MarketStorage(str(self.db_path))
-147:         with closing(sqlite3.connect(self.db_path)) as connection:
-148:             version = connection.execute(
-149:                 "SELECT value FROM schema_meta WHERE key='schema_version'"
-150:             ).fetchone()[0]
-151:             self.assertEqual(version, "21")
-152:             self.assertEqual(
-153:                 connection.execute("SELECT COUNT(*) FROM security_master").fetchone()[0], 0
-214:             ).fetchone()
-215:             count = connection.execute("SELECT COUNT(*) FROM market_snapshots").fetchone()[0]
-216:             version = connection.execute(
-217:                 "SELECT value FROM schema_meta WHERE key='schema_version'"
-218:             ).fetchone()[0]
-219:         self.assertEqual(count, 1)
-220:         self.assertEqual(tuple(row), (
-221:             "2026-11-09T14:33:00+08:00", 10.5, "legacy_provider",
+--- trendradar\notification\dispatcher.py ---
+   22: )
+   23:
+   24: from .senders import (
+   25:     send_to_bark,
+   26:     send_to_dingtalk,
+   27:     send_to_email,
+   28:     send_to_feishu,
+   29:     send_to_ntfy,
+   30:     send_to_slack,
+   31:     send_to_telegram,
+   32:     send_to_wework,
+   33:     send_to_generic_webhook,
 
---- tests\market_data\test_trading_calendar_storage.py ---
-46:                 )
-47:
-48:             connection.execute(
-49:                 "UPDATE schema_meta SET value='20' WHERE key='schema_version'"
-50:             )
-51:
-52:         with self.storage.connect() as connection:
-53:             version = connection.execute(
-51:
-52:         with self.storage.connect() as connection:
-53:             version = connection.execute(
-54:                 "SELECT value FROM schema_meta WHERE key='schema_version'"
-55:             ).fetchone()["value"]
-56:             columns = {
-57:                 row["name"]
-58:                 for row in connection.execute(
-68:
-69:         with migrated.connect() as connection:
-70:             version = connection.execute(
-71:                 "SELECT value FROM schema_meta WHERE key='schema_version'"
-72:             ).fetchone()["value"]
-73:             columns = {
-74:                 row["name"]
-75:                 for row in connection.execute(
+--- trendradar\notification\renderer.py ---
+   15: DEFAULT_REGION_ORDER = ["hotlist", "rss", "new_items", "standalone", "ai_analysis"]
+   16:
+   17:
+   18: def render_feishu_content(
+   19:     report_data: Dict,
+   20:     update_info: Optional[Dict] = None,
+   21:     mode: str = "daily",
+   22:     separator: str = "---",
+   23:     region_order: Optional[List[str]] = None,
+   24:     get_time_func: Optional[Callable[[], datetime]] = None,
+   25:     rss_items: Optional[list] = None,
+   26:     show_new_section: bool = True,
+   65:
+   66:             for j, title_data in enumerate(stat["titles"], 1):
+   67:                 formatted_title = format_title_for_platform(
+   68:                     "feishu", title_data, show_source=True
+   69:                 )
+   70:                 stats_content += f"  {j}. {formatted_title}\n"
+   71:
+   72:                 if j < len(stat["titles"]):
+   73:                     stats_content += "\n"
+   74:
+   75:             if i < len(report_data["stats"]) - 1:
+   76:                 stats_content += f"\n{separator}\n\n"
+   91:                 title_data_copy = title_data.copy()
+   92:                 title_data_copy["is_new"] = False
+   93:                 formatted_title = format_title_for_platform(
+   94:                     "feishu", title_data_copy, show_source=False
+   95:                 )
+   96:                 new_titles_content += f"  {j}. {formatted_title}\n"
+   97:
+   98:             new_titles_content += "\n"
+   99:
+  100:     # RSS 内容
+  101:     rss_content = ""
+  102:     if rss_items:
+  147:     return text_content
+  148:
+  149:
+  150: def render_dingtalk_content(
+  151:     report_data: Dict,
+  152:     update_info: Optional[Dict] = None,
+  153:     mode: str = "daily",
+  154:     region_order: Optional[List[str]] = None,
+  155:     get_time_func: Optional[Callable[[], datetime]] = None,
+  156:     rss_items: Optional[list] = None,
+  157:     show_new_section: bool = True,
+  158: ) -> str:
+  206:
+  207:             for j, title_data in enumerate(stat["titles"], 1):
+  208:                 formatted_title = format_title_for_platform(
+  209:                     "dingtalk", title_data, show_source=True
+  210:                 )
+  211:                 stats_content += f"  {j}. {formatted_title}\n"
+  212:
+  213:                 if j < len(stat["titles"]):
+  214:                     stats_content += "\n"
+  215:
+  216:             if i < len(report_data["stats"]) - 1:
+  217:                 stats_content += "\n---\n\n"
+  230:                 title_data_copy = title_data.copy()
+  231:                 title_data_copy["is_new"] = False
+  232:                 formatted_title = format_title_for_platform(
+  233:                     "dingtalk", title_data_copy, show_source=False
+  234:                 )
+  235:                 new_titles_content += f"  {j}. {formatted_title}\n"
+  236:
+  237:             new_titles_content += "\n"
+  238:
+  239:     # RSS 内容
+  240:     rss_content = ""
+  241:     if rss_items:
+  284:     return text_content
+  285:
+  286:
+  287: def render_rss_feishu_content(
+  288:     rss_items: list,
+  289:     feeds_info: Optional[Dict] = None,
+  290:     separator: str = "---",
+  291:     get_time_func: Optional[Callable[[], datetime]] = None,
+  292: ) -> str:
+  293:     """渲染 RSS 飞书通知内容
+  294:
+  295:     Args:
 
---- tests\market_data\test_workflow_context.py ---
-121:         backend.assert_called_once_with(
-122:             remote_config,
-123:             object_key="market/market.db",
-124:             download_allowed_schema_versions=(18, 19),
-125:             upload_expected_schema_version=19,
-126:         )
-127:
-128:     def test_remote_backend_is_not_used_during_context_initialization(self):
-122:             remote_config,
-123:             object_key="market/market.db",
-124:             download_allowed_schema_versions=(18, 19),
-125:             upload_expected_schema_version=19,
-126:         )
-127:
-128:     def test_remote_backend_is_not_used_during_context_initialization(self):
-129:         remote_config = {
+--- trendradar\notification\senders.py ---
+    3: 消息发送器模块
+    4:
+    5: 将报告数据发送到各种通知渠道：
+    6: - 飞书 (Feishu/Lark)
+    7: - 钉钉 (DingTalk)
+    8: - 企业微信 (WeCom/WeWork)
+    9: - Telegram
+   10: - 邮件 (Email)
+   11: - ntfy
+   12: - Bark
+   13: - Slack
+   14:
+   74: }
+   75:
+   76:
+   77: def send_to_feishu(
+   78:     webhook_url: str,
+   79:     report_data: Dict,
+   80:     report_type: str,
+   81:     update_info: Optional[Dict] = None,
+   82:     proxy_url: Optional[str] = None,
+   83:     mode: str = "daily",
+   84:     account_label: str = "",
+   85:     *,
+  126:     ai_content = None
+  127:     ai_stats = None
+  128:     if ai_analysis:
+  129:         ai_content = _render_ai_analysis(ai_analysis, "feishu")
+  130:         # 提取 AI 分析统计数据（只要 AI 分析成功就显示）
+  131:         if getattr(ai_analysis, "success", False):
+  132:             ai_stats = {
+  133:                 "total_news": getattr(ai_analysis, "total_news", 0),
+  134:                 "analyzed_news": getattr(ai_analysis, "analyzed_news", 0),
+  135:                 "max_news_limit": getattr(ai_analysis, "max_news_limit", 0),
+  136:                 "hotlist_count": getattr(ai_analysis, "hotlist_count", 0),
+  137:                 "rss_count": getattr(ai_analysis, "rss_count", 0),
+  139:             }
+  140:
+  141:     # 预留批次头部空间，避免添加头部后超限
+  142:     header_reserve = get_max_batch_header_size("feishu")
+  143:     batches = split_content_func(
+  144:         report_data,
+  145:         "feishu",
+  146:         update_info,
+  147:         max_bytes=batch_size - header_reserve,
+  148:         mode=mode,
+  149:         rss_items=rss_items,
+  150:         rss_new_items=rss_new_items,
 
-只读检查完成。
+--- trendradar\notification\splitter.py ---
+   15:
+   16: # 默认批次大小配置
+   17: DEFAULT_BATCH_SIZES = {
+   18:     "dingtalk": 20000,
+   19:     "feishu": 29000,
+   20:     "ntfy": 3800,
+   21:     "default": 4000,
+   22: }
+   23:
+   24: # 默认区域顺序
+   25: DEFAULT_REGION_ORDER = ["hotlist", "rss", "new_items", "standalone", "ai_analysis"]
+   26:
+   32:     max_bytes: Optional[int] = None,
+   33:     mode: str = "daily",
+   34:     batch_sizes: Optional[Dict[str, int]] = None,
+   35:     feishu_separator: str = "---",
+   36:     region_order: Optional[List[str]] = None,
+   37:     get_time_func: Optional[Callable[[], datetime]] = None,
+   38:     rss_items: Optional[list] = None,
+   39:     rss_new_items: Optional[list] = None,
+   40:     timezone: str = DEFAULT_TIMEZONE,
+   41:     display_mode: str = "keyword",
+   42:     ai_content: Optional[str] = None,
+   43:     standalone_data: Optional[Dict] = None,
+   55:
+   56:     Args:
+   57:         report_data: 报告数据字典，包含 stats, new_titles, failed_ids, total_new_count
+   58:         format_type: 格式类型 (feishu, dingtalk, wework, telegram, ntfy, bark, slack)
+   59:         update_info: 版本更新信息（可选）
+   60:         max_bytes: 最大字节数（可选，如果不指定则使用默认配置）
+   61:         mode: 报告模式 (daily, incremental, current)
+   62:         batch_sizes: 批次大小配置字典（可选）
+   63:         feishu_separator: 飞书消息分隔符
+   64:         region_order: 区域显示顺序列表
+   65:         get_time_func: 获取当前时间的函数（可选）
+   66:         rss_items: RSS 统计条目列表（按源分组，用于合并推送）
+   80:     sizes = {**DEFAULT_BATCH_SIZES, **(batch_sizes or {})}
+   81:
+   82:     if max_bytes is None:
+   83:         if format_type == "dingtalk":
+   84:             max_bytes = sizes.get("dingtalk", 20000)
+   85:         elif format_type == "feishu":
+   86:             max_bytes = sizes.get("feishu", 29000)
+   87:         elif format_type == "ntfy":
+   88:             max_bytes = sizes.get("ntfy", 3800)
+   89:         else:
+   90:             max_bytes = sizes.get("default", 4000)
+   91:
+
+--- trendradar\notification\__init__.py ---
+    5: 提供多渠道通知推送功能，包括：
+    6: - 飞书、钉钉、企业微信
+    7: - Telegram、Slack
+    8: - Email、ntfy、Bark
+    9:
+   10: 模块结构：
+   11: - formatters: 内容格式转换
+   12: - batch: 批次处理工具
+   13: - renderer: 通知内容渲染
+   14: - splitter: 消息分批拆分
+   15: - senders: 消息发送器（各渠道发送函数）
+   16: - dispatcher: 多账号通知调度器
+   27:     add_batch_headers,
+   28: )
+   29: from trendradar.notification.renderer import (
+   30:     render_feishu_content,
+   31:     render_dingtalk_content,
+   32: )
+   33: from trendradar.notification.splitter import (
+   34:     split_content_into_batches,
+   35:     DEFAULT_BATCH_SIZES,
+   36: )
+   37: from trendradar.notification.senders import (
+   38:     send_to_feishu,
+   39:     send_to_dingtalk,
+   40:     send_to_wework,
+   41:     send_to_telegram,
+   42:     send_to_email,
+   43:     send_to_ntfy,
+   44:     send_to_bark,
+   45:     send_to_slack,
+   46:     SMTP_CONFIGS,
+   47: )
+   48: from trendradar.notification.dispatcher import NotificationDispatcher
+   49:
+   50: __all__ = [
+
+--- trendradar\report\formatter.py ---
+   19:
+   20:     Args:
+   21:         platform: 目标平台，支持:
+   22:             - "feishu": 飞书
+   23:             - "dingtalk": 钉钉
+   24:             - "wework": 企业微信
+   25:             - "bark": Bark
+   26:             - "telegram": Telegram
+   27:             - "ntfy": ntfy
+   28:             - "slack": Slack
+   29:             - "html": HTML 报告
+   30:         title_data: 标题数据字典，包含以下字段:
+   54:     # 获取关键词标签（platform 模式使用）
+   55:     keyword = title_data.get("matched_keyword", "") if show_keyword else ""
+   56:
+   57:     if platform == "feishu":
+   58:         if link_url:
+   59:             formatted_title = f"[{cleaned_title}]({link_url})"
+   60:         else:
+   61:             formatted_title = cleaned_title
+   62:
+   63:         title_prefix = "🆕 " if title_data.get("is_new") else ""
+   64:
+   65:         if show_source:
+   78:
+   79:         return result
+   80:
+   81:     elif platform == "dingtalk":
+   82:         if link_url:
+   83:             formatted_title = f"[{cleaned_title}]({link_url})"
+   84:         else:
+   85:             formatted_title = cleaned_title
+   86:
+   87:         title_prefix = "🆕 " if title_data.get("is_new") else ""
+   88:
+   89:         if show_source:
+  102:
+  103:         return result
+  104:
+  105:     elif platform in ("wework", "bark"):
+  106:         # WeWork 和 Bark 使用 markdown 格式
+  107:         if link_url:
+  108:             formatted_title = f"[{cleaned_title}]({link_url})"
+  109:         else:
+  110:             formatted_title = cleaned_title
+  111:
+  112:         title_prefix = "🆕 " if title_data.get("is_new") else ""
+  113:
+
+--- trendradar\report\helpers.py ---
+   70:         rank_threshold: 高亮阈值，小于等于此值的排名会高亮显示
+   71:         format_type: 平台类型，支持:
+   72:             - "html": HTML格式
+   73:             - "feishu": 飞书格式
+   74:             - "dingtalk": 钉钉格式
+   75:             - "wework": 企业微信格式
+   76:             - "telegram": Telegram格式
+   77:             - "slack": Slack格式
+   78:             - 其他: 默认markdown格式
+   79:
+   80:     Returns:
+   81:         格式化后的排名字符串，如 "[1]" 或 "[1 - 5]"
+   92:     if format_type == "html":
+   93:         highlight_start = "<font color='red'><strong>"
+   94:         highlight_end = "</strong></font>"
+   95:     elif format_type == "feishu":
+   96:         highlight_start = "<font color='red'>**"
+   97:         highlight_end = "**</font>"
+   98:     elif format_type == "dingtalk":
+   99:         highlight_start = "**"
+  100:         highlight_end = "**"
+  101:     elif format_type == "wework":
+  102:         highlight_start = "**"
+  103:         highlight_end = "**"
 
 pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
 $
