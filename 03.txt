@@ -1,658 +1,1376 @@
 
 pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
-$ python -c "from pathlib import Path; keys=('MARKET_RADAR','MARKET_DATA','max_candidates','push_limit','MAX_CANDIDATES','PUSH_LIMIT'); ex={'.py','.yaml','.yml','.json'}; [(print(f'{p}:{i+1}: {line.strip()}')) for p in Path('.').rglob('*') if p.is_file() and p.suffix.lower() in ex and not any(x in p.parts for x in ('.git','.venv','venv','__pycache__')) for i,line in enumerate(p.read_text(encoding='utf-8',errors='ignore').splitlines()) if any(k.lower() in line.lower() for k in keys)]"
-add_candidate_db_guard_tests.py:7: TARGET = Path("tests/market_data/test_market_storage.py")
-add_corporate_action_evidence_tests.py:4: path = Path("tests/market_data/test_market_storage.py")
-add_lifecycle_relationship_db_guard_tests.py:6: target = Path("tests/market_data/test_market_storage.py")
-add_quote_batch_boundary_tests.py:6: target = Path("tests/market_data/test_quote_fetcher.py")
-add_quote_partial_batch_red.py:6: target = Path("tests/market_data/test_quote_fetcher.py")
-add_quote_partial_batch_red_v2.py:6: target = Path("tests/market_data/test_quote_fetcher.py")
-add_quote_partial_batch_red_v3.py:6: target = Path("tests/market_data/test_quote_fetcher.py")
-add_risk_name_boundary_red.py:6: target = Path("tests/market_data/test_security_master_provider.py")
-add_security_exchange_mismatch_red.py:6: target = Path("tests/market_data/test_security_master_provider.py")
-add_shared_risk_filter_red.py:6: target = Path("tests/market_data/test_security_master_provider.py")
-add_storage_st_filter_red.py:5: target = Path("tests/market_data/test_market_storage.py")
-add_storage_st_name_red.py:6: target = Path("tests/market_data/test_market_storage.py")
-add_v17_trigger_migration_test.py:6: target = Path("tests/market_data/test_market_storage.py")
-apply_candidate_db_guard.py:8: TESTS = Path("tests/market_data/test_market_storage.py")
-apply_v17_trigger_migration.py:6: storage_path = Path("trendradar/market_data/storage.py")
-apply_v17_trigger_migration.py:7: test_path = Path("tests/market_data/test_market_storage.py")
-apply_v17_version_alignment.py:8: "trendradar/market_data/database_backend.py": [
-apply_v17_version_alignment.py:12: "trendradar/market_data/database_lifecycle.py": [
-apply_v17_version_alignment.py:16: "trendradar/market_data/workflow.py": [
-apply_v17_version_alignment.py:20: "trendradar/market_data/workflow_context.py": [
-apply_v17_version_alignment.py:24: "tests/market_data/test_database_lifecycle.py": [
-apply_v17_version_alignment.py:28: "tests/market_data/test_database_backend.py": [
-apply_v17_version_alignment.py:34: "tests/market_data/test_workflow_context.py": [
-apply_v17_version_alignment.py:38: "tests/market_data/test_event_review_pricing_repository.py": [
-apply_v17_version_alignment.py:42: "tests/market_data/test_storage_integration.py": [
-fix_load_eligible_risk_name_filter.py:7: target = Path("trendradar/market_data/storage.py")
-fix_load_eligible_risk_name_filter.py:11: "from trendradar.market_data.models import "
-fix_load_eligible_risk_name_filter.py:15: "\nfrom trendradar.market_data.security_master import is_risk_warning_name"
-fix_load_eligible_risk_name_filter.py:20: if "from trendradar.market_data.security_master import is_risk_warning_name" in source:
-fix_quote_partial_batch.py:6: target = Path("trendradar/market_data/quote_fetcher.py")
-fix_relisting_test_fixtures.py:6: path = Path("tests/market_data/test_market_storage.py")
-fix_risk_name_prefix.py:6: target = Path("trendradar/market_data/security_master.py")
-fix_security_exchange_identity.py:6: target = Path("trendradar/market_data/security_master_provider.py")
-fix_shared_risk_filter.py:6: security_path = Path("trendradar/market_data/security_master.py")
-fix_shared_risk_filter.py:7: provider_path = Path("trendradar/market_data/security_master_provider.py")
-fix_shared_risk_filter.py:14: from trendradar.market_data.models import Security
-fix_shared_risk_filter.py:20: from trendradar.market_data.models import Security
-fix_shared_risk_filter.py:29: provider_import_anchor = '''from trendradar.market_data.security_master import validate_security_master
-fix_shared_risk_filter.py:30: from trendradar.market_data.security_master import normalize_security_code
-fix_shared_risk_filter.py:33: provider_import_replacement = '''from trendradar.market_data.security_master import (
-fix_shared_risk_filter_v2.py:7: security_path = Path("trendradar/market_data/security_master.py")
-fix_shared_risk_filter_v2.py:8: provider_path = Path("trendradar/market_data/security_master_provider.py")
-fix_shared_risk_filter_v2.py:16: from trendradar.market_data.models import Security
-fix_shared_risk_filter_v2.py:42: import_anchor = '''from trendradar.market_data.security_master import validate_security_master
-fix_shared_risk_filter_v2.py:43: from trendradar.market_data.security_master import normalize_security_code
-fix_shared_risk_filter_v2.py:51: from trendradar.market_data.models import Security
-fix_shared_risk_filter_v2.py:60: provider_replacement = '''from trendradar.market_data.security_master import (
-scripts\fix_market_storage_v16_assertion.py:6: path = Path("tests/market_data/test_market_storage.py")
-scripts\upgrade_corporate_action_evidence_v16.py:15: STORAGE = ROOT / "trendradar/market_data/storage.py"
-scripts\upgrade_corporate_action_evidence_v16.py:18: ROOT / "trendradar/market_data/database_backend.py": [
-scripts\upgrade_corporate_action_evidence_v16.py:22: ROOT / "trendradar/market_data/database_lifecycle.py": [
-scripts\upgrade_corporate_action_evidence_v16.py:26: ROOT / "trendradar/market_data/workflow.py": [
-scripts\upgrade_corporate_action_evidence_v16.py:29: ROOT / "trendradar/market_data/workflow_context.py": [
-scripts\upgrade_corporate_action_evidence_v16.py:35: ROOT / "tests/market_data/test_market_storage.py": [
-scripts\upgrade_corporate_action_evidence_v16.py:41: ROOT / "tests/market_data/test_storage_integration.py": [
-scripts\upgrade_corporate_action_evidence_v16.py:45: ROOT / "tests/market_data/test_event_review_pricing_repository.py": [
-scripts\upgrade_corporate_action_evidence_v16.py:49: ROOT / "tests/market_data/test_database_backend.py": [
-scripts\upgrade_corporate_action_evidence_v16.py:54: ROOT / "tests/market_data/test_database_lifecycle.py": [
-scripts\upgrade_corporate_action_evidence_v16.py:59: ROOT / "tests/market_data/test_workflow_context.py": [
-scripts\upgrade_corporate_action_evidence_v16.py:535: market_test = ROOT / "tests/market_data/test_market_storage.py"
-scripts\upgrade_corporate_action_evidence_v16_final.py:13: STORAGE = ROOT / "trendradar/market_data/storage.py"
-scripts\upgrade_corporate_action_evidence_v16_final.py:16: "database_backend.py": ROOT / "trendradar/market_data/database_backend.py",
-scripts\upgrade_corporate_action_evidence_v16_final.py:17: "database_lifecycle.py": ROOT / "trendradar/market_data/database_lifecycle.py",
-scripts\upgrade_corporate_action_evidence_v16_final.py:18: "workflow.py": ROOT / "trendradar/market_data/workflow.py",
-scripts\upgrade_corporate_action_evidence_v16_final.py:19: "workflow_context.py": ROOT / "trendradar/market_data/workflow_context.py",
-scripts\upgrade_corporate_action_evidence_v16_final.py:23: "test_database_backend.py": ROOT / "tests/market_data/test_database_backend.py",
-scripts\upgrade_corporate_action_evidence_v16_final.py:24: "test_database_lifecycle.py": ROOT / "tests/market_data/test_database_lifecycle.py",
-scripts\upgrade_corporate_action_evidence_v16_final.py:25: "test_event_review_pricing_repository.py": ROOT / "tests/market_data/test_event_review_pricing_repository.py",
-scripts\upgrade_corporate_action_evidence_v16_final.py:26: "test_market_storage.py": ROOT / "tests/market_data/test_market_storage.py",
-scripts\upgrade_corporate_action_evidence_v16_final.py:27: "test_storage_integration.py": ROOT / "tests/market_data/test_storage_integration.py",
-scripts\upgrade_corporate_action_evidence_v16_final.py:28: "test_workflow_context.py": ROOT / "tests/market_data/test_workflow_context.py",
-trendradar\market_data\cn_event_mapper.py:6: from trendradar.market_data.models import MappingEvidence, MarketEvent
-trendradar\market_data\cross_market_mapper.py:11: from trendradar.market_data.models import MappingEvidence, MarketEvent
-trendradar\market_data\database_backend.py:10: from trendradar.market_data.database_snapshot import (
-trendradar\market_data\industry_opportunity_scorer.py:8: from trendradar.market_data.opportunity_models import (
-trendradar\market_data\lifecycle_candidate_builder.py:12: from trendradar.market_data.lifecycle_evidence_fetcher import FetchedDocument
-trendradar\market_data\lifecycle_candidate_builder.py:13: from trendradar.market_data.lifecycle_evidence_parser import ParsedLifecycleEvidence
-trendradar\market_data\lifecycle_candidate_builder.py:14: from trendradar.market_data.lifecycle_source_registry import get_source, is_allowed_url
-trendradar\market_data\lifecycle_document_text.py:11: from trendradar.market_data.lifecycle_evidence_fetcher import FetchedDocument
-trendradar\market_data\lifecycle_evidence_fetcher.py:12: from trendradar.market_data.lifecycle_source_registry import get_source, is_allowed_url
-trendradar\market_data\lifecycle_source_inspector.py:12: from trendradar.market_data.lifecycle_evidence_fetcher import LifecycleEvidenceFetcher
-trendradar\market_data\lifecycle_source_inspector.py:13: from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar\market_data\lifecycle_trading_status_adapter.py:7: from trendradar.market_data.lifecycle_source_registry import (
-trendradar\market_data\lifecycle_trading_status_adapter.py:11: from trendradar.market_data.trading_status import TradingStatusEvidence
-trendradar\market_data\listing_status_provider.py:20: from trendradar.market_data.security_master_provider import (
-trendradar\market_data\macro_event_fetcher.py:6: from trendradar.market_data.models import MarketEvent
-trendradar\market_data\macro_event_fetcher.py:7: from trendradar.market_data.us_event_fetcher import USEventFetcher
-trendradar\market_data\market_radar.py:11: from trendradar.market_data.cross_market_mapper import discover_sector_evidence, resolve_trusted_relations
-trendradar\market_data\market_radar.py:12: from trendradar.market_data.models import Candidate, MarketEvent, Security, MappingEvidence
-trendradar\market_data\market_radar.py:13: from trendradar.market_data.opportunity_ranker import rank_candidates, score_candidate
-trendradar\market_data\market_radar.py:14: from trendradar.market_data.quote_fetcher import QuoteFetcher
-trendradar\market_data\market_radar.py:15: from trendradar.market_data.relation_store import CrossMarketRelationStore
-trendradar\market_data\market_radar.py:16: from trendradar.market_data.result_store import RadarResultStore
-trendradar\market_data\market_radar.py:17: from trendradar.market_data.sector_mapper import expand_by_sectors
-trendradar\market_data\market_radar.py:18: from trendradar.market_data.security_master import validate_security_master
-trendradar\market_data\market_radar.py:27: def __init__(self, quote_fetcher: QuoteFetcher, max_candidates: int = 100,
-trendradar\market_data\market_radar.py:28: push_limit: int = 10, relation_store: CrossMarketRelationStore | None = None,
-trendradar\market_data\market_radar.py:34: self.max_candidates = max(1, max_candidates)
-trendradar\market_data\market_radar.py:35: self.push_limit = max(1, push_limit)
-trendradar\market_data\market_radar.py:93: )[:self.max_candidates]
-trendradar\market_data\market_radar.py:196: return rank_candidates(candidates, self.max_candidates if not limit_results else self.push_limit), quote_source, quote_data_at, quality_status
-trendradar\market_data\market_radar.py:270: selected = ranked[:self.push_limit]
-trendradar\market_data\market_radar_integration.py:12: def schedule_allows_market_radar(schedule: object) -> tuple[bool, str]:
-trendradar\market_data\market_radar_integration.py:322: "schedule_allows_market_radar",
-trendradar\market_data\neeq_announcement_probe.py:12: from trendradar.market_data.lifecycle_evidence_fetcher import _SameSourceRedirectHandler
-trendradar\market_data\neeq_announcement_probe.py:13: from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar\market_data\neeq_announcement_probe.py:14: from trendradar.market_data.neeq_lifecycle_collector import (
-trendradar\market_data\neeq_announcement_probe.py:20: from trendradar.market_data.neeq_runtime_probe import DEFAULT_CALLBACK, parse_neeq_jsonp
-trendradar\market_data\neeq_attachment_downloader.py:15: from trendradar.market_data.lifecycle_document_text import extract_lifecycle_document_text
-trendradar\market_data\neeq_attachment_downloader.py:16: from trendradar.market_data.lifecycle_evidence_fetcher import (
-trendradar\market_data\neeq_attachment_downloader.py:19: from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar\market_data\neeq_attachment_manifest.py:11: from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar\market_data\neeq_historical_evidence_register.py:10: from trendradar.market_data.neeq_followup_evidence_tracker import FOLLOW_UP_EVIDENCE_TYPES
-trendradar\market_data\neeq_lifecycle_collector.py:11: from trendradar.market_data.lifecycle_source_registry import get_source, is_allowed_url
-trendradar\market_data\neeq_lifecycle_pipeline.py:11: from trendradar.market_data.lifecycle_candidate_builder import (
-trendradar\market_data\neeq_lifecycle_pipeline.py:14: from trendradar.market_data.lifecycle_document_text import (
-trendradar\market_data\neeq_lifecycle_pipeline.py:17: from trendradar.market_data.lifecycle_evidence_parser import (
-trendradar\market_data\neeq_lifecycle_pipeline.py:20: from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar\market_data\neeq_lifecycle_pipeline.py:21: from trendradar.market_data.neeq_notice_classifier import classify_neeq_notice
-trendradar\market_data\neeq_lifecycle_review.py:16: from trendradar.market_data.storage import MarketStorage
-trendradar\market_data\neeq_lifecycle_review.py:17: from trendradar.market_data.neeq_notice_classifier import classify_neeq_notice
-trendradar\market_data\neeq_lifecycle_review.py:18: from trendradar.market_data.neeq_termination_evidence import assess_neeq_termination_evidence
-trendradar\market_data\neeq_lifecycle_review.py:19: from trendradar.market_data.neeq_lifecycle_event_aggregator import build_neeq_lifecycle_event_groups
-trendradar\market_data\neeq_lifecycle_scanner.py:11: from trendradar.market_data.neeq_lifecycle_collector import is_lifecycle_announcement_title
-trendradar\market_data\neeq_runtime_probe.py:13: from trendradar.market_data.lifecycle_evidence_fetcher import _SameSourceRedirectHandler
-trendradar\market_data\neeq_runtime_probe.py:14: from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar\market_data\neeq_termination_evidence.py:24: from trendradar.market_data.neeq_notice_classifier import classify_neeq_notice
-trendradar\market_data\neeq_termination_promotion.py:11: from trendradar.market_data.neeq_termination_evidence import assess_neeq_termination_evidence
-trendradar\market_data\neeq_termination_result_pipeline.py:11: from trendradar.market_data.lifecycle_document_text import extract_lifecycle_document_text
-trendradar\market_data\neeq_termination_result_pipeline.py:12: from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar\market_data\neeq_termination_result_pipeline.py:13: from trendradar.market_data.neeq_termination_batch_parser import (
-trendradar\market_data\neeq_termination_result_provider.py:14: from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-trendradar\market_data\neeq_termination_review.py:11: from trendradar.market_data.storage import MarketStorage
-trendradar\market_data\opportunity_ranker.py:6: from trendradar.market_data.models import Candidate, QuoteSnapshot, Security, MappingEvidence
-trendradar\market_data\quote_fetcher.py:17: from trendradar.market_data.models import QuoteSnapshot, Security
-trendradar\market_data\quote_fetcher.py:18: from trendradar.market_data.security_master import normalize_security_code
-trendradar\market_data\relation_store.py:9: from trendradar.market_data.models import MappingEvidence
-trendradar\market_data\result_store.py:19: from trendradar.market_data.models import Candidate
-trendradar\market_data\runner.py:4: python -m trendradar.market_data.runner
-trendradar\market_data\runner.py:5: python -m trendradar.market_data.runner --refresh-universe
-trendradar\market_data\runner.py:17: from trendradar.market_data.macro_event_fetcher import MacroEventFetcher
-trendradar\market_data\runner.py:18: from trendradar.market_data.market_radar import MarketRadar
-trendradar\market_data\runner.py:19: from trendradar.market_data.trading_status_service import build_trading_status_service
-trendradar\market_data\runner.py:20: from trendradar.market_data.models import MarketEvent
-trendradar\market_data\runner.py:21: from trendradar.market_data.quote_fetcher import EastmoneyBatchQuoteProvider, QuoteFetcher
-trendradar\market_data\runner.py:22: from trendradar.market_data.relation_store import CrossMarketRelationStore
-trendradar\market_data\runner.py:23: from trendradar.market_data.result_store import RadarResultStore
-trendradar\market_data\runner.py:24: from trendradar.market_data.security_master_provider import (
-trendradar\market_data\runner.py:29: from trendradar.market_data.storage import MarketStorage
-trendradar\market_data\runner.py:30: from trendradar.market_data.database_lifecycle import (
-trendradar\market_data\runner.py:33: from trendradar.market_data.us_event_fetcher import USEventFetcher
-trendradar\market_data\runner.py:34: from trendradar.market_data.listing_status_provider import (
-trendradar\market_data\runner.py:37: from trendradar.market_data.sector_data_provider import (
-trendradar\market_data\runner.py:49: max_candidates: int = 100,
-trendradar\market_data\runner.py:50: push_limit: int = 10,
-trendradar\market_data\runner.py:74: max_candidates=max_candidates,
-trendradar\market_data\runner.py:75: push_limit=push_limit,
-trendradar\market_data\runner.py:315: max_candidates=args.max_candidates,
-trendradar\market_data\runner.py:316: push_limit=args.push_limit,
-trendradar\market_data\sector_data_provider.py:15: from trendradar.market_data.security_master import normalize_security_code
-trendradar\market_data\sector_data_provider.py:16: from trendradar.market_data.security_master_provider import SecurityMasterSourceError
-trendradar\market_data\sector_keyword_mapper.py:8: from trendradar.market_data.models import MappingEvidence
-trendradar\market_data\sector_mapper.py:6: from trendradar.market_data.models import Security
-trendradar\market_data\sector_mapper.py:7: from trendradar.market_data.security_master import validate_security_master
-trendradar\market_data\security_master.py:7: from trendradar.market_data.models import Security
-trendradar\market_data\security_master_provider.py:11: from trendradar.market_data.models import Security
-trendradar\market_data\security_master_provider.py:12: from trendradar.market_data.security_master import (
-trendradar\market_data\security_opportunity_scorer.py:7: from trendradar.market_data.opportunity_models import (
-trendradar\market_data\sec_edgar_fetcher.py:18: from trendradar.market_data.models import MarketEvent
-trendradar\market_data\storage.py:27: from trendradar.market_data.models import MarketEvent, MappingEvidence, QuoteSnapshot, Security
-trendradar\market_data\storage.py:29: from trendradar.market_data.security_master import is_risk_warning_name
-trendradar\market_data\storage.py:2319: from trendradar.market_data.lifecycle_source_registry import (
-trendradar\market_data\storage.py:2813: from trendradar.market_data.neeq_termination_date_validation import (
-trendradar\market_data\storage.py:3092: from trendradar.market_data.lifecycle_source_registry import (
-trendradar\market_data\storage.py:3127: from trendradar.market_data.lifecycle_source_registry import (
-trendradar\market_data\storage.py:3881: from trendradar.market_data.lifecycle_source_registry import is_allowed_url, list_sources
-trendradar\market_data\trading_calendar_provider.py:15: from trendradar.market_data.security_master_provider import (
-trendradar\market_data\trading_calendar_service.py:8: from trendradar.market_data.trading_calendar_models import (
-trendradar\market_data\trading_calendar_service.py:11: from trendradar.market_data.trading_calendar_provider import (
-trendradar\market_data\trading_calendar_service.py:15: from trendradar.market_data.trading_calendar_storage import (
-trendradar\market_data\trading_calendar_storage.py:13: from trendradar.market_data.storage import MarketStorage
-trendradar\market_data\trading_calendar_storage.py:14: from trendradar.market_data.trading_calendar_models import (
-trendradar\market_data\trading_calendar_validator.py:8: from trendradar.market_data.trading_calendar_models import (
-trendradar\market_data\trading_status_service.py:6: from trendradar.market_data.lifecycle_trading_status_adapter import (
-trendradar\market_data\trading_status_service.py:9: from trendradar.market_data.models import Security
-trendradar\market_data\trading_status_service.py:10: from trendradar.market_data.trading_status import (
-trendradar\market_data\us_event_fetcher.py:10: from trendradar.market_data.models import MarketEvent
-trendradar\market_data\workflow.py:11: from trendradar.market_data.database_lifecycle import MarketDatabaseLifecycle
-trendradar\market_data\workflow.py:12: from trendradar.market_data.event_review_pipeline import (
-trendradar\market_data\workflow.py:15: from trendradar.market_data.event_review_repository import EventReviewRepository
-trendradar\market_data\workflow.py:16: from trendradar.market_data.macro_event_fetcher import MacroEventFetcher
-trendradar\market_data\workflow.py:17: from trendradar.market_data.market_radar import MarketRadar
-trendradar\market_data\workflow.py:18: from trendradar.market_data.trading_status_service import build_trading_status_service
-trendradar\market_data\workflow.py:19: from trendradar.market_data.models import MarketEvent
-trendradar\market_data\workflow.py:20: from trendradar.market_data.quote_fetcher import (
-trendradar\market_data\workflow.py:24: from trendradar.market_data.relation_store import CrossMarketRelationStore
-trendradar\market_data\workflow.py:25: from trendradar.market_data.result_store import RadarResultStore
-trendradar\market_data\workflow.py:26: from trendradar.market_data.storage import MarketStorage
-trendradar\market_data\workflow.py:27: from trendradar.market_data.us_event_fetcher import USEventFetcher
-trendradar\market_data\workflow.py:28: from trendradar.market_data.workflow_context import MarketWorkflowContext
-trendradar\market_data\workflow.py:29: from trendradar.market_data.workflow_report import (
-trendradar\market_data\workflow.py:223: max_candidates: int = 100,
-trendradar\market_data\workflow.py:224: push_limit: int = 10,
-trendradar\market_data\workflow.py:404: max_candidates=max_candidates,
-trendradar\market_data\workflow.py:405: push_limit=push_limit,
-trendradar\market_data\workflow.py:552: from trendradar.market_data.workflow_context import MarketWorkflowContext
-trendradar\market_data\workflow_context.py:21: DEFAULT_MARKET_DATABASE_PATH = Path("output/market/market.db")
-trendradar\market_data\workflow_context.py:37: db_path: str | Path = DEFAULT_MARKET_DATABASE_PATH,
-trendradar\market_data\workflow_context.py:75: db_path: str | Path = DEFAULT_MARKET_DATABASE_PATH,
-trendradar\market_data\workflow_context.py:197: "DEFAULT_MARKET_DATABASE_PATH",
-trendradar\market_data\__init__.py:4: from trendradar.market_data.models import (
-trendradar\market_data\__init__.py:11: from trendradar.market_data.opportunity_models import (
-tests\ai\test_usage_ledger_integration.py:12: from trendradar.market_data.ai_model_provider import (
-tests\market_data\test_ai_model_provider.py:8: from trendradar.market_data.ai_model_provider import (
-tests\market_data\test_ai_model_provider.py:217: "trendradar.market_data.ai_model_provider",
-tests\market_data\test_audit_exchange_listing_universe.py:5: from scripts.market_data.audit_exchange_listing_universe import (
-tests\market_data\test_audit_exchange_listing_universe.py:104: from scripts.market_data import audit_exchange_listing_universe as audit
-tests\market_data\test_audit_exchange_listing_universe.py:151: from scripts.market_data import audit_exchange_listing_universe as audit
-tests\market_data\test_audit_remote_database.py:9: from scripts.market_data import audit_remote_security_master as audit
-tests\market_data\test_audit_remote_security_master.py:9: from scripts.market_data.audit_remote_security_master import audit_database
-tests\market_data\test_cross_market_mapper.py:6: from trendradar.market_data.cross_market_mapper import (
-tests\market_data\test_cross_market_mapper.py:10: from trendradar.market_data.models import MappingEvidence, MarketEvent
-tests\market_data\test_database_backend.py:10: from trendradar.market_data.database_backend import (
-tests\market_data\test_database_backend.py:199: "trendradar.market_data.database_backend.os.replace",
-tests\market_data\test_database_lifecycle.py:12: from trendradar.market_data.database_lifecycle import (
-tests\market_data\test_database_lifecycle.py:17: from trendradar.market_data.database_snapshot import (
-tests\market_data\test_database_lifecycle.py:21: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_database_lifecycle.py:142: "trendradar.market_data.database_lifecycle.os.close",
-tests\market_data\test_database_lifecycle.py:146: "trendradar.market_data.database_lifecycle",
-tests\market_data\test_database_lifecycle.py:188: "trendradar.market_data.database_lifecycle",
-tests\market_data\test_database_lifecycle.py:503: "trendradar.market_data.database_lifecycle.MarketStorage",
-tests\market_data\test_database_lifecycle.py:751: "trendradar.market_data.database_lifecycle.os.write",
-tests\market_data\test_database_snapshot.py:6: from trendradar.market_data.database_snapshot import (
-tests\market_data\test_database_snapshot.py:19: from trendradar.market_data.database_snapshot import (
-tests\market_data\test_database_snapshot.py:58: from trendradar.market_data import database_snapshot
-tests\market_data\test_database_snapshot.py:74: "trendradar.market_data.database_snapshot.validate_snapshot",
-tests\market_data\test_database_snapshot.py:116: "trendradar.market_data.database_snapshot.os.replace",
-tests\market_data\test_database_snapshot.py:190: "trendradar.market_data.database_snapshot.sqlite3.connect",
-tests\market_data\test_database_snapshot.py:467: "trendradar.market_data.database_snapshot.sqlite3.connect",
-tests\market_data\test_database_snapshot.py:497: "trendradar.market_data.database_snapshot.os.replace",
-tests\market_data\test_event_chief_reviewer_agent.py:4: from trendradar.market_data.ai_model_provider import ChatModelError, ChatModelResponse
-tests\market_data\test_event_chief_reviewer_agent.py:5: from trendradar.market_data.event_review_models import (
-tests\market_data\test_event_chief_reviewer_agent.py:8: from trendradar.market_data.event_chief_reviewer_agent import (
-tests\market_data\test_event_classifier.py:3: from trendradar.market_data.event_classifier import (
-tests\market_data\test_event_classifier.py:7: from trendradar.market_data.models import MarketEvent
-tests\market_data\test_event_impact_assessor.py:4: from trendradar.market_data.event_impact_assessor import (
-tests\market_data\test_event_impact_rubric.py:3: from trendradar.market_data.event_impact_rubric import (
-tests\market_data\test_event_reviewer_agent.py:5: from trendradar.market_data.ai_model_provider import ChatModelError, ChatModelResponse
-tests\market_data\test_event_reviewer_agent.py:6: from trendradar.market_data.event_review_models import ReviewEvidence
-tests\market_data\test_event_reviewer_agent.py:7: from trendradar.market_data.event_reviewer_agent import (
-tests\market_data\test_event_review_board_runner.py:4: from trendradar.market_data.ai_model_provider import ChatModelError, ChatModelResponse
-tests\market_data\test_event_review_board_runner.py:5: from trendradar.market_data.event_review_models import (
-tests\market_data\test_event_review_board_runner.py:8: from trendradar.market_data.event_review_board_runner import run_event_review_board
-tests\market_data\test_event_review_coordinator.py:3: from trendradar.market_data.event_review_coordinator import (
-tests\market_data\test_event_review_coordinator.py:6: from trendradar.market_data.event_review_models import (
-tests\market_data\test_event_review_failure_journal.py:9: from trendradar.market_data.event_review_failure_journal import append_review_failure
-tests\market_data\test_event_review_guard.py:7: from trendradar.market_data.ai_model_provider import (
-tests\market_data\test_event_review_guard.py:10: from trendradar.market_data.event_review_guard import (
-tests\market_data\test_event_review_input_builder.py:8: from trendradar.market_data.event_review_input_builder import build_event_review_input
-tests\market_data\test_event_review_input_builder.py:9: from trendradar.market_data.models import MarketEvent, MappingEvidence
-tests\market_data\test_event_review_input_builder.py:10: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_event_review_models.py:3: from trendradar.market_data.event_review_models import (
-tests\market_data\test_event_review_pipeline.py:11: from trendradar.market_data.ai_model_provider import ChatModelResponse
-tests\market_data\test_event_review_pipeline.py:12: from trendradar.market_data.event_review_models import IMPACT_DIMENSIONS, REVIEWER_ROLES
-tests\market_data\test_event_review_pipeline.py:13: from trendradar.market_data.event_review_pipeline import (
-tests\market_data\test_event_review_pipeline.py:17: from trendradar.market_data.event_review_runtime import build_event_review_runtime
-tests\market_data\test_event_review_pipeline.py:18: from trendradar.market_data.event_review_repository import EventReviewRepository
-tests\market_data\test_event_review_pipeline.py:19: from trendradar.market_data.models import MarketEvent
-tests\market_data\test_event_review_pipeline.py:20: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_event_review_pricing_repository.py:8: from trendradar.market_data.event_review_pricing_repository import (
-tests\market_data\test_event_review_pricing_repository.py:11: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_event_review_pricing_repository.py:12: from trendradar.market_data.models import MarketEvent
-tests\market_data\test_event_review_quality_gate.py:3: from trendradar.market_data.event_review_coordinator import assemble_event_review_board
-tests\market_data\test_event_review_quality_gate.py:4: from trendradar.market_data.event_review_models import (
-tests\market_data\test_event_review_quality_gate.py:8: from trendradar.market_data.event_review_quality_gate import (
-tests\market_data\test_event_review_repository.py:9: from trendradar.market_data.event_chief_reviewer_agent import ChiefReviewerExecutionResult
-tests\market_data\test_event_review_repository.py:10: from trendradar.market_data.event_review_board_runner import EventReviewBoardExecutionResult
-tests\market_data\test_event_review_repository.py:11: from trendradar.market_data.event_review_coordinator import assemble_event_review_board
-tests\market_data\test_event_review_repository.py:12: from trendradar.market_data.event_review_models import (
-tests\market_data\test_event_review_repository.py:19: from trendradar.market_data.event_review_repository import EventReviewRepository
-tests\market_data\test_event_review_repository.py:20: from trendradar.market_data.event_reviewer_agent import ReviewerExecutionResult
-tests\market_data\test_event_review_repository.py:21: from trendradar.market_data.models import MarketEvent
-tests\market_data\test_event_review_repository.py:22: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_event_review_runtime.py:8: from trendradar.market_data.event_review_runtime import (
-tests\market_data\test_event_review_runtime.py:112: "trendradar.market_data.event_review_runtime.load_config",
-tests\market_data\test_event_review_runtime.py:122: "trendradar.market_data.event_review_runtime.load_config",
-tests\market_data\test_event_review_service.py:11: from trendradar.market_data.event_review_board_runner import EventReviewBoardExecutionResult
-tests\market_data\test_event_review_service.py:12: from trendradar.market_data.event_review_coordinator import assemble_event_review_board
-tests\market_data\test_event_review_service.py:13: from trendradar.market_data.event_review_repository import EventReviewRepository
-tests\market_data\test_event_review_service.py:14: from trendradar.market_data.models import MarketEvent
-tests\market_data\test_event_review_service.py:15: from trendradar.market_data.event_review_service import (
-tests\market_data\test_event_review_service.py:19: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_event_review_service.py:47: "trendradar.market_data.event_review_service.run_event_review_board",
-tests\market_data\test_event_review_service.py:69: from trendradar.market_data.event_review_models import ReviewEvidence
-tests\market_data\test_event_review_service.py:80: "trendradar.market_data.event_review_service.run_event_review_board"
-tests\market_data\test_event_review_service.py:97: "trendradar.market_data.event_review_service.run_event_review_board"
-tests\market_data\test_event_review_service.py:120: "trendradar.market_data.event_review_service.run_event_review_board",
-tests\market_data\test_event_review_service.py:144: "trendradar.market_data.event_review_service.run_event_review_board"
-tests\market_data\test_event_review_usage_analytics.py:6: from trendradar.market_data.event_review_usage_analytics import (
-tests\market_data\test_event_review_usage_analytics.py:9: from trendradar.market_data.models import MarketEvent
-tests\market_data\test_event_review_usage_analytics.py:10: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_event_source_registry.py:3: from trendradar.market_data.event_source_registry import assess_event_source
-tests\market_data\test_industry_opportunity_scorer.py:3: from trendradar.market_data.industry_opportunity_scorer import (
-tests\market_data\test_industry_opportunity_scorer.py:7: from trendradar.market_data.opportunity_models import IndustryOpportunityInput
-tests\market_data\test_lifecycle_candidate_builder.py:7: from trendradar.market_data.lifecycle_evidence_fetcher import FetchedDocument
-tests\market_data\test_lifecycle_candidate_builder.py:8: from trendradar.market_data.lifecycle_evidence_parser import parse_lifecycle_announcement
-tests\market_data\test_lifecycle_candidate_builder.py:9: from trendradar.market_data.lifecycle_candidate_builder import (
-tests\market_data\test_lifecycle_candidate_integration.py:9: from trendradar.market_data.lifecycle_candidate_builder import (
-tests\market_data\test_lifecycle_candidate_integration.py:13: from trendradar.market_data.lifecycle_evidence_fetcher import FetchedDocument
-tests\market_data\test_lifecycle_candidate_integration.py:14: from trendradar.market_data.lifecycle_evidence_parser import parse_lifecycle_announcement
-tests\market_data\test_lifecycle_candidate_integration.py:15: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_lifecycle_document_text.py:10: from trendradar.market_data.lifecycle_document_text import extract_lifecycle_document_text
-tests\market_data\test_lifecycle_document_text.py:11: from trendradar.market_data.lifecycle_evidence_fetcher import FetchedDocument
-tests\market_data\test_lifecycle_document_text.py:78: from trendradar.market_data.lifecycle_evidence_parser import parse_lifecycle_announcement
-tests\market_data\test_lifecycle_document_text.py:101: from trendradar.market_data.lifecycle_evidence_parser import parse_lifecycle_announcement
-tests\market_data\test_lifecycle_evidence_fetcher.py:9: from trendradar.market_data.lifecycle_source_registry import (
-tests\market_data\test_lifecycle_evidence_fetcher.py:12: from trendradar.market_data.lifecycle_evidence_fetcher import LifecycleEvidenceFetcher
-tests\market_data\test_lifecycle_evidence_parser.py:6: from trendradar.market_data.lifecycle_evidence_parser import (
-tests\market_data\test_lifecycle_source_inspector.py:7: from trendradar.market_data.lifecycle_evidence_fetcher import FetchedDocument
-tests\market_data\test_lifecycle_source_inspector.py:8: from trendradar.market_data.lifecycle_source_inspector import (
-tests\market_data\test_lifecycle_trading_status_adapter.py:9: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_lifecycle_trading_status_adapter.py:10: from trendradar.market_data.lifecycle_trading_status_adapter import (
-tests\market_data\test_lifecycle_write_guard.py:10: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_listing_status_provider.py:10: from trendradar.market_data.listing_status_provider import (
-tests\market_data\test_listing_status_provider.py:17: from trendradar.market_data.security_master_provider import (
-tests\market_data\test_macro_event_fetcher.py:7: from trendradar.market_data.macro_event_fetcher import DEFAULT_MACRO_FEEDS, MacroEventFetcher
-tests\market_data\test_macro_event_fetcher.py:8: from trendradar.market_data.models import MarketEvent
-tests\market_data\test_macro_event_fetcher.py:29: with patch("trendradar.market_data.macro_event_fetcher.USEventFetcher") as fetcher:
-tests\market_data\test_market_radar.py:9: from trendradar.market_data.models import Security, QuoteSnapshot, MappingEvidence, MarketEvent
-tests\market_data\test_market_radar.py:10: from trendradar.market_data.market_radar import MarketRadar
-tests\market_data\test_market_radar.py:11: from trendradar.market_data.trading_status import TradingStatusResult
-tests\market_data\test_market_radar.py:12: from trendradar.market_data.relation_store import CrossMarketRelationStore
-tests\market_data\test_market_radar.py:13: from trendradar.market_data.result_store import RadarResultStore
-tests\market_data\test_market_radar.py:14: from trendradar.market_data.security_master import normalize_security_code, validate_security_master
-tests\market_data\test_market_radar.py:15: from trendradar.market_data.cross_market_mapper import discover_sector_evidence
-tests\market_data\test_market_radar.py:16: from trendradar.market_data.opportunity_ranker import score_candidate, rank_candidates
-tests\market_data\test_market_radar.py:459: radar = MarketRadar(fetcher, push_limit=1, result_store=store)
-tests\market_data\test_market_radar_integration.py:6: from trendradar.market_data.models import MarketEvent
-tests\market_data\test_market_radar_integration.py:8: from trendradar.market_data.market_radar_integration import (
-tests\market_data\test_market_radar_integration.py:13: schedule_allows_market_radar,
-tests\market_data\test_market_radar_integration.py:22: schedule_allows_market_radar(
-tests\market_data\test_market_radar_integration.py:28: schedule_allows_market_radar(
-tests\market_data\test_market_radar_integration.py:34: schedule_allows_market_radar(
-tests\market_data\test_market_runner.py:8: from trendradar.market_data.models import MarketEvent, QuoteSnapshot, Security
-tests\market_data\test_market_runner.py:9: from trendradar.market_data.runner import run_once
-tests\market_data\test_market_runner.py:10: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_market_runner.py:56: "trendradar.market_data.runner.build_trading_status_service",
-tests\market_data\test_market_runner.py:60: patch("trendradar.market_data.runner.MarketRadar") as radar_class,
-tests\market_data\test_market_runner.py:62: "trendradar.market_data.runner.RadarResultStore"
-tests\market_data\test_market_runner.py:111: "trendradar.market_data.runner.build_trading_status_service",
-tests\market_data\test_market_runner.py:169: "trendradar.market_data.runner.MarketStorage",
-tests\market_data\test_market_runner.py:175: "trendradar.market_data.runner.build_trading_status_service",
-tests\market_data\test_market_runner.py:206: "trendradar.market_data.runner.MarketRadar"
-tests\market_data\test_market_runner.py:209: "trendradar.market_data.runner.RadarResultStore"
-tests\market_data\test_market_runner.py:245: "trendradar.market_data.runner.MarketRadar"
-tests\market_data\test_market_runner.py:248: "trendradar.market_data.runner.RadarResultStore"
-tests\market_data\test_market_storage.py:19: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_market_storage.py:21: from trendradar.market_data.result_store import RadarResultStore
-tests\market_data\test_market_storage.py:23: from trendradar.market_data.models import MarketEvent, Security, QuoteSnapshot
-tests\market_data\test_market_storage.py:1053: from trendradar.market_data.models import MappingEvidence
-tests\market_data\test_market_storage_read_interfaces.py:7: from trendradar.market_data.models import MarketEvent, MappingEvidence, QuoteSnapshot, Security
-tests\market_data\test_market_storage_read_interfaces.py:8: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_market_timezone.py:10: from trendradar.market_data.market_radar import MarketRadar
-tests\market_data\test_market_timezone.py:11: from trendradar.market_data.workflow import _now
-tests\market_data\test_market_timezone.py:12: from trendradar.market_data.workflow_report import MarketWorkflowReport
-tests\market_data\test_market_timezone.py:60: def test_market_radar_default_clock_uses_shanghai_timezone(self):
-tests\market_data\test_neeq_announcement_probe.py:8: from trendradar.market_data.neeq_announcement_probe import probe_neeq_announcement_list
-tests\market_data\test_neeq_attachment_downloader.py:10: from trendradar.market_data.lifecycle_evidence_fetcher import FetchedDocument
-tests\market_data\test_neeq_attachment_downloader.py:11: from trendradar.market_data.neeq_attachment_downloader import download_neeq_attachments
-tests\market_data\test_neeq_attachment_manifest.py:6: from trendradar.market_data.neeq_attachment_manifest import build_neeq_attachment_manifest
-tests\market_data\test_neeq_datatype0_date_audit.py:6: from scripts.market_data.audit_neeq_datatype0_date_audit import build_report
-tests\market_data\test_neeq_datatype0_notice_crosscheck.py:6: from scripts.market_data.audit_neeq_datatype0_notice_crosscheck import build_report
-tests\market_data\test_neeq_date_reconciliation_audit.py:6: from trendradar.market_data.neeq_date_reconciliation_audit import build_neeq_date_reconciliation_audit
-tests\market_data\test_neeq_followup_evidence_tracker.py:4: from trendradar.market_data.neeq_followup_evidence_tracker import build_neeq_followup_evidence_tracker
-tests\market_data\test_neeq_historical_evidence_register.py:8: from trendradar.market_data.neeq_historical_evidence_register import (
-tests\market_data\test_neeq_lifecycle_case_review.py:5: from trendradar.market_data.neeq_lifecycle_case_review import (
-tests\market_data\test_neeq_lifecycle_collector.py:6: from trendradar.market_data.neeq_lifecycle_collector import (
-tests\market_data\test_neeq_lifecycle_event_aggregator.py:6: from trendradar.market_data.neeq_lifecycle_event_aggregator import (
-tests\market_data\test_neeq_lifecycle_ingestion_cli.py:10: from scripts.market_data import ingest_neeq_lifecycle as cli
-tests\market_data\test_neeq_lifecycle_pipeline.py:10: from trendradar.market_data.lifecycle_evidence_fetcher import FetchedDocument
-tests\market_data\test_neeq_lifecycle_pipeline.py:11: from trendradar.market_data.neeq_lifecycle_pipeline import ingest_neeq_lifecycle_probe_result
-tests\market_data\test_neeq_lifecycle_pipeline.py:12: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_neeq_lifecycle_review.py:8: from trendradar.market_data.neeq_lifecycle_review import list_candidates, review_candidate
-tests\market_data\test_neeq_lifecycle_review.py:9: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_neeq_lifecycle_scanner.py:6: from trendradar.market_data.neeq_lifecycle_scanner import (
-tests\market_data\test_neeq_notice_classifier.py:6: from trendradar.market_data.neeq_notice_classifier import classify_neeq_notice
-tests\market_data\test_neeq_notice_coverage_audit.py:6: from trendradar.market_data.neeq_notice_coverage_audit import build_neeq_notice_coverage_audit
-tests\market_data\test_neeq_p0_evidence_registration.py:8: from scripts.market_data.register_neeq_p0_evidence import apply_payload, build_payload
-tests\market_data\test_neeq_p0_evidence_registration.py:9: from trendradar.market_data.neeq_termination_review import list_neeq_termination_review_queue
-tests\market_data\test_neeq_p0_evidence_registration.py:10: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_neeq_p0_manual_review_report.py:9: from scripts.market_data.build_neeq_p0_manual_review_report import (
-tests\market_data\test_neeq_p0_manual_review_report.py:14: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_neeq_runtime_probe.py:7: from trendradar.market_data.neeq_runtime_probe import (
-tests\market_data\test_neeq_targeted_result_audit.py:9: from trendradar.market_data.neeq_targeted_result_audit import audit_targeted_neeq_termination_results
-tests\market_data\test_neeq_termination_batch_parser.py:6: from trendradar.market_data.neeq_termination_batch_parser import (
-tests\market_data\test_neeq_termination_batch_reconciliation.py:6: from trendradar.market_data.neeq_termination_batch_reconciliation import (
-tests\market_data\test_neeq_termination_candidate_manifest.py:7: from trendradar.market_data.neeq_termination_candidate_manifest import (
-tests\market_data\test_neeq_termination_date_validation.py:6: from trendradar.market_data.neeq_termination_date_validation import (
-tests\market_data\test_neeq_termination_evidence.py:6: from trendradar.market_data.neeq_termination_evidence import assess_neeq_termination_evidence
-tests\market_data\test_neeq_termination_ledger_import.py:10: from scripts.market_data.import_neeq_termination_ledger import apply_import_payload, build_import_payload
-tests\market_data\test_neeq_termination_ledger_import.py:11: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_neeq_termination_notice_parser.py:6: from trendradar.market_data.neeq_termination_notice_parser import (
-tests\market_data\test_neeq_termination_promotion.py:10: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_neeq_termination_promotion.py:11: from trendradar.market_data.neeq_termination_promotion import promote_neeq_termination
-tests\market_data\test_neeq_termination_result_audit.py:7: from trendradar.market_data.neeq_termination_result_audit import audit_neeq_termination_pages
-tests\market_data\test_neeq_termination_result_pipeline.py:10: from trendradar.market_data.lifecycle_evidence_fetcher import FetchedDocument
-tests\market_data\test_neeq_termination_result_pipeline.py:11: from trendradar.market_data.neeq_termination_result_pipeline import ingest_neeq_termination_result_pages
-tests\market_data\test_neeq_termination_result_pipeline.py:12: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_neeq_termination_result_provider.py:9: from trendradar.market_data.neeq_termination_result_provider import (
-tests\market_data\test_neeq_termination_review.py:8: from trendradar.market_data.neeq_termination_review import (
-tests\market_data\test_neeq_termination_review.py:13: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_opportunity_data_adapter.py:4: from trendradar.market_data.opportunity_data_adapter import (
-tests\market_data\test_opportunity_data_provider.py:8: from trendradar.market_data.models import MarketEvent, MappingEvidence, QuoteSnapshot, Security
-tests\market_data\test_opportunity_data_provider.py:9: from trendradar.market_data.opportunity_data_provider import OpportunityDataProvider
-tests\market_data\test_opportunity_data_provider.py:10: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_opportunity_event_aggregator.py:3: from trendradar.market_data.models import MarketEvent
-tests\market_data\test_opportunity_event_aggregator.py:4: from trendradar.market_data.opportunity_data_provider import (
-tests\market_data\test_opportunity_event_aggregator.py:8: from trendradar.market_data.opportunity_event_aggregator import (
-tests\market_data\test_opportunity_input_builder.py:3: from trendradar.market_data.opportunity_input_builder import (
-tests\market_data\test_opportunity_market_observations.py:4: from trendradar.market_data.opportunity_market_observations import (
-tests\market_data\test_opportunity_models.py:4: from trendradar.market_data.opportunity_models import (
-tests\market_data\test_opportunity_radar.py:3: from trendradar.market_data.opportunity_models import (
-tests\market_data\test_opportunity_radar.py:7: from trendradar.market_data.opportunity_radar import OpportunityRadarEngine
-tests\market_data\test_opportunity_ranking.py:3: from trendradar.market_data.opportunity_models import (
-tests\market_data\test_opportunity_ranking.py:7: from trendradar.market_data.opportunity_ranking import (
-tests\market_data\test_provider_lifecycle.py:4: from trendradar.market_data.quote_fetcher import EastmoneyBatchQuoteProvider
-tests\market_data\test_provider_lifecycle.py:5: from trendradar.market_data.security_master_provider import (
-tests\market_data\test_provider_lifecycle.py:8: from trendradar.market_data.listing_status_provider import (
-tests\market_data\test_provider_lifecycle.py:17: "trendradar.market_data.quote_fetcher",
-tests\market_data\test_provider_lifecycle.py:21: "trendradar.market_data.security_master_provider",
-tests\market_data\test_provider_lifecycle.py:25: "trendradar.market_data.listing_status_provider",
-tests\market_data\test_provider_lifecycle.py:29: "trendradar.market_data.listing_status_provider",
-tests\market_data\test_quote_fetcher.py:10: from trendradar.market_data.models import QuoteSnapshot, Security
-tests\market_data\test_quote_fetcher.py:11: from trendradar.market_data.quote_fetcher import (
-tests\market_data\test_quote_fetcher_edge_cases.py:7: from trendradar.market_data.models import Security
-tests\market_data\test_quote_fetcher_edge_cases.py:8: from trendradar.market_data.quote_fetcher import (
-tests\market_data\test_quote_fetcher_edge_cases.py:39: from trendradar.market_data.models import QuoteSnapshot
-tests\market_data\test_relation_store.py:8: from trendradar.market_data.relation_store import CrossMarketRelationStore
-tests\market_data\test_result_store.py:10: from trendradar.market_data.models import Candidate, Security, QuoteSnapshot, MappingEvidence
-tests\market_data\test_result_store.py:11: from trendradar.market_data.result_store import RadarResultStore
-tests\market_data\test_runner.py:1: from trendradar.market_data.database_lifecycle import (
-tests\market_data\test_runner.py:11: from trendradar.market_data import runner
-tests\market_data\test_runner.py:12: from trendradar.market_data.security_master_provider import (
-tests\market_data\test_runner.py:16: from trendradar.market_data.listing_status_provider import (
-tests\market_data\test_runner.py:24: @patch("trendradar.market_data.runner.ExchangeListingStatusUpdater")
-tests\market_data\test_runner.py:25: @patch("trendradar.market_data.runner.SecurityMasterUpdater")
-tests\market_data\test_runner.py:26: @patch("trendradar.market_data.runner.EastmoneySecurityMasterProvider")
-tests\market_data\test_runner.py:53: @patch("trendradar.market_data.runner.ExchangeListingStatusUpdater")
-tests\market_data\test_runner.py:54: @patch("trendradar.market_data.runner.SecurityMasterUpdater")
-tests\market_data\test_runner.py:55: @patch("trendradar.market_data.runner.EastmoneySecurityMasterProvider")
-tests\market_data\test_runner.py:77: @patch("trendradar.market_data.runner.ExchangeListingStatusUpdater")
-tests\market_data\test_runner.py:78: @patch("trendradar.market_data.runner.SecurityMasterUpdater")
-tests\market_data\test_runner.py:79: @patch("trendradar.market_data.runner.EastmoneySecurityMasterProvider")
-tests\market_data\test_runner.py:101: @patch("trendradar.market_data.runner.ExchangeListingStatusUpdater")
-tests\market_data\test_runner.py:102: @patch("trendradar.market_data.runner.SecurityMasterUpdater")
-tests\market_data\test_runner.py:103: @patch("trendradar.market_data.runner.EastmoneySecurityMasterProvider")
-tests\market_data\test_runner.py:128: @patch("trendradar.market_data.runner.ExchangeListingStatusUpdater")
-tests\market_data\test_runner.py:129: @patch("trendradar.market_data.runner.SecurityMasterUpdater")
-tests\market_data\test_runner.py:130: @patch("trendradar.market_data.runner.EastmoneySecurityMasterProvider")
-tests\market_data\test_runner.py:147: @patch("trendradar.market_data.runner.ExchangeListingStatusUpdater")
-tests\market_data\test_runner.py:148: @patch("trendradar.market_data.runner.SecurityMasterUpdater")
-tests\market_data\test_runner.py:149: @patch("trendradar.market_data.runner.EastmoneySecurityMasterProvider")
-tests\market_data\test_runner.py:181: @patch("trendradar.market_data.runner.ExchangeListingStatusUpdater")
-tests\market_data\test_runner.py:182: @patch("trendradar.market_data.runner.SecurityMasterUpdater")
-tests\market_data\test_runner.py:183: @patch("trendradar.market_data.runner.EastmoneySecurityMasterProvider")
-tests\market_data\test_runner.py:214: @patch("trendradar.market_data.runner.ExchangeListingStatusUpdater")
-tests\market_data\test_runner.py:215: @patch("trendradar.market_data.runner.SecurityMasterUpdater")
-tests\market_data\test_runner.py:216: @patch("trendradar.market_data.runner.EastmoneySecurityMasterProvider")
-tests\market_data\test_runner.py:252: @patch("trendradar.market_data.runner.ExchangeListingStatusUpdater")
-tests\market_data\test_runner.py:253: @patch("trendradar.market_data.runner.SecurityMasterUpdater")
-tests\market_data\test_runner.py:254: @patch("trendradar.market_data.runner.EastmoneySecurityMasterProvider")
-tests\market_data\test_runner.py:306: patch("trendradar.market_data.runner.MarketStorage"),
-tests\market_data\test_runner.py:308: "trendradar.market_data.runner._refresh_universe_if_due",
-tests\market_data\test_runner.py:315: "trendradar.market_data.runner._collect_events",
-tests\market_data\test_runner.py:318: patch("trendradar.market_data.runner.QuoteFetcher"),
-tests\market_data\test_runner.py:320: "trendradar.market_data.runner.run_once",
-tests\market_data\test_runner.py:363: patch("trendradar.market_data.runner.MarketStorage"),
-tests\market_data\test_runner.py:365: "trendradar.market_data.runner._refresh_universe_if_due",
-tests\market_data\test_runner.py:369: "trendradar.market_data.runner._collect_events",
-tests\market_data\test_runner.py:372: patch("trendradar.market_data.runner.QuoteFetcher"),
-tests\market_data\test_runner.py:374: "trendradar.market_data.runner.run_once",
-tests\market_data\test_runner.py:414: patch("trendradar.market_data.runner.MarketStorage"),
-tests\market_data\test_runner.py:416: "trendradar.market_data.runner._refresh_universe_if_due",
-tests\market_data\test_runner.py:420: "trendradar.market_data.runner._collect_events",
-tests\market_data\test_runner.py:423: patch("trendradar.market_data.runner.QuoteFetcher"),
-tests\market_data\test_runner.py:425: "trendradar.market_data.runner.run_once",
-tests\market_data\test_runner.py:452: patch("trendradar.market_data.runner.MarketStorage"),
-tests\market_data\test_runner.py:454: "trendradar.market_data.runner._refresh_universe_if_due",
-tests\market_data\test_runner.py:458: "trendradar.market_data.runner._collect_events",
-tests\market_data\test_runner.py:461: patch("trendradar.market_data.runner.QuoteFetcher"),
-tests\market_data\test_runner.py:463: "trendradar.market_data.runner.run_once",
-tests\market_data\test_runner.py:494: patch("trendradar.market_data.runner.MarketStorage"),
-tests\market_data\test_runner.py:496: "trendradar.market_data.runner._refresh_universe_if_due"
-tests\market_data\test_runner.py:499: "trendradar.market_data.runner.SecurityMasterUpdater"
-tests\market_data\test_runner.py:502: "trendradar.market_data.runner.ExchangeListingStatusUpdater"
-tests\market_data\test_runner.py:505: "trendradar.market_data.runner.SectorDataUpdater"
-tests\market_data\test_runner.py:508: "trendradar.market_data.runner._collect_events",
-tests\market_data\test_runner.py:511: patch("trendradar.market_data.runner.QuoteFetcher"),
-tests\market_data\test_runner.py:513: "trendradar.market_data.runner.run_once",
-tests\market_data\test_runner.py:543: patch("trendradar.market_data.runner.MarketStorage"),
-tests\market_data\test_runner.py:545: "trendradar.market_data.runner._refresh_universe_if_due"
-tests\market_data\test_runner.py:548: "trendradar.market_data.runner.SecurityMasterUpdater"
-tests\market_data\test_runner.py:551: "trendradar.market_data.runner.ExchangeListingStatusUpdater"
-tests\market_data\test_runner.py:554: "trendradar.market_data.runner.SectorDataUpdater"
-tests\market_data\test_runner.py:557: "trendradar.market_data.runner._collect_events"
-tests\market_data\test_runner.py:559: patch("trendradar.market_data.runner.run_once") as run_once,
-tests\market_data\test_runner.py:590: "trendradar.market_data.runner._refresh_universe_if_due"
-tests\market_data\test_runner.py:593: "trendradar.market_data.runner._collect_events"
-tests\market_data\test_runner.py:596: "trendradar.market_data.runner.QuoteFetcher"
-tests\market_data\test_runner.py:599: "trendradar.market_data.runner.run_once"
-tests\market_data\test_runner.py:637: "trendradar.market_data.runner._refresh_universe_if_due",
-tests\market_data\test_runner.py:641: "trendradar.market_data.runner._collect_events",
-tests\market_data\test_runner.py:645: "trendradar.market_data.runner.QuoteFetcher"
-tests\market_data\test_runner.py:648: "trendradar.market_data.runner.run_once"
-tests\market_data\test_runner.py:684: patch("trendradar.market_data.runner.MarketStorage"),
-tests\market_data\test_runner.py:686: "trendradar.market_data.runner._refresh_universe_if_due"
-tests\market_data\test_runner.py:689: "trendradar.market_data.runner.SecurityMasterUpdater"
-tests\market_data\test_runner.py:692: "trendradar.market_data.runner.ExchangeListingStatusUpdater"
-tests\market_data\test_runner.py:695: "trendradar.market_data.runner._collect_events"
-tests\market_data\test_runner.py:720: "trendradar.market_data.runner._refresh_universe_if_due",
-tests\market_data\test_runner.py:724: "trendradar.market_data.runner._collect_events",
-tests\market_data\test_runner.py:728: "trendradar.market_data.runner.QuoteFetcher",
-tests\market_data\test_runner.py:731: "trendradar.market_data.runner.run_once",
-tests\market_data\test_sector_data_provider.py:9: from trendradar.market_data.sector_data_provider import (
-tests\market_data\test_sector_data_provider.py:13: from trendradar.market_data.security_master_provider import SecurityMasterSourceError
-tests\market_data\test_sector_data_provider.py:14: from trendradar.market_data.models import Security
-tests\market_data\test_sector_data_provider.py:15: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_sector_keyword_mapper.py:3: from trendradar.market_data.sector_keyword_mapper import (
-tests\market_data\test_sector_keyword_mapper.py:241: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_sector_mapper.py:3: from trendradar.market_data.models import Security
-tests\market_data\test_sector_mapper.py:4: from trendradar.market_data.sector_mapper import expand_by_sectors, filter_eligible_securities
-tests\market_data\test_security_master_provider.py:7: from trendradar.market_data.models import Security
-tests\market_data\test_security_master_provider.py:8: from trendradar.market_data.security_master_provider import (
-tests\market_data\test_security_opportunity_scorer.py:3: from trendradar.market_data.opportunity_models import SecurityOpportunityInput
-tests\market_data\test_security_opportunity_scorer.py:4: from trendradar.market_data.security_opportunity_scorer import (
-tests\market_data\test_sec_edgar_fetcher.py:7: from trendradar.market_data.sec_edgar_fetcher import (
-tests\market_data\test_sec_edgar_fetcher.py:17: with patch("trendradar.market_data.sec_edgar_fetcher.requests.Session") as factory:
-tests\market_data\test_storage_integration.py:11: from trendradar.market_data.models import QuoteSnapshot, Security
-tests\market_data\test_storage_integration.py:12: from trendradar.market_data.security_master_provider import SecurityMasterUpdater
-tests\market_data\test_storage_integration.py:13: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_trading_calendar_pipeline.py:7: from trendradar.market_data.trading_calendar_provider import (
-tests\market_data\test_trading_calendar_pipeline.py:10: from trendradar.market_data.trading_calendar_validator import (
-tests\market_data\test_trading_calendar_provider.py:10: from trendradar.market_data.security_master_provider import SecurityMasterSourceError
-tests\market_data\test_trading_calendar_provider.py:11: from trendradar.market_data.trading_calendar_provider import (
-tests\market_data\test_trading_calendar_service.py:9: from trendradar.market_data.trading_calendar_models import (
-tests\market_data\test_trading_calendar_service.py:13: from trendradar.market_data.trading_calendar_provider import (
-tests\market_data\test_trading_calendar_service.py:16: from trendradar.market_data.trading_calendar_service import (
-tests\market_data\test_trading_calendar_service.py:19: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_trading_calendar_service.py:20: from trendradar.market_data.trading_calendar_storage import (
-tests\market_data\test_trading_calendar_service.py:23: from trendradar.market_data.trading_calendar_validator import (
-tests\market_data\test_trading_calendar_storage.py:7: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_trading_calendar_storage_api.py:10: from trendradar.market_data.storage import MarketStorage
-tests\market_data\test_trading_calendar_storage_api.py:11: from trendradar.market_data.trading_calendar_models import (
-tests\market_data\test_trading_calendar_storage_api.py:15: from trendradar.market_data.trading_calendar_provider import (
-tests\market_data\test_trading_calendar_storage_api.py:18: from trendradar.market_data.trading_calendar_storage import (
-tests\market_data\test_trading_calendar_storage_api.py:21: from trendradar.market_data.trading_calendar_validator import (
-tests\market_data\test_trading_calendar_validator.py:6: from trendradar.market_data.trading_calendar_validator import (
-tests\market_data\test_trading_status.py:5: from trendradar.market_data.trading_status import (
-tests\market_data\test_trading_status_service.py:6: from trendradar.market_data.models import Security
-tests\market_data\test_trading_status_service.py:7: from trendradar.market_data.trading_status import TradingStatusResult
-tests\market_data\test_trading_status_service.py:8: from trendradar.market_data.trading_status_service import TradingStatusService
-tests\market_data\test_workflow.py:11: from trendradar.market_data.models import MarketEvent, Security
-tests\market_data\test_workflow.py:12: from trendradar.market_data.workflow import run_market_workflow
-tests\market_data\test_workflow.py:15: from trendradar.market_data.workflow_context import MarketWorkflowContext
-tests\market_data\test_workflow.py:42: "trendradar.market_data.workflow_context.AppContext",
-tests\market_data\test_workflow.py:108: "trendradar.market_data.workflow.MarketDatabaseLifecycle",
-tests\market_data\test_workflow.py:114: "trendradar.market_data.workflow.EventReviewRepository",
-tests\market_data\test_workflow.py:142: "trendradar.market_data.workflow.RadarResultStore",
-tests\market_data\test_workflow.py:148: "trendradar.market_data.workflow.CrossMarketRelationStore",
-tests\market_data\test_workflow.py:154: "trendradar.market_data.workflow.MarketRadar",
-tests\market_data\test_workflow.py:161: "trendradar.market_data.workflow."
-tests\market_data\test_workflow.py:171: "trendradar.market_data.workflow.QuoteFetcher"
-tests\market_data\test_workflow.py:194: "trendradar.market_data.workflow.build_trading_status_service",
-tests\market_data\test_workflow.py:413: "trendradar.market_data.workflow.QuoteFetcher"
-tests\market_data\test_workflow.py:424: "trendradar.market_data.workflow.MarketDatabaseLifecycle",
-tests\market_data\test_workflow.py:430: "trendradar.market_data.workflow.EventReviewRepository",
-tests\market_data\test_workflow.py:455: "trendradar.market_data.workflow.RadarResultStore",
-tests\market_data\test_workflow.py:461: "trendradar.market_data.workflow.CrossMarketRelationStore",
-tests\market_data\test_workflow.py:467: "trendradar.market_data.workflow.MarketRadar",
-tests\market_data\test_workflow_context.py:8: from trendradar.market_data.workflow_context import MarketWorkflowContext
-tests\market_data\test_workflow_context.py:23: "trendradar.market_data.workflow_context.AppContext",
-tests\market_data\test_workflow_context.py:64: "trendradar.market_data.workflow_context.AppContext",
-tests\market_data\test_workflow_context.py:67: "trendradar.market_data.workflow_context.MarketDatabaseBackend"
-tests\market_data\test_workflow_context.py:87: "trendradar.market_data.workflow_context.AppContext",
-tests\market_data\test_workflow_context.py:90: "trendradar.market_data.workflow_context.MarketDatabaseBackend"
-tests\market_data\test_workflow_context.py:113: "trendradar.market_data.workflow_context.AppContext",
-tests\market_data\test_workflow_context.py:116: "trendradar.market_data.workflow_context.MarketDatabaseBackend"
-tests\market_data\test_workflow_context.py:145: "trendradar.market_data.workflow_context.AppContext",
-tests\market_data\test_workflow_context.py:148: "trendradar.market_data.workflow_context.MarketDatabaseBackend",
-tests\market_data\test_workflow_context.py:180: "trendradar.market_data.workflow_context.build_event_review_runtime",
-scripts\market_data\audit_exchange_listing_universe.py:10: from trendradar.market_data.listing_status_provider import (
-scripts\market_data\audit_exchange_listing_universe.py:14: from trendradar.market_data.security_master_provider import (
-scripts\market_data\audit_neeq_date_reconciliation.py:24: from trendradar.market_data.neeq_date_reconciliation_audit import build_neeq_date_reconciliation_audit
-scripts\market_data\audit_neeq_notice_coverage.py:23: from trendradar.market_data.neeq_notice_coverage_audit import build_neeq_notice_coverage_audit
-scripts\market_data\audit_neeq_targeted_termination_results.py:23: from trendradar.market_data.neeq_targeted_result_audit import audit_targeted_neeq_termination_results
-scripts\market_data\audit_neeq_targeted_termination_results.py:24: from trendradar.market_data.neeq_termination_result_provider import NEEQTerminationResultProvider
-scripts\market_data\audit_neeq_termination_batch_reconciliation.py:15: from trendradar.market_data.neeq_termination_batch_reconciliation import (
-scripts\market_data\audit_neeq_termination_results.py:15: from trendradar.market_data.neeq_termination_result_audit import audit_neeq_termination_pages
-scripts\market_data\audit_neeq_termination_results.py:16: from trendradar.market_data.neeq_termination_result_provider import NEEQTerminationResultProvider
-scripts\market_data\audit_remote_security_master.py:9: from trendradar.market_data.database_backend import MarketDatabaseBackend
-scripts\market_data\audit_sector_keyword_coverage.py:4: python scripts/market_data/audit_sector_keyword_coverage.py
-scripts\market_data\audit_sector_keyword_coverage.py:5: python scripts/market_data/audit_sector_keyword_coverage.py --db path/to/market.db
-scripts\market_data\audit_sector_keyword_coverage.py:13: from trendradar.market_data.sector_keyword_mapper import (
-scripts\market_data\audit_sector_keyword_coverage.py:16: from trendradar.market_data.storage import MarketStorage
-scripts\market_data\build_neeq_attachment_manifest.py:15: from trendradar.market_data.neeq_attachment_manifest import build_neeq_attachment_manifest
-scripts\market_data\build_neeq_followup_evidence_tracker.py:19: from trendradar.market_data.neeq_followup_evidence_tracker import build_neeq_followup_evidence_tracker
-scripts\market_data\build_neeq_historical_evidence_register.py:23: from trendradar.market_data.neeq_historical_evidence_register import build_neeq_historical_evidence_register
-scripts\market_data\build_neeq_lifecycle_case_review.py:23: from trendradar.market_data.neeq_lifecycle_case_review import build_neeq_lifecycle_case_review
-scripts\market_data\build_neeq_p0_manual_review_report.py:14: from trendradar.market_data.neeq_termination_review import (
-scripts\market_data\build_neeq_p0_manual_review_report.py:18: from trendradar.market_data.storage import MarketStorage
-scripts\market_data\build_neeq_termination_candidate_manifest.py:15: from trendradar.market_data.neeq_termination_candidate_manifest import (
-scripts\market_data\build_neeq_termination_candidate_manifest.py:18: from trendradar.market_data.neeq_termination_result_audit import audit_neeq_termination_pages
-scripts\market_data\build_neeq_termination_candidate_manifest.py:19: from trendradar.market_data.neeq_termination_result_provider import NEEQTerminationResultProvider
-scripts\market_data\download_neeq_attachments.py:15: from trendradar.market_data.neeq_attachment_downloader import download_neeq_attachments
-scripts\market_data\download_neeq_attachments.py:16: from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-scripts\market_data\full_market_quote_benchmark.py:16: from trendradar.market_data.models import QuoteSnapshot, Security
-scripts\market_data\full_market_quote_benchmark.py:17: from trendradar.market_data.quote_fetcher import EastmoneyBatchQuoteProvider
-scripts\market_data\full_market_quote_benchmark.py:18: from trendradar.market_data.security_master_provider import (
-scripts\market_data\import_neeq_termination_ledger.py:13: from trendradar.market_data.storage import MarketStorage
-scripts\market_data\ingest_neeq_lifecycle.py:11: # 支持从仓库根目录直接运行：python scripts/market_data/ingest_neeq_lifecycle.py
-scripts\market_data\ingest_neeq_lifecycle.py:16: from trendradar.market_data.lifecycle_evidence_fetcher import LifecycleEvidenceFetcher
-scripts\market_data\ingest_neeq_lifecycle.py:17: from trendradar.market_data.neeq_announcement_probe import probe_neeq_announcement_list
-scripts\market_data\ingest_neeq_lifecycle.py:18: from trendradar.market_data.neeq_lifecycle_pipeline import ingest_neeq_lifecycle_probe_result
-scripts\market_data\ingest_neeq_lifecycle.py:19: from trendradar.market_data.storage import MarketStorage
-scripts\market_data\ingest_neeq_termination_results.py:15: from trendradar.market_data.lifecycle_evidence_fetcher import LifecycleEvidenceFetcher
-scripts\market_data\ingest_neeq_termination_results.py:16: from trendradar.market_data.neeq_termination_result_pipeline import ingest_neeq_termination_result_pages
-scripts\market_data\ingest_neeq_termination_results.py:17: from trendradar.market_data.neeq_termination_result_provider import NEEQTerminationResultProvider
-scripts\market_data\ingest_neeq_termination_results.py:18: from trendradar.market_data.storage import MarketStorage
-scripts\market_data\live_quote_smoke.py:13: from trendradar.market_data.models import Security
-scripts\market_data\live_quote_smoke.py:14: from trendradar.market_data.quote_fetcher import EastmoneyBatchQuoteProvider
-scripts\market_data\probe_neeq_announcement_list.py:10: from trendradar.market_data.neeq_announcement_probe import probe_neeq_announcement_list
-scripts\market_data\probe_neeq_category_tree.py:9: from trendradar.market_data.neeq_lifecycle_collector import extract_neeq_categories
-scripts\market_data\probe_neeq_category_tree.py:10: from trendradar.market_data.neeq_runtime_probe import probe_neeq_category_tree
-scripts\market_data\probe_neeq_session_behavior.py:16: from trendradar.market_data.lifecycle_evidence_fetcher import _SameSourceRedirectHandler
-scripts\market_data\probe_neeq_session_behavior.py:17: from trendradar.market_data.lifecycle_source_registry import is_allowed_url
-scripts\market_data\probe_neeq_session_behavior.py:18: from trendradar.market_data.neeq_announcement_probe import probe_neeq_announcement_list
-scripts\market_data\promote_neeq_termination.py:13: from trendradar.market_data.storage import MarketStorage
-scripts\market_data\promote_neeq_termination.py:14: from trendradar.market_data.neeq_termination_promotion import promote_neeq_termination
-scripts\market_data\register_neeq_p0_evidence.py:11: from trendradar.market_data.storage import MarketStorage
-scripts\market_data\review_neeq_lifecycle.py:11: from trendradar.market_data.neeq_lifecycle_review import main
-scripts\market_data\review_neeq_termination_notices.py:15: from trendradar.market_data.neeq_termination_notice_parser import (
-scripts\market_data\scan_neeq_lifecycle_announcements.py:16: from trendradar.market_data.lifecycle_evidence_fetcher import LifecycleEvidenceFetcher
-scripts\market_data\scan_neeq_lifecycle_announcements.py:17: from trendradar.market_data.neeq_announcement_probe import probe_neeq_announcement_list
-scripts\market_data\scan_neeq_lifecycle_announcements.py:18: from trendradar.market_data.neeq_lifecycle_pipeline import ingest_neeq_lifecycle_probe_result
-scripts\market_data\scan_neeq_lifecycle_announcements.py:19: from trendradar.market_data.neeq_lifecycle_scanner import (
-scripts\market_data\scan_neeq_lifecycle_announcements.py:24: from trendradar.market_data.storage import MarketStorage
-.github\workflows\market-data-live-smoke.yml:32: python scripts/market_data/live_quote_smoke.py --codes "$SECURITY_CODES"
-.github\workflows\market-data-tests.yml:7: - "trendradar/market_data/**"
-.github\workflows\market-data-tests.yml:10: - "tests/market_data/**"
-.github\workflows\market-data-tests.yml:11: - "scripts/market_data/**"
-.github\workflows\market-data-tests.yml:32: run: python -m unittest discover -s tests/market_data -v
-.github\workflows\market-database-readonly-audit.yml:42: python -X utf8 scripts/market_data/audit_remote_security_master.py \
+$ python - <<'PY'
+from pathlib import Path
+
+targets = [
+    "trendradar/market_data/market_radar_integration.py",
+    "trendradar/market_data/runner.py",
+    "trendradar/market_data/sector_data_provider.py",
+]
+
+keywords = (
+    "SectorDataUpdater",
+    "AkShareShenwanProvider",
+    "refresh_sectors",
+    "sector",
+    "last_updated",
+    "24",
+    "86400",
+)
+
+for filename in targets:
+    path = Path(filename)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    print(f"\n===== {filename} =====")
+
+PY      print(path)ctors",vider",rd in (tf-8")lob("test_*.py")):):
+
+===== trendradar/market_data/market_radar_integration.py =====
+
+--- lines 19-29 ---
+  19:
+  20:
+  21: def _stable_event_id(source: str, identity: str) -> str:
+  22:     raw = f"{source.strip()}|{identity.strip()}"
+  23:     digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+  24:     return f"trendradar:{digest}"
+  25:
+  26:
+  27: def _text(value: Any) -> str:
+  28:     if value is None:
+  29:         return ""
+
+--- lines 148-158 ---
+ 148:     finally:
+ 149:         _close_resource_safely(updater)
+ 150:
+ 151:
+ 152: def _refresh_sector_data(storage: object) -> object:
+ 153:     from .sector_data_provider import (
+ 154:         AkShareShenwanProvider,
+ 155:         SectorDataUpdater,
+ 156:     )
+ 157:
+ 158:     provider = AkShareShenwanProvider()
+
+--- lines 149-159 ---
+ 149:         _close_resource_safely(updater)
+ 150:
+ 151:
+ 152: def _refresh_sector_data(storage: object) -> object:
+ 153:     from .sector_data_provider import (
+ 154:         AkShareShenwanProvider,
+ 155:         SectorDataUpdater,
+ 156:     )
+ 157:
+ 158:     provider = AkShareShenwanProvider()
+ 159:     try:
+
+--- lines 150-160 ---
+ 150:
+ 151:
+ 152: def _refresh_sector_data(storage: object) -> object:
+ 153:     from .sector_data_provider import (
+ 154:         AkShareShenwanProvider,
+ 155:         SectorDataUpdater,
+ 156:     )
+ 157:
+ 158:     provider = AkShareShenwanProvider()
+ 159:     try:
+ 160:         return SectorDataUpdater(provider, storage).update()
+
+--- lines 151-161 ---
+ 151:
+ 152: def _refresh_sector_data(storage: object) -> object:
+ 153:     from .sector_data_provider import (
+ 154:         AkShareShenwanProvider,
+ 155:         SectorDataUpdater,
+ 156:     )
+ 157:
+ 158:     provider = AkShareShenwanProvider()
+ 159:     try:
+ 160:         return SectorDataUpdater(provider, storage).update()
+ 161:     finally:
+
+--- lines 154-164 ---
+ 154:         AkShareShenwanProvider,
+ 155:         SectorDataUpdater,
+ 156:     )
+ 157:
+ 158:     provider = AkShareShenwanProvider()
+ 159:     try:
+ 160:         return SectorDataUpdater(provider, storage).update()
+ 161:     finally:
+ 162:         _close_resource_safely(provider)
+ 163:
+ 164:
+
+--- lines 156-166 ---
+ 156:     )
+ 157:
+ 158:     provider = AkShareShenwanProvider()
+ 159:     try:
+ 160:         return SectorDataUpdater(provider, storage).update()
+ 161:     finally:
+ 162:         _close_resource_safely(provider)
+ 163:
+ 164:
+ 165: def refresh_market_universe(
+ 166:     storage: object,
+
+--- lines 168-178 ---
+ 168:     refreshers: Mapping[str, Any] | None = None,
+ 169: ) -> dict[str, dict[str, Any]]:
+ 170:     """Refresh enabled security-universe sources independently when due."""
+ 171:     from .security_master_provider import DataSourceStatusRecordingError
+ 172:     from .sector_data_provider import SW_SOURCE_URL
+ 173:
+ 174:     refresh_functions = {
+ 175:         "security_master": _refresh_security_master,
+ 176:         "listing_status": _refresh_listing_status,
+ 177:         "sector": _refresh_sector_data,
+ 178:     }
+
+--- lines 173-183 ---
+ 173:
+ 174:     refresh_functions = {
+ 175:         "security_master": _refresh_security_master,
+ 176:         "listing_status": _refresh_listing_status,
+ 177:         "sector": _refresh_sector_data,
+ 178:     }
+ 179:     if refreshers:
+ 180:         refresh_functions.update(refreshers)
+ 181:
+ 182:     tasks = (
+ 183:         ("security_master", "eastmoney_security_master"),
+
+--- lines 181-191 ---
+ 181:
+ 182:     tasks = (
+ 183:         ("security_master", "eastmoney_security_master"),
+ 184:         ("listing_status", "exchange_listing_status"),
+ 185:         ("sector", "akshare_shenwan_sector"),
+ 186:     )
+ 187:     results: dict[str, dict[str, Any]] = {}
+ 188:
+ 189:     for task_name, source_id in tasks:
+ 190:         try:
+ 191:             if task_name == "sector":
+
+--- lines 187-197 ---
+ 187:     results: dict[str, dict[str, Any]] = {}
+ 188:
+ 189:     for task_name, source_id in tasks:
+ 190:         try:
+ 191:             if task_name == "sector":
+ 192:                 storage.ensure_data_source(
+ 193:                     source_id,
+ 194:                     "申万行业分类与成分股",
+ 195:                     "sector",
+ 196:                     provider_url=SW_SOURCE_URL,
+ 197:                     priority=30,
+
+--- lines 191-201 ---
+ 191:             if task_name == "sector":
+ 192:                 storage.ensure_data_source(
+ 193:                     source_id,
+ 194:                     "申万行业分类与成分股",
+ 195:                     "sector",
+ 196:                     provider_url=SW_SOURCE_URL,
+ 197:                     priority=30,
+ 198:                 )
+ 199:
+ 200:             source = storage.get_data_source(source_id)
+ 201:             if source is not None and not bool(source.get("enabled", True)):
+
+--- lines 205-215 ---
+ 205:                 }
+ 206:                 continue
+ 207:
+ 208:             if not storage.is_data_source_refresh_due(
+ 209:                 source_id, interval_hours=24
+ 210:             ):
+ 211:                 results[task_name] = {
+ 212:                     "status": "skipped",
+ 213:                     "reason": "not_due",
+ 214:                 }
+ 215:                 continue
+
+--- lines 215-225 ---
+ 215:                 continue
+ 216:
+ 217:             refresh_functions[task_name](storage)
+ 218:
+ 219:             if task_name == "sector":
+ 220:                 try:
+ 221:                     storage.mark_data_source_success(source_id)
+ 222:                 except Exception as status_exc:
+ 223:                     raise DataSourceStatusRecordingError(
+ 224:                         source_id, status_exc
+ 225:                     ) from status_exc
+
+--- lines 235-245 ---
+ 235:                 "error": str(exc),
+ 236:             }
+ 237:
+ 238:         except Exception as exc:
+ 239:             if task_name == "sector":
+ 240:                 try:
+ 241:                     source = storage.get_data_source(source_id)
+ 242:                     if source is not None:
+ 243:                         storage.mark_data_source_failure(
+ 244:                             source_id,
+ 245:                             f"{type(exc).__name__}: {exc}",
+
+===== trendradar/market_data/runner.py =====
+
+--- lines 33-43 ---
+  33: from trendradar.market_data.us_event_fetcher import USEventFetcher
+  34: from trendradar.market_data.listing_status_provider import (
+  35:     ExchangeListingStatusUpdater,
+  36: )
+  37: from trendradar.market_data.sector_data_provider import (
+  38:     AkShareShenwanProvider, SectorDataUpdater,
+  39: )
+  40:
+  41:
+  42:
+  43: def run_once(
+
+--- lines 34-44 ---
+  34: from trendradar.market_data.listing_status_provider import (
+  35:     ExchangeListingStatusUpdater,
+  36: )
+  37: from trendradar.market_data.sector_data_provider import (
+  38:     AkShareShenwanProvider, SectorDataUpdater,
+  39: )
+  40:
+  41:
+  42:
+  43: def run_once(
+  44:     *,
+
+--- lines 166-176 ---
+ 166:                 continue
+ 167:
+ 168:             if not storage.is_data_source_refresh_due(
+ 169:                 source_id,
+ 170:                 interval_hours=24,
+ 171:             ):
+ 172:                 results[task_name] = {
+ 173:                     "status": "skipped",
+ 174:                     "reason": "not_due",
+ 175:                 }
+ 176:                 continue
+
+--- lines 234-244 ---
+ 234:         action="store_true",
+ 235:         help="Refresh security master, SH/SZ listing snapshots, and Shenwan industries",
+ 236:     )
+ 237:     parser.add_argument(
+ 238:         "--refresh-sectors",
+ 239:         action="store_true",
+ 240:         help="Refresh Shenwan Level-1/2 industry master and memberships only",
+ 241:     )
+ 242:
+ 243:     args = parser.parse_args(argv)
+ 244:
+
+--- lines 263-273 ---
+ 263:             )
+ 264:
+ 265:         refresh_results = None
+ 266:
+ 267:         if args.refresh_universe or args.refresh_sectors:
+ 268:             if args.refresh_universe:
+ 269:                 # Explicit refresh remains forced and fails fast.
+ 270:                 _refresh_security_master(storage)
+ 271:                 _refresh_listing_status(storage)
+ 272:
+ 273:             sector_result = SectorDataUpdater(
+
+--- lines 269-279 ---
+ 269:                 # Explicit refresh remains forced and fails fast.
+ 270:                 _refresh_security_master(storage)
+ 271:                 _refresh_listing_status(storage)
+ 272:
+ 273:             sector_result = SectorDataUpdater(
+ 274:                 AkShareShenwanProvider(),
+ 275:                 storage,
+ 276:             ).update()
+ 277:
+ 278:             if args.refresh_sectors and not args.refresh_universe:
+ 279:                 # Sector-only mode does not run the radar scan.
+
+--- lines 270-280 ---
+ 270:                 _refresh_security_master(storage)
+ 271:                 _refresh_listing_status(storage)
+ 272:
+ 273:             sector_result = SectorDataUpdater(
+ 274:                 AkShareShenwanProvider(),
+ 275:                 storage,
+ 276:             ).update()
+ 277:
+ 278:             if args.refresh_sectors and not args.refresh_universe:
+ 279:                 # Sector-only mode does not run the radar scan.
+ 280:                 finish_result = lifecycle.finish()
+
+--- lines 274-284 ---
+ 274:                 AkShareShenwanProvider(),
+ 275:                 storage,
+ 276:             ).update()
+ 277:
+ 278:             if args.refresh_sectors and not args.refresh_universe:
+ 279:                 # Sector-only mode does not run the radar scan.
+ 280:                 finish_result = lifecycle.finish()
+ 281:                 lifecycle_started = False
+ 282:
+ 283:                 print(json.dumps({
+ 284:                     "status": "success",
+
+--- lines 275-285 ---
+ 275:                 storage,
+ 276:             ).update()
+ 277:
+ 278:             if args.refresh_sectors and not args.refresh_universe:
+ 279:                 # Sector-only mode does not run the radar scan.
+ 280:                 finish_result = lifecycle.finish()
+ 281:                 lifecycle_started = False
+ 282:
+ 283:                 print(json.dumps({
+ 284:                     "status": "success",
+ 285:                     "provider": sector_result.provider,
+
+--- lines 281-291 ---
+ 281:                 lifecycle_started = False
+ 282:
+ 283:                 print(json.dumps({
+ 284:                     "status": "success",
+ 285:                     "provider": sector_result.provider,
+ 286:                     "sector_count": sector_result.sector_count,
+ 287:                     "membership_count": sector_result.membership_count,
+ 288:                     "matched_security_count": sector_result.matched_security_count,
+ 289:                     "unmatched_security_count": sector_result.unmatched_security_count,
+ 290:                     "excluded_security_count": sector_result.excluded_security_count,
+ 291:                     "database": finish_result,
+
+--- lines 282-292 ---
+ 282:
+ 283:                 print(json.dumps({
+ 284:                     "status": "success",
+ 285:                     "provider": sector_result.provider,
+ 286:                     "sector_count": sector_result.sector_count,
+ 287:                     "membership_count": sector_result.membership_count,
+ 288:                     "matched_security_count": sector_result.matched_security_count,
+ 289:                     "unmatched_security_count": sector_result.unmatched_security_count,
+ 290:                     "excluded_security_count": sector_result.excluded_security_count,
+ 291:                     "database": finish_result,
+ 292:                 }, ensure_ascii=False, indent=2))
+
+--- lines 283-293 ---
+ 283:                 print(json.dumps({
+ 284:                     "status": "success",
+ 285:                     "provider": sector_result.provider,
+ 286:                     "sector_count": sector_result.sector_count,
+ 287:                     "membership_count": sector_result.membership_count,
+ 288:                     "matched_security_count": sector_result.matched_security_count,
+ 289:                     "unmatched_security_count": sector_result.unmatched_security_count,
+ 290:                     "excluded_security_count": sector_result.excluded_security_count,
+ 291:                     "database": finish_result,
+ 292:                 }, ensure_ascii=False, indent=2))
+ 293:
+
+--- lines 284-294 ---
+ 284:                     "status": "success",
+ 285:                     "provider": sector_result.provider,
+ 286:                     "sector_count": sector_result.sector_count,
+ 287:                     "membership_count": sector_result.membership_count,
+ 288:                     "matched_security_count": sector_result.matched_security_count,
+ 289:                     "unmatched_security_count": sector_result.unmatched_security_count,
+ 290:                     "excluded_security_count": sector_result.excluded_security_count,
+ 291:                     "database": finish_result,
+ 292:                 }, ensure_ascii=False, indent=2))
+ 293:
+ 294:                 return 0
+
+--- lines 285-295 ---
+ 285:                     "provider": sector_result.provider,
+ 286:                     "sector_count": sector_result.sector_count,
+ 287:                     "membership_count": sector_result.membership_count,
+ 288:                     "matched_security_count": sector_result.matched_security_count,
+ 289:                     "unmatched_security_count": sector_result.unmatched_security_count,
+ 290:                     "excluded_security_count": sector_result.excluded_security_count,
+ 291:                     "database": finish_result,
+ 292:                 }, ensure_ascii=False, indent=2))
+ 293:
+ 294:                 return 0
+ 295:
+
+--- lines 286-296 ---
+ 286:                     "sector_count": sector_result.sector_count,
+ 287:                     "membership_count": sector_result.membership_count,
+ 288:                     "matched_security_count": sector_result.matched_security_count,
+ 289:                     "unmatched_security_count": sector_result.unmatched_security_count,
+ 290:                     "excluded_security_count": sector_result.excluded_security_count,
+ 291:                     "database": finish_result,
+ 292:                 }, ensure_ascii=False, indent=2))
+ 293:
+ 294:                 return 0
+ 295:
+ 296:         else:
+
+===== trendradar/market_data/sector_data_provider.py =====
+
+--- lines 18-28 ---
+  18: SW_SOURCE_URL = "https://akshare.akfamily.xyz/data/index/index.html"
+  19:
+  20:
+  21: @dataclass(frozen=True)
+  22: class SectorRecord:
+  23:     sector_code: str
+  24:     sector_name: str
+  25:     sector_type: str = "industry"
+  26:     parent_sector_code: str = ""
+  27:     provider: str = "akshare_sw"
+  28:     source_url: str = SW_SOURCE_URL
+
+--- lines 19-29 ---
+  19:
+  20:
+  21: @dataclass(frozen=True)
+  22: class SectorRecord:
+  23:     sector_code: str
+  24:     sector_name: str
+  25:     sector_type: str = "industry"
+  26:     parent_sector_code: str = ""
+  27:     provider: str = "akshare_sw"
+  28:     source_url: str = SW_SOURCE_URL
+  29:     source_updated_at: str = ""
+
+--- lines 20-30 ---
+  20:
+  21: @dataclass(frozen=True)
+  22: class SectorRecord:
+  23:     sector_code: str
+  24:     sector_name: str
+  25:     sector_type: str = "industry"
+  26:     parent_sector_code: str = ""
+  27:     provider: str = "akshare_sw"
+  28:     source_url: str = SW_SOURCE_URL
+  29:     source_updated_at: str = ""
+  30:
+
+--- lines 21-31 ---
+  21: @dataclass(frozen=True)
+  22: class SectorRecord:
+  23:     sector_code: str
+  24:     sector_name: str
+  25:     sector_type: str = "industry"
+  26:     parent_sector_code: str = ""
+  27:     provider: str = "akshare_sw"
+  28:     source_url: str = SW_SOURCE_URL
+  29:     source_updated_at: str = ""
+  30:
+  31:
+
+--- lines 22-32 ---
+  22: class SectorRecord:
+  23:     sector_code: str
+  24:     sector_name: str
+  25:     sector_type: str = "industry"
+  26:     parent_sector_code: str = ""
+  27:     provider: str = "akshare_sw"
+  28:     source_url: str = SW_SOURCE_URL
+  29:     source_updated_at: str = ""
+  30:
+  31:
+  32: @dataclass(frozen=True)
+
+--- lines 29-39 ---
+  29:     source_updated_at: str = ""
+  30:
+  31:
+  32: @dataclass(frozen=True)
+  33: class SectorMembershipRecord:
+  34:     security_code: str
+  35:     sector_code: str
+  36:     valid_from: str = ""
+  37:     valid_to: str = ""
+  38:     source: str = "akshare_sw"
+  39:     source_url: str = SW_SOURCE_URL
+
+--- lines 31-41 ---
+  31:
+  32: @dataclass(frozen=True)
+  33: class SectorMembershipRecord:
+  34:     security_code: str
+  35:     sector_code: str
+  36:     valid_from: str = ""
+  37:     valid_to: str = ""
+  38:     source: str = "akshare_sw"
+  39:     source_url: str = SW_SOURCE_URL
+  40:     confidence: float = 1.0
+  41:
+
+--- lines 40-50 ---
+  40:     confidence: float = 1.0
+  41:
+  42:
+  43: @dataclass(frozen=True)
+  44: class SectorSnapshot:
+  45:     provider: str
+  46:     fetched_at: str
+  47:     sectors: tuple[SectorRecord, ...]
+  48:     memberships: tuple[SectorMembershipRecord, ...]
+  49:
+  50:
+
+--- lines 43-53 ---
+  43: @dataclass(frozen=True)
+  44: class SectorSnapshot:
+  45:     provider: str
+  46:     fetched_at: str
+  47:     sectors: tuple[SectorRecord, ...]
+  48:     memberships: tuple[SectorMembershipRecord, ...]
+  49:
+  50:
+  51: class SectorDataProvider(Protocol):
+  52:     def fetch_snapshot(self) -> SectorSnapshot: ...
+  53:
+
+--- lines 44-54 ---
+  44: class SectorSnapshot:
+  45:     provider: str
+  46:     fetched_at: str
+  47:     sectors: tuple[SectorRecord, ...]
+  48:     memberships: tuple[SectorMembershipRecord, ...]
+  49:
+  50:
+  51: class SectorDataProvider(Protocol):
+  52:     def fetch_snapshot(self) -> SectorSnapshot: ...
+  53:
+  54:
+
+--- lines 47-57 ---
+  47:     sectors: tuple[SectorRecord, ...]
+  48:     memberships: tuple[SectorMembershipRecord, ...]
+  49:
+  50:
+  51: class SectorDataProvider(Protocol):
+  52:     def fetch_snapshot(self) -> SectorSnapshot: ...
+  53:
+  54:
+  55: def _text(value: object) -> str:
+  56:     if value is None:
+  57:         return ""
+
+--- lines 48-58 ---
+  48:     memberships: tuple[SectorMembershipRecord, ...]
+  49:
+  50:
+  51: class SectorDataProvider(Protocol):
+  52:     def fetch_snapshot(self) -> SectorSnapshot: ...
+  53:
+  54:
+  55: def _text(value: object) -> str:
+  56:     if value is None:
+  57:         return ""
+  58:     # pandas NaN must not become the literal string "nan".
+
+--- lines 103-113 ---
+ 103:     # Do not invent a date if upstream changes its format.
+ 104:     raise SecurityMasterSourceError(f"申万成分股纳入日期格式异常: {raw!r}")
+ 105:
+ 106:
+ 107: class AkShareShenwanProvider:
+ 108:     """Fetch SW Level-1/2 taxonomy and constituent memberships.
+ 109:
+ 110:     AkShare is an optional dependency. Importing it lazily keeps the core radar
+ 111:     and its offline tests usable without installing the large data package.
+ 112:     """
+ 113:
+
+--- lines 113-123 ---
+ 113:
+ 114:     source_name = "akshare_sw"
+ 115:     source_url = SW_SOURCE_URL
+ 116:
+ 117:     def __init__(self, *, pause_seconds: float = 0.15, minimum_sectors: int = 20,
+ 118:                  minimum_memberships: int = 1000, minimum_unique_securities: int = 500):
+ 119:         if pause_seconds < 0:
+ 120:             raise ValueError("pause_seconds不能小于0")
+ 121:         self.pause_seconds = pause_seconds
+ 122:         self.minimum_sectors = minimum_sectors
+ 123:         self.minimum_memberships = minimum_memberships
+
+--- lines 118-128 ---
+ 118:                  minimum_memberships: int = 1000, minimum_unique_securities: int = 500):
+ 119:         if pause_seconds < 0:
+ 120:             raise ValueError("pause_seconds不能小于0")
+ 121:         self.pause_seconds = pause_seconds
+ 122:         self.minimum_sectors = minimum_sectors
+ 123:         self.minimum_memberships = minimum_memberships
+ 124:         self.minimum_unique_securities = minimum_unique_securities
+ 125:
+ 126:     def fetch_snapshot(self) -> SectorSnapshot:
+ 127:         try:
+ 128:             import akshare as ak
+
+--- lines 122-132 ---
+ 122:         self.minimum_sectors = minimum_sectors
+ 123:         self.minimum_memberships = minimum_memberships
+ 124:         self.minimum_unique_securities = minimum_unique_securities
+ 125:
+ 126:     def fetch_snapshot(self) -> SectorSnapshot:
+ 127:         try:
+ 128:             import akshare as ak
+ 129:         except ImportError as exc:
+ 130:             raise SecurityMasterSourceError(
+ 131:                 "缺少可选依赖AkShare，请执行: python -m pip install '.[market-data]'"
+ 132:             ) from exc
+
+--- lines 154-164 ---
+ 154:             raise
+ 155:         except Exception as exc:
+ 156:             raise SecurityMasterSourceError(f"申万行业分类获取失败: {exc}") from exc
+ 157:
+ 158:         sectors: dict[str, SectorRecord] = {}
+ 159:         memberships: dict[tuple[str, str, str], SectorMembershipRecord] = {}
+ 160:         first_by_name = {item["name"]: item["code"] for item in first}
+ 161:         if len(first_by_name) != len(first):
+ 162:             raise SecurityMasterSourceError("申万一级行业名称重复，无法唯一解析二级行业父级")
+ 163:         for level, rows in ((1, first), (2, second)):
+ 164:             for item in rows:
+
+--- lines 155-165 ---
+ 155:         except Exception as exc:
+ 156:             raise SecurityMasterSourceError(f"申万行业分类获取失败: {exc}") from exc
+ 157:
+ 158:         sectors: dict[str, SectorRecord] = {}
+ 159:         memberships: dict[tuple[str, str, str], SectorMembershipRecord] = {}
+ 160:         first_by_name = {item["name"]: item["code"] for item in first}
+ 161:         if len(first_by_name) != len(first):
+ 162:             raise SecurityMasterSourceError("申万一级行业名称重复，无法唯一解析二级行业父级")
+ 163:         for level, rows in ((1, first), (2, second)):
+ 164:             for item in rows:
+ 165:                 key = f"SW{level}:{item['code']}"
+
+--- lines 171-181 ---
+ 171:                         raise SecurityMasterSourceError(
+ 172:                             f"申万二级行业无法匹配一级行业: {item['name']}/{parent_name}"
+ 173:                         )
+ 174:                     parent_code = f"SW1:{parent_code}"
+ 175:                 item["parent_sector_code"] = parent_code
+ 176:                 sectors[key] = SectorRecord(
+ 177:                     sector_code=key, sector_name=item["name"],
+ 178:                     parent_sector_code=parent_code,
+ 179:                     source_updated_at=fetched_at,
+ 180:                 )
+ 181:
+
+--- lines 172-182 ---
+ 172:                             f"申万二级行业无法匹配一级行业: {item['name']}/{parent_name}"
+ 173:                         )
+ 174:                     parent_code = f"SW1:{parent_code}"
+ 175:                 item["parent_sector_code"] = parent_code
+ 176:                 sectors[key] = SectorRecord(
+ 177:                     sector_code=key, sector_name=item["name"],
+ 178:                     parent_sector_code=parent_code,
+ 179:                     source_updated_at=fetched_at,
+ 180:                 )
+ 181:
+ 182:         # AkShare 1.20.45+ uses index_component_sw and Chinese column names.
+
+--- lines 173-183 ---
+ 173:                         )
+ 174:                     parent_code = f"SW1:{parent_code}"
+ 175:                 item["parent_sector_code"] = parent_code
+ 176:                 sectors[key] = SectorRecord(
+ 177:                     sector_code=key, sector_name=item["name"],
+ 178:                     parent_sector_code=parent_code,
+ 179:                     source_updated_at=fetched_at,
+ 180:                 )
+ 181:
+ 182:         # AkShare 1.20.45+ uses index_component_sw and Chinese column names.
+ 183:         # Older versions exposed sw_index_cons with English column names.
+
+--- lines 174-184 ---
+ 174:                     parent_code = f"SW1:{parent_code}"
+ 175:                 item["parent_sector_code"] = parent_code
+ 176:                 sectors[key] = SectorRecord(
+ 177:                     sector_code=key, sector_name=item["name"],
+ 178:                     parent_sector_code=parent_code,
+ 179:                     source_updated_at=fetched_at,
+ 180:                 )
+ 181:
+ 182:         # AkShare 1.20.45+ uses index_component_sw and Chinese column names.
+ 183:         # Older versions exposed sw_index_cons with English column names.
+ 184:         component_api = getattr(ak, "index_component_sw", None) or getattr(
+
+--- lines 206-216 ---
+ 206:                     raise SecurityMasterSourceError(
+ 207:                         f"申万行业成分字段变化({symbol})，"
+ 208:                         f"现有字段={sorted(columns)}，需要证券代码/计入日期"
+ 209:                     )
+ 210:                 sector_codes = [f"SW{level}:{symbol}"]
+ 211:                 if industry.get("parent_sector_code"):
+ 212:                     sector_codes.append(industry["parent_sector_code"])
+ 213:                 for _, row in frame.iterrows():
+ 214:                     try:
+ 215:                         code = normalize_security_code(_text(row[code_column]))
+ 216:                     except ValueError as exc:
+
+--- lines 207-217 ---
+ 207:                         f"申万行业成分字段变化({symbol})，"
+ 208:                         f"现有字段={sorted(columns)}，需要证券代码/计入日期"
+ 209:                     )
+ 210:                 sector_codes = [f"SW{level}:{symbol}"]
+ 211:                 if industry.get("parent_sector_code"):
+ 212:                     sector_codes.append(industry["parent_sector_code"])
+ 213:                 for _, row in frame.iterrows():
+ 214:                     try:
+ 215:                         code = normalize_security_code(_text(row[code_column]))
+ 216:                     except ValueError as exc:
+ 217:                         raise SecurityMasterSourceError(
+
+--- lines 208-218 ---
+ 208:                         f"现有字段={sorted(columns)}，需要证券代码/计入日期"
+ 209:                     )
+ 210:                 sector_codes = [f"SW{level}:{symbol}"]
+ 211:                 if industry.get("parent_sector_code"):
+ 212:                     sector_codes.append(industry["parent_sector_code"])
+ 213:                 for _, row in frame.iterrows():
+ 214:                     try:
+ 215:                         code = normalize_security_code(_text(row[code_column]))
+ 216:                     except ValueError as exc:
+ 217:                         raise SecurityMasterSourceError(
+ 218:                             f"申万成分股证券代码非法({symbol}): {exc}"
+
+--- lines 217-227 ---
+ 217:                         raise SecurityMasterSourceError(
+ 218:                             f"申万成分股证券代码非法({symbol}): {exc}"
+ 219:                         ) from exc
+ 220:                     start_date = _normalize_membership_date(row.get(date_column, ""))
+ 221:                     for sector_code in sector_codes:
+ 222:                         key = (code, sector_code, start_date)
+ 223:                         memberships[key] = SectorMembershipRecord(
+ 224:                             security_code=code, sector_code=sector_code,
+ 225:                             valid_from=start_date,
+ 226:                         )
+ 227:                 if self.pause_seconds:
+
+--- lines 218-228 ---
+ 218:                             f"申万成分股证券代码非法({symbol}): {exc}"
+ 219:                         ) from exc
+ 220:                     start_date = _normalize_membership_date(row.get(date_column, ""))
+ 221:                     for sector_code in sector_codes:
+ 222:                         key = (code, sector_code, start_date)
+ 223:                         memberships[key] = SectorMembershipRecord(
+ 224:                             security_code=code, sector_code=sector_code,
+ 225:                             valid_from=start_date,
+ 226:                         )
+ 227:                 if self.pause_seconds:
+ 228:                     time.sleep(self.pause_seconds)
+
+--- lines 219-229 ---
+ 219:                         ) from exc
+ 220:                     start_date = _normalize_membership_date(row.get(date_column, ""))
+ 221:                     for sector_code in sector_codes:
+ 222:                         key = (code, sector_code, start_date)
+ 223:                         memberships[key] = SectorMembershipRecord(
+ 224:                             security_code=code, sector_code=sector_code,
+ 225:                             valid_from=start_date,
+ 226:                         )
+ 227:                 if self.pause_seconds:
+ 228:                     time.sleep(self.pause_seconds)
+ 229:
+
+--- lines 220-230 ---
+ 220:                     start_date = _normalize_membership_date(row.get(date_column, ""))
+ 221:                     for sector_code in sector_codes:
+ 222:                         key = (code, sector_code, start_date)
+ 223:                         memberships[key] = SectorMembershipRecord(
+ 224:                             security_code=code, sector_code=sector_code,
+ 225:                             valid_from=start_date,
+ 226:                         )
+ 227:                 if self.pause_seconds:
+ 228:                     time.sleep(self.pause_seconds)
+ 229:
+ 230:         if len(sectors) < self.minimum_sectors:
+
+--- lines 226-236 ---
+ 226:                         )
+ 227:                 if self.pause_seconds:
+ 228:                     time.sleep(self.pause_seconds)
+ 229:
+ 230:         if len(sectors) < self.minimum_sectors:
+ 231:             raise SecurityMasterSourceError(
+ 232:                 f"申万行业数量异常: {len(sectors)} < {self.minimum_sectors}"
+ 233:             )
+ 234:         unique_members = {item.security_code for item in memberships.values()}
+ 235:         if len(memberships) < self.minimum_memberships or len(unique_members) < self.minimum_unique_securities:
+ 236:             raise SecurityMasterSourceError(
+
+--- lines 228-238 ---
+ 228:                     time.sleep(self.pause_seconds)
+ 229:
+ 230:         if len(sectors) < self.minimum_sectors:
+ 231:             raise SecurityMasterSourceError(
+ 232:                 f"申万行业数量异常: {len(sectors)} < {self.minimum_sectors}"
+ 233:             )
+ 234:         unique_members = {item.security_code for item in memberships.values()}
+ 235:         if len(memberships) < self.minimum_memberships or len(unique_members) < self.minimum_unique_securities:
+ 236:             raise SecurityMasterSourceError(
+ 237:                 "申万行业成分覆盖异常: "
+ 238:                 f"memberships={len(memberships)}, securities={len(unique_members)}"
+
+--- lines 236-246 ---
+ 236:             raise SecurityMasterSourceError(
+ 237:                 "申万行业成分覆盖异常: "
+ 238:                 f"memberships={len(memberships)}, securities={len(unique_members)}"
+ 239:             )
+ 240:         return SectorSnapshot(
+ 241:             provider=self.source_name, fetched_at=fetched_at,
+ 242:             sectors=tuple(sectors.values()), memberships=tuple(memberships.values()),
+ 243:         )
+ 244:
+ 245:
+ 246: @dataclass(frozen=True)
+
+--- lines 238-248 ---
+ 238:                 f"memberships={len(memberships)}, securities={len(unique_members)}"
+ 239:             )
+ 240:         return SectorSnapshot(
+ 241:             provider=self.source_name, fetched_at=fetched_at,
+ 242:             sectors=tuple(sectors.values()), memberships=tuple(memberships.values()),
+ 243:         )
+ 244:
+ 245:
+ 246: @dataclass(frozen=True)
+ 247: class SectorRefreshResult:
+ 248:     provider: str
+
+--- lines 243-253 ---
+ 243:         )
+ 244:
+ 245:
+ 246: @dataclass(frozen=True)
+ 247: class SectorRefreshResult:
+ 248:     provider: str
+ 249:     sector_count: int
+ 250:     membership_count: int
+ 251:     matched_security_count: int
+ 252:     unmatched_security_count: int
+ 253:     excluded_security_count: int = 0
+
+--- lines 245-255 ---
+ 245:
+ 246: @dataclass(frozen=True)
+ 247: class SectorRefreshResult:
+ 248:     provider: str
+ 249:     sector_count: int
+ 250:     membership_count: int
+ 251:     matched_security_count: int
+ 252:     unmatched_security_count: int
+ 253:     excluded_security_count: int = 0
+ 254:
+ 255:
+
+--- lines 262-272 ---
+ 262:     """
+ 263:     return code.startswith(("688", "689", "4", "8", "9"))
+ 264:
+ 265:
+ 266: class SectorDataUpdater:
+ 267:     """Validate a complete sector snapshot and atomically replace one provider's data."""
+ 268:
+ 269:     def __init__(self, provider: SectorDataProvider, storage: object,
+ 270:                  minimum_sectors: int = 20, minimum_memberships: int = 1000,
+ 271:                  maximum_unmatched_ratio: float = 0.05, minimum_matched_securities: int = 500):
+ 272:         if minimum_sectors < 1 or minimum_memberships < 1:
+
+--- lines 263-273 ---
+ 263:     return code.startswith(("688", "689", "4", "8", "9"))
+ 264:
+ 265:
+ 266: class SectorDataUpdater:
+ 267:     """Validate a complete sector snapshot and atomically replace one provider's data."""
+ 268:
+ 269:     def __init__(self, provider: SectorDataProvider, storage: object,
+ 270:                  minimum_sectors: int = 20, minimum_memberships: int = 1000,
+ 271:                  maximum_unmatched_ratio: float = 0.05, minimum_matched_securities: int = 500):
+ 272:         if minimum_sectors < 1 or minimum_memberships < 1:
+ 273:             raise ValueError("行业和成员关系最小数量必须为正数")
+
+--- lines 265-275 ---
+ 265:
+ 266: class SectorDataUpdater:
+ 267:     """Validate a complete sector snapshot and atomically replace one provider's data."""
+ 268:
+ 269:     def __init__(self, provider: SectorDataProvider, storage: object,
+ 270:                  minimum_sectors: int = 20, minimum_memberships: int = 1000,
+ 271:                  maximum_unmatched_ratio: float = 0.05, minimum_matched_securities: int = 500):
+ 272:         if minimum_sectors < 1 or minimum_memberships < 1:
+ 273:             raise ValueError("行业和成员关系最小数量必须为正数")
+ 274:         if not 0 <= maximum_unmatched_ratio < 1:
+ 275:             raise ValueError("maximum_unmatched_ratio必须在[0,1)范围内")
+
+--- lines 266-276 ---
+ 266: class SectorDataUpdater:
+ 267:     """Validate a complete sector snapshot and atomically replace one provider's data."""
+ 268:
+ 269:     def __init__(self, provider: SectorDataProvider, storage: object,
+ 270:                  minimum_sectors: int = 20, minimum_memberships: int = 1000,
+ 271:                  maximum_unmatched_ratio: float = 0.05, minimum_matched_securities: int = 500):
+ 272:         if minimum_sectors < 1 or minimum_memberships < 1:
+ 273:             raise ValueError("行业和成员关系最小数量必须为正数")
+ 274:         if not 0 <= maximum_unmatched_ratio < 1:
+ 275:             raise ValueError("maximum_unmatched_ratio必须在[0,1)范围内")
+ 276:         self.provider = provider
+
+--- lines 268-278 ---
+ 268:
+ 269:     def __init__(self, provider: SectorDataProvider, storage: object,
+ 270:                  minimum_sectors: int = 20, minimum_memberships: int = 1000,
+ 271:                  maximum_unmatched_ratio: float = 0.05, minimum_matched_securities: int = 500):
+ 272:         if minimum_sectors < 1 or minimum_memberships < 1:
+ 273:             raise ValueError("行业和成员关系最小数量必须为正数")
+ 274:         if not 0 <= maximum_unmatched_ratio < 1:
+ 275:             raise ValueError("maximum_unmatched_ratio必须在[0,1)范围内")
+ 276:         self.provider = provider
+ 277:         self.storage = storage
+ 278:         self.minimum_sectors = minimum_sectors
+
+--- lines 274-284 ---
+ 274:         if not 0 <= maximum_unmatched_ratio < 1:
+ 275:             raise ValueError("maximum_unmatched_ratio必须在[0,1)范围内")
+ 276:         self.provider = provider
+ 277:         self.storage = storage
+ 278:         self.minimum_sectors = minimum_sectors
+ 279:         self.minimum_memberships = minimum_memberships
+ 280:         self.maximum_unmatched_ratio = maximum_unmatched_ratio
+ 281:         self.minimum_matched_securities = minimum_matched_securities
+ 282:
+ 283:     def update(self) -> SectorRefreshResult:
+ 284:         snapshot = self.provider.fetch_snapshot()
+
+--- lines 279-289 ---
+ 279:         self.minimum_memberships = minimum_memberships
+ 280:         self.maximum_unmatched_ratio = maximum_unmatched_ratio
+ 281:         self.minimum_matched_securities = minimum_matched_securities
+ 282:
+ 283:     def update(self) -> SectorRefreshResult:
+ 284:         snapshot = self.provider.fetch_snapshot()
+ 285:         if not snapshot.sectors or len(snapshot.sectors) < self.minimum_sectors:
+ 286:             raise SecurityMasterSourceError("行业快照为空或数量不足，拒绝写库")
+ 287:         if not snapshot.memberships or len(snapshot.memberships) < self.minimum_memberships:
+ 288:             raise SecurityMasterSourceError("行业成员快照为空或数量不足，拒绝写库")
+ 289:         sector_codes = [item.sector_code for item in snapshot.sectors]
+
+--- lines 281-291 ---
+ 281:         self.minimum_matched_securities = minimum_matched_securities
+ 282:
+ 283:     def update(self) -> SectorRefreshResult:
+ 284:         snapshot = self.provider.fetch_snapshot()
+ 285:         if not snapshot.sectors or len(snapshot.sectors) < self.minimum_sectors:
+ 286:             raise SecurityMasterSourceError("行业快照为空或数量不足，拒绝写库")
+ 287:         if not snapshot.memberships or len(snapshot.memberships) < self.minimum_memberships:
+ 288:             raise SecurityMasterSourceError("行业成员快照为空或数量不足，拒绝写库")
+ 289:         sector_codes = [item.sector_code for item in snapshot.sectors]
+ 290:         if len(set(sector_codes)) != len(sector_codes):
+ 291:             raise SecurityMasterSourceError("行业快照包含重复行业代码")
+
+--- lines 285-295 ---
+ 285:         if not snapshot.sectors or len(snapshot.sectors) < self.minimum_sectors:
+ 286:             raise SecurityMasterSourceError("行业快照为空或数量不足，拒绝写库")
+ 287:         if not snapshot.memberships or len(snapshot.memberships) < self.minimum_memberships:
+ 288:             raise SecurityMasterSourceError("行业成员快照为空或数量不足，拒绝写库")
+ 289:         sector_codes = [item.sector_code for item in snapshot.sectors]
+ 290:         if len(set(sector_codes)) != len(sector_codes):
+ 291:             raise SecurityMasterSourceError("行业快照包含重复行业代码")
+ 292:         if any(not item.sector_code or not item.sector_name.strip()
+ 293:                or item.sector_type != "industry" for item in snapshot.sectors):
+ 294:             raise SecurityMasterSourceError("行业快照包含非法行业记录")
+ 295:         sector_by_code = {item.sector_code: item for item in snapshot.sectors}
+
+--- lines 286-296 ---
+ 286:             raise SecurityMasterSourceError("行业快照为空或数量不足，拒绝写库")
+ 287:         if not snapshot.memberships or len(snapshot.memberships) < self.minimum_memberships:
+ 288:             raise SecurityMasterSourceError("行业成员快照为空或数量不足，拒绝写库")
+ 289:         sector_codes = [item.sector_code for item in snapshot.sectors]
+ 290:         if len(set(sector_codes)) != len(sector_codes):
+ 291:             raise SecurityMasterSourceError("行业快照包含重复行业代码")
+ 292:         if any(not item.sector_code or not item.sector_name.strip()
+ 293:                or item.sector_type != "industry" for item in snapshot.sectors):
+ 294:             raise SecurityMasterSourceError("行业快照包含非法行业记录")
+ 295:         sector_by_code = {item.sector_code: item for item in snapshot.sectors}
+ 296:         for item in snapshot.sectors:
+
+--- lines 288-298 ---
+ 288:             raise SecurityMasterSourceError("行业成员快照为空或数量不足，拒绝写库")
+ 289:         sector_codes = [item.sector_code for item in snapshot.sectors]
+ 290:         if len(set(sector_codes)) != len(sector_codes):
+ 291:             raise SecurityMasterSourceError("行业快照包含重复行业代码")
+ 292:         if any(not item.sector_code or not item.sector_name.strip()
+ 293:                or item.sector_type != "industry" for item in snapshot.sectors):
+ 294:             raise SecurityMasterSourceError("行业快照包含非法行业记录")
+ 295:         sector_by_code = {item.sector_code: item for item in snapshot.sectors}
+ 296:         for item in snapshot.sectors:
+ 297:             if item.sector_code.startswith("SW1:"):
+ 298:                 if item.parent_sector_code:
+
+--- lines 289-299 ---
+ 289:         sector_codes = [item.sector_code for item in snapshot.sectors]
+ 290:         if len(set(sector_codes)) != len(sector_codes):
+ 291:             raise SecurityMasterSourceError("行业快照包含重复行业代码")
+ 292:         if any(not item.sector_code or not item.sector_name.strip()
+ 293:                or item.sector_type != "industry" for item in snapshot.sectors):
+ 294:             raise SecurityMasterSourceError("行业快照包含非法行业记录")
+ 295:         sector_by_code = {item.sector_code: item for item in snapshot.sectors}
+ 296:         for item in snapshot.sectors:
+ 297:             if item.sector_code.startswith("SW1:"):
+ 298:                 if item.parent_sector_code:
+ 299:                     raise SecurityMasterSourceError(
+
+--- lines 291-301 ---
+ 291:             raise SecurityMasterSourceError("行业快照包含重复行业代码")
+ 292:         if any(not item.sector_code or not item.sector_name.strip()
+ 293:                or item.sector_type != "industry" for item in snapshot.sectors):
+ 294:             raise SecurityMasterSourceError("行业快照包含非法行业记录")
+ 295:         sector_by_code = {item.sector_code: item for item in snapshot.sectors}
+ 296:         for item in snapshot.sectors:
+ 297:             if item.sector_code.startswith("SW1:"):
+ 298:                 if item.parent_sector_code:
+ 299:                     raise SecurityMasterSourceError(
+ 300:                         f"申万一级行业不得设置父级行业: {item.sector_code}"
+ 301:                     )
+
+--- lines 292-302 ---
+ 292:         if any(not item.sector_code or not item.sector_name.strip()
+ 293:                or item.sector_type != "industry" for item in snapshot.sectors):
+ 294:             raise SecurityMasterSourceError("行业快照包含非法行业记录")
+ 295:         sector_by_code = {item.sector_code: item for item in snapshot.sectors}
+ 296:         for item in snapshot.sectors:
+ 297:             if item.sector_code.startswith("SW1:"):
+ 298:                 if item.parent_sector_code:
+ 299:                     raise SecurityMasterSourceError(
+ 300:                         f"申万一级行业不得设置父级行业: {item.sector_code}"
+ 301:                     )
+ 302:             elif item.sector_code.startswith("SW2:"):
+
+--- lines 293-303 ---
+ 293:                or item.sector_type != "industry" for item in snapshot.sectors):
+ 294:             raise SecurityMasterSourceError("行业快照包含非法行业记录")
+ 295:         sector_by_code = {item.sector_code: item for item in snapshot.sectors}
+ 296:         for item in snapshot.sectors:
+ 297:             if item.sector_code.startswith("SW1:"):
+ 298:                 if item.parent_sector_code:
+ 299:                     raise SecurityMasterSourceError(
+ 300:                         f"申万一级行业不得设置父级行业: {item.sector_code}"
+ 301:                     )
+ 302:             elif item.sector_code.startswith("SW2:"):
+ 303:                 parent = sector_by_code.get(item.parent_sector_code)
+
+--- lines 294-304 ---
+ 294:             raise SecurityMasterSourceError("行业快照包含非法行业记录")
+ 295:         sector_by_code = {item.sector_code: item for item in snapshot.sectors}
+ 296:         for item in snapshot.sectors:
+ 297:             if item.sector_code.startswith("SW1:"):
+ 298:                 if item.parent_sector_code:
+ 299:                     raise SecurityMasterSourceError(
+ 300:                         f"申万一级行业不得设置父级行业: {item.sector_code}"
+ 301:                     )
+ 302:             elif item.sector_code.startswith("SW2:"):
+ 303:                 parent = sector_by_code.get(item.parent_sector_code)
+ 304:                 if not parent or not item.parent_sector_code.startswith("SW1:"):
+
+--- lines 296-306 ---
+ 296:         for item in snapshot.sectors:
+ 297:             if item.sector_code.startswith("SW1:"):
+ 298:                 if item.parent_sector_code:
+ 299:                     raise SecurityMasterSourceError(
+ 300:                         f"申万一级行业不得设置父级行业: {item.sector_code}"
+ 301:                     )
+ 302:             elif item.sector_code.startswith("SW2:"):
+ 303:                 parent = sector_by_code.get(item.parent_sector_code)
+ 304:                 if not parent or not item.parent_sector_code.startswith("SW1:"):
+ 305:                     raise SecurityMasterSourceError(
+ 306:                         f"申万二级行业父级不存在或层级错误: {item.sector_code} -> {item.parent_sector_code}"
+
+--- lines 298-308 ---
+ 298:                 if item.parent_sector_code:
+ 299:                     raise SecurityMasterSourceError(
+ 300:                         f"申万一级行业不得设置父级行业: {item.sector_code}"
+ 301:                     )
+ 302:             elif item.sector_code.startswith("SW2:"):
+ 303:                 parent = sector_by_code.get(item.parent_sector_code)
+ 304:                 if not parent or not item.parent_sector_code.startswith("SW1:"):
+ 305:                     raise SecurityMasterSourceError(
+ 306:                         f"申万二级行业父级不存在或层级错误: {item.sector_code} -> {item.parent_sector_code}"
+ 307:                     )
+ 308:             elif item.parent_sector_code:
+
+--- lines 299-309 ---
+ 299:                     raise SecurityMasterSourceError(
+ 300:                         f"申万一级行业不得设置父级行业: {item.sector_code}"
+ 301:                     )
+ 302:             elif item.sector_code.startswith("SW2:"):
+ 303:                 parent = sector_by_code.get(item.parent_sector_code)
+ 304:                 if not parent or not item.parent_sector_code.startswith("SW1:"):
+ 305:                     raise SecurityMasterSourceError(
+ 306:                         f"申万二级行业父级不存在或层级错误: {item.sector_code} -> {item.parent_sector_code}"
+ 307:                     )
+ 308:             elif item.parent_sector_code:
+ 309:                 raise SecurityMasterSourceError(
+
+--- lines 300-310 ---
+ 300:                         f"申万一级行业不得设置父级行业: {item.sector_code}"
+ 301:                     )
+ 302:             elif item.sector_code.startswith("SW2:"):
+ 303:                 parent = sector_by_code.get(item.parent_sector_code)
+ 304:                 if not parent or not item.parent_sector_code.startswith("SW1:"):
+ 305:                     raise SecurityMasterSourceError(
+ 306:                         f"申万二级行业父级不存在或层级错误: {item.sector_code} -> {item.parent_sector_code}"
+ 307:                     )
+ 308:             elif item.parent_sector_code:
+ 309:                 raise SecurityMasterSourceError(
+ 310:                     f"非申万行业不能使用申万父级字段: {item.sector_code}"
+
+--- lines 302-312 ---
+ 302:             elif item.sector_code.startswith("SW2:"):
+ 303:                 parent = sector_by_code.get(item.parent_sector_code)
+ 304:                 if not parent or not item.parent_sector_code.startswith("SW1:"):
+ 305:                     raise SecurityMasterSourceError(
+ 306:                         f"申万二级行业父级不存在或层级错误: {item.sector_code} -> {item.parent_sector_code}"
+ 307:                     )
+ 308:             elif item.parent_sector_code:
+ 309:                 raise SecurityMasterSourceError(
+ 310:                     f"非申万行业不能使用申万父级字段: {item.sector_code}"
+ 311:                 )
+ 312:         membership_keys = set()
+
+--- lines 304-314 ---
+ 304:                 if not parent or not item.parent_sector_code.startswith("SW1:"):
+ 305:                     raise SecurityMasterSourceError(
+ 306:                         f"申万二级行业父级不存在或层级错误: {item.sector_code} -> {item.parent_sector_code}"
+ 307:                     )
+ 308:             elif item.parent_sector_code:
+ 309:                 raise SecurityMasterSourceError(
+ 310:                     f"非申万行业不能使用申万父级字段: {item.sector_code}"
+ 311:                 )
+ 312:         membership_keys = set()
+ 313:         for item in snapshot.memberships:
+ 314:             key = (item.security_code, item.sector_code, item.valid_from)
+
+--- lines 306-316 ---
+ 306:                         f"申万二级行业父级不存在或层级错误: {item.sector_code} -> {item.parent_sector_code}"
+ 307:                     )
+ 308:             elif item.parent_sector_code:
+ 309:                 raise SecurityMasterSourceError(
+ 310:                     f"非申万行业不能使用申万父级字段: {item.sector_code}"
+ 311:                 )
+ 312:         membership_keys = set()
+ 313:         for item in snapshot.memberships:
+ 314:             key = (item.security_code, item.sector_code, item.valid_from)
+ 315:             if key in membership_keys:
+ 316:                 raise SecurityMasterSourceError(f"行业成员关系重复: {key}")
+
+--- lines 310-320 ---
+ 310:                     f"非申万行业不能使用申万父级字段: {item.sector_code}"
+ 311:                 )
+ 312:         membership_keys = set()
+ 313:         for item in snapshot.memberships:
+ 314:             key = (item.security_code, item.sector_code, item.valid_from)
+ 315:             if key in membership_keys:
+ 316:                 raise SecurityMasterSourceError(f"行业成员关系重复: {key}")
+ 317:             membership_keys.add(key)
+ 318:             if item.sector_code not in set(sector_codes):
+ 319:                 # Parent sector records are included in the same snapshot.
+ 320:                 raise SecurityMasterSourceError(f"成员关系引用未知行业: {item.sector_code}")
+
+--- lines 314-324 ---
+ 314:             key = (item.security_code, item.sector_code, item.valid_from)
+ 315:             if key in membership_keys:
+ 316:                 raise SecurityMasterSourceError(f"行业成员关系重复: {key}")
+ 317:             membership_keys.add(key)
+ 318:             if item.sector_code not in set(sector_codes):
+ 319:                 # Parent sector records are included in the same snapshot.
+ 320:                 raise SecurityMasterSourceError(f"成员关系引用未知行业: {item.sector_code}")
+ 321:             if not re.fullmatch(r"\d{6}", item.security_code):
+ 322:                 raise SecurityMasterSourceError(f"行业成员证券代码非法: {item.security_code}")
+ 323:             if not 0 <= item.confidence <= 1:
+ 324:                 raise SecurityMasterSourceError("行业成员置信度必须在0到1之间")
+
+--- lines 315-325 ---
+ 315:             if key in membership_keys:
+ 316:                 raise SecurityMasterSourceError(f"行业成员关系重复: {key}")
+ 317:             membership_keys.add(key)
+ 318:             if item.sector_code not in set(sector_codes):
+ 319:                 # Parent sector records are included in the same snapshot.
+ 320:                 raise SecurityMasterSourceError(f"成员关系引用未知行业: {item.sector_code}")
+ 321:             if not re.fullmatch(r"\d{6}", item.security_code):
+ 322:                 raise SecurityMasterSourceError(f"行业成员证券代码非法: {item.security_code}")
+ 323:             if not 0 <= item.confidence <= 1:
+ 324:                 raise SecurityMasterSourceError("行业成员置信度必须在0到1之间")
+ 325:
+
+--- lines 316-326 ---
+ 316:                 raise SecurityMasterSourceError(f"行业成员关系重复: {key}")
+ 317:             membership_keys.add(key)
+ 318:             if item.sector_code not in set(sector_codes):
+ 319:                 # Parent sector records are included in the same snapshot.
+ 320:                 raise SecurityMasterSourceError(f"成员关系引用未知行业: {item.sector_code}")
+ 321:             if not re.fullmatch(r"\d{6}", item.security_code):
+ 322:                 raise SecurityMasterSourceError(f"行业成员证券代码非法: {item.security_code}")
+ 323:             if not 0 <= item.confidence <= 1:
+ 324:                 raise SecurityMasterSourceError("行业成员置信度必须在0到1之间")
+ 325:
+ 326:         with self.storage.connect() as connection:
+
+--- lines 351-361 ---
+ 351:                 )
+ 352:
+ 353:             # Only replace records owned by this provider. Other taxonomies survive.
+ 354:             connection.execute(
+ 355:                 "DELETE FROM sector_membership WHERE source=?", (snapshot.provider,)
+ 356:             )
+ 357:             connection.execute(
+ 358:                 "DELETE FROM sector_master WHERE provider=?", (snapshot.provider,)
+ 359:             )
+ 360:             connection.executemany(
+ 361:                 """INSERT INTO sector_master
+
+--- lines 354-364 ---
+ 354:             connection.execute(
+ 355:                 "DELETE FROM sector_membership WHERE source=?", (snapshot.provider,)
+ 356:             )
+ 357:             connection.execute(
+ 358:                 "DELETE FROM sector_master WHERE provider=?", (snapshot.provider,)
+ 359:             )
+ 360:             connection.executemany(
+ 361:                 """INSERT INTO sector_master
+ 362:                 (sector_code,sector_name,sector_type,parent_sector_code,provider,source_url,source_updated_at)
+ 363:                 VALUES(?,?,?,?,?,?,?)""",
+ 364:                 [(item.sector_code, item.sector_name, item.sector_type, item.parent_sector_code,
+
+--- lines 357-367 ---
+ 357:             connection.execute(
+ 358:                 "DELETE FROM sector_master WHERE provider=?", (snapshot.provider,)
+ 359:             )
+ 360:             connection.executemany(
+ 361:                 """INSERT INTO sector_master
+ 362:                 (sector_code,sector_name,sector_type,parent_sector_code,provider,source_url,source_updated_at)
+ 363:                 VALUES(?,?,?,?,?,?,?)""",
+ 364:                 [(item.sector_code, item.sector_name, item.sector_type, item.parent_sector_code,
+ 365:                   snapshot.provider, item.source_url, item.source_updated_at or snapshot.fetched_at)
+ 366:                  for item in snapshot.sectors],
+ 367:             )
+
+--- lines 358-368 ---
+ 358:                 "DELETE FROM sector_master WHERE provider=?", (snapshot.provider,)
+ 359:             )
+ 360:             connection.executemany(
+ 361:                 """INSERT INTO sector_master
+ 362:                 (sector_code,sector_name,sector_type,parent_sector_code,provider,source_url,source_updated_at)
+ 363:                 VALUES(?,?,?,?,?,?,?)""",
+ 364:                 [(item.sector_code, item.sector_name, item.sector_type, item.parent_sector_code,
+ 365:                   snapshot.provider, item.source_url, item.source_updated_at or snapshot.fetched_at)
+ 366:                  for item in snapshot.sectors],
+ 367:             )
+ 368:             connection.executemany(
+
+--- lines 360-370 ---
+ 360:             connection.executemany(
+ 361:                 """INSERT INTO sector_master
+ 362:                 (sector_code,sector_name,sector_type,parent_sector_code,provider,source_url,source_updated_at)
+ 363:                 VALUES(?,?,?,?,?,?,?)""",
+ 364:                 [(item.sector_code, item.sector_name, item.sector_type, item.parent_sector_code,
+ 365:                   snapshot.provider, item.source_url, item.source_updated_at or snapshot.fetched_at)
+ 366:                  for item in snapshot.sectors],
+ 367:             )
+ 368:             connection.executemany(
+ 369:                 """INSERT INTO sector_membership
+ 370:                 (security_code,sector_code,valid_from,valid_to,source,source_url,confidence)
+
+--- lines 362-372 ---
+ 362:                 (sector_code,sector_name,sector_type,parent_sector_code,provider,source_url,source_updated_at)
+ 363:                 VALUES(?,?,?,?,?,?,?)""",
+ 364:                 [(item.sector_code, item.sector_name, item.sector_type, item.parent_sector_code,
+ 365:                   snapshot.provider, item.source_url, item.source_updated_at or snapshot.fetched_at)
+ 366:                  for item in snapshot.sectors],
+ 367:             )
+ 368:             connection.executemany(
+ 369:                 """INSERT INTO sector_membership
+ 370:                 (security_code,sector_code,valid_from,valid_to,source,source_url,confidence)
+ 371:                 VALUES(?,?,?,'',?,?,?)""",
+ 372:                 [(item.security_code, item.sector_code, item.valid_from, snapshot.provider,
+
+--- lines 365-375 ---
+ 365:                   snapshot.provider, item.source_url, item.source_updated_at or snapshot.fetched_at)
+ 366:                  for item in snapshot.sectors],
+ 367:             )
+ 368:             connection.executemany(
+ 369:                 """INSERT INTO sector_membership
+ 370:                 (security_code,sector_code,valid_from,valid_to,source,source_url,confidence)
+ 371:                 VALUES(?,?,?,'',?,?,?)""",
+ 372:                 [(item.security_code, item.sector_code, item.valid_from, snapshot.provider,
+ 373:                   item.source_url, item.confidence)
+ 374:                  for item in snapshot.memberships if item.security_code in matched],
+ 375:             )
+
+--- lines 366-376 ---
+ 366:                  for item in snapshot.sectors],
+ 367:             )
+ 368:             connection.executemany(
+ 369:                 """INSERT INTO sector_membership
+ 370:                 (security_code,sector_code,valid_from,valid_to,source,source_url,confidence)
+ 371:                 VALUES(?,?,?,'',?,?,?)""",
+ 372:                 [(item.security_code, item.sector_code, item.valid_from, snapshot.provider,
+ 373:                   item.source_url, item.confidence)
+ 374:                  for item in snapshot.memberships if item.security_code in matched],
+ 375:             )
+ 376:
+
+--- lines 368-378 ---
+ 368:             connection.executemany(
+ 369:                 """INSERT INTO sector_membership
+ 370:                 (security_code,sector_code,valid_from,valid_to,source,source_url,confidence)
+ 371:                 VALUES(?,?,?,'',?,?,?)""",
+ 372:                 [(item.security_code, item.sector_code, item.valid_from, snapshot.provider,
+ 373:                   item.source_url, item.confidence)
+ 374:                  for item in snapshot.memberships if item.security_code in matched],
+ 375:             )
+ 376:
+ 377:         return SectorRefreshResult(
+ 378:             provider=snapshot.provider, sector_count=len(snapshot.sectors),
+
+--- lines 373-382 ---
+ 373:                   item.source_url, item.confidence)
+ 374:                  for item in snapshot.memberships if item.security_code in matched],
+ 375:             )
+ 376:
+ 377:         return SectorRefreshResult(
+ 378:             provider=snapshot.provider, sector_count=len(snapshot.sectors),
+ 379:             membership_count=sum(1 for item in snapshot.memberships if item.security_code in matched),
+ 380:             matched_security_count=len(matched), unmatched_security_count=len(unmatched),
+ 381:             excluded_security_count=len(excluded),
+ 382:         )
+
+--- lines 374-382 ---
+ 374:                  for item in snapshot.memberships if item.security_code in matched],
+ 375:             )
+ 376:
+ 377:         return SectorRefreshResult(
+ 378:             provider=snapshot.provider, sector_count=len(snapshot.sectors),
+ 379:             membership_count=sum(1 for item in snapshot.memberships if item.security_code in matched),
+ 380:             matched_security_count=len(matched), unmatched_security_count=len(unmatched),
+ 381:             excluded_security_count=len(excluded),
+ 382:         )
+
+===== 行业更新相关测试文件 =====
+tests\market_data\test_runner.py
+tests\market_data\test_sector_data_provider.py
 
 pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
 $
