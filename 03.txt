@@ -3,529 +3,30 @@ pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-
 $ python - <<'PY'
 from pathlib import Path
 
-def show(file, ranges):
-    p = Path(file)
-    print(f"\n{'=' * 65}\n{file}")
+checks = {
+    "trendradar/market_data/runner.py": [(1, 120), (200, 355)],
+    "trendradar/market_data/sector_data_provider.py": [(1, 150), (150, 265)],
+    "trendradar/market_data/storage.py": [(1740, 1825)],
+    "trendradar/__main__.py": [(1090, 1218), (1218, 1300), (1510, 1585)],
+}
+
+for name, ranges in checks.items():
+    p = Path(name)
     if not p.exists():
-        print("NOT FOUND")
-        return
+        print(f"\n文件不存在: {name}")
+        continue
     lines = p.read_text(encoding="utf-8").splitlines()
     for start, end in ranges:
-        print(f"\n--- lines {start}-{end} ---")
+        print(f"\n===== {name}:{start}-{end} =====")
         for i in range(start - 1, min(end, len(lines))):
-            print(f"{i + 1:5}: {lines[i]}")
+            print(f"{i+1:5}: {lines[i]}")
 
-show("trendradar/__main__.py", [(1270, 1365), (1515, 1745)])
-show("trendradar/market_data/storage.py", [(989, 1107), (1160, 1195)])
-show("trendradar/market_data/runner.py", [(1, 210)])
-show("trendradar/market_data/workflow.py", [(300, 390)])
+print("\n===== 行业 Provider / RSS 原始数据 / 事件转换入口 =====")
+for root_name in ("trendradar/market_data", "trendradar"):
+    root = Path(root_name)
+PY              print(f"{p}:{i+1}: {line.strip()}")plitlines()
 
-print("\n" + "=" * 65)
-print("RSS相关定义和转换函数")
-for p in Path("trendradar").rglob("*.py"):
-    try:
-PY          print()nt(f"{j + 1:5}: {lines[j]}")(lines), i + 12)
-
-=================================================================
-trendradar/__main__.py
-
---- lines 1270-1365 ---
- 1270:
- 1271:         # 如果 RSS 展示未启用，跳过关键词分析，只返回原始条目用于独立展示区
- 1272:         if not rss_display_enabled:
- 1273:             return None, None, raw_rss_items, rss_new_urls
- 1274:
- 1275:         # 2. 获取新增条目（用于统计）
- 1276:         new_items_dict = self.storage_manager.detect_new_rss_items(rss_data)
- 1277:         new_items_list = None
- 1278:         if new_items_dict:
- 1279:             new_items_list = self._convert_rss_items_to_list(new_items_dict, rss_data.id_to_name)
- 1280:             if new_items_list:
- 1281:                 print(f"[RSS] 检测到 {len(new_items_list)} 条新增")
- 1282:                 # 收集原始新增 URLs（未经关键词过滤，用于 AI 模式 is_new 检测）
- 1283:                 rss_new_urls = {item["url"] for item in new_items_list if item.get("url")}
- 1284:
- 1285:         # 3. 根据模式获取统计条目
- 1286:         if self.report_mode == "incremental":
- 1287:             # 增量模式：统计条目就是新增条目
- 1288:             if not new_items_list:
- 1289:                 print("[RSS] 增量模式：没有新增 RSS 条目")
- 1290:                 return None, None, raw_rss_items, rss_new_urls
- 1291:
- 1292:             rss_stats, total = count_rss_frequency(
- 1293:                 rss_items=new_items_list,
- 1294:                 word_groups=word_groups,
- 1295:                 filter_words=filter_words,
- 1296:                 global_filters=global_filters,
- 1297:                 new_items=new_items_list,  # 增量模式所有都是新增
- 1298:                 max_news_per_keyword=max_news_per_keyword,
- 1299:                 sort_by_position_first=sort_by_position_first,
- 1300:                 timezone=timezone,
- 1301:                 rank_threshold=self.rank_threshold,
- 1302:                 quiet=False,
- 1303:             )
- 1304:             if not rss_stats:
- 1305:                 print("[RSS] 增量模式：关键词匹配后没有内容")
- 1306:                 # 即使关键词匹配为空，也返回原始条目用于独立展示区
- 1307:                 return None, None, raw_rss_items, rss_new_urls
- 1308:
- 1309:         elif self.report_mode == "current":
- 1310:             # 当前榜单模式：统计=当前榜单所有条目
- 1311:             # raw_rss_items 已在前面获取
- 1312:             if not raw_rss_items:
- 1313:                 print("[RSS] 当前榜单模式：没有 RSS 数据")
- 1314:                 return None, None, None, rss_new_urls
- 1315:
- 1316:             rss_stats, total = count_rss_frequency(
- 1317:                 rss_items=raw_rss_items,
- 1318:                 word_groups=word_groups,
- 1319:                 filter_words=filter_words,
- 1320:                 global_filters=global_filters,
- 1321:                 new_items=new_items_list,  # 标记新增
- 1322:                 max_news_per_keyword=max_news_per_keyword,
- 1323:                 sort_by_position_first=sort_by_position_first,
- 1324:                 timezone=timezone,
- 1325:                 rank_threshold=self.rank_threshold,
- 1326:                 quiet=False,
- 1327:             )
- 1328:             if not rss_stats:
- 1329:                 print("[RSS] 当前榜单模式：关键词匹配后没有内容")
- 1330:                 # 即使关键词匹配为空，也返回原始条目用于独立展示区
- 1331:                 return None, None, raw_rss_items, rss_new_urls
- 1332:
- 1333:             # 生成新增统计
- 1334:             if new_items_list:
- 1335:                 rss_new_stats, _ = count_rss_frequency(
- 1336:                     rss_items=new_items_list,
- 1337:                     word_groups=word_groups,
- 1338:                     filter_words=filter_words,
- 1339:                     global_filters=global_filters,
- 1340:                     new_items=new_items_list,
- 1341:                     max_news_per_keyword=max_news_per_keyword,
- 1342:                     sort_by_position_first=sort_by_position_first,
- 1343:                     timezone=timezone,
- 1344:                     rank_threshold=self.rank_threshold,
- 1345:                     quiet=True,
- 1346:                 )
- 1347:
- 1348:         else:
- 1349:             # daily 模式：统计=当天所有条目
- 1350:             # raw_rss_items 已在前面获取
- 1351:             if not raw_rss_items:
- 1352:                 print("[RSS] 当日汇总模式：没有 RSS 数据")
- 1353:                 return None, None, None, rss_new_urls
- 1354:
- 1355:             rss_stats, total = count_rss_frequency(
- 1356:                 rss_items=raw_rss_items,
- 1357:                 word_groups=word_groups,
- 1358:                 filter_words=filter_words,
- 1359:                 global_filters=global_filters,
- 1360:                 new_items=new_items_list,  # 标记新增
- 1361:                 max_news_per_keyword=max_news_per_keyword,
- 1362:                 sort_by_position_first=sort_by_position_first,
- 1363:                 timezone=timezone,
- 1364:                 rank_threshold=self.rank_threshold,
- 1365:                 quiet=False,
-
---- lines 1515-1745 ---
- 1515:     def _execute_mode_strategy(
- 1516:         self, mode_strategy: Dict, results: Dict, id_to_name: Dict, failed_ids: List,
- 1517:         rss_items: Optional[List[Dict]] = None,
- 1518:         rss_new_items: Optional[List[Dict]] = None,
- 1519:         raw_rss_items: Optional[List[Dict]] = None,
- 1520:         rss_new_urls: Optional[set] = None,
- 1521:     ) -> Optional[str]:
- 1522:         """执行模式特定逻辑，支持热榜+RSS合并推送
- 1523:
- 1524:         简化后的逻辑：
- 1525:         - 每次运行都生成 HTML 报告（时间戳快照 + latest/{mode}.html + index.html）
- 1526:         - 根据模式发送通知
- 1527:         """
- 1528:         # 调度系统
- 1529:         scheduler = self.ctx.create_scheduler()
- 1530:         schedule = scheduler.resolve()
- 1531:
- 1532:         # 使用 schedule 决定的 report_mode 覆盖全局配置
- 1533:         effective_mode = schedule.report_mode
- 1534:         if effective_mode != self.report_mode:
- 1535:             print(f"[调度] 报告模式覆盖: {self.report_mode} -> {effective_mode}")
- 1536:         self.report_mode = effective_mode
- 1537:
- 1538:         # 重新获取 mode_strategy，确保 report_type 与覆盖后的 report_mode 一致
- 1539:         mode_strategy = self._get_mode_strategy()
- 1540:
- 1541:         # 使用 schedule 决定的 frequency_file 覆盖默认值
- 1542:         self.frequency_file = schedule.frequency_file
- 1543:
- 1544:         # 使用 schedule 决定的筛选策略覆盖默认值
- 1545:         self.filter_method = schedule.filter_method or self.ctx.filter_method
- 1546:
- 1547:         # 使用 schedule 决定的 AI 筛选兴趣文件覆盖默认值
- 1548:         self.interests_file = schedule.interests_file
- 1549:
- 1550:         # 如果调度器说不采集，则直接跳过
- 1551:         if not schedule.collect:
- 1552:             print("[调度] 当前时间段不执行数据采集，跳过分析流水线")
- 1553:             return None
- 1554:         # 获取当前监控平台ID列表
- 1555:         current_platform_ids = self.ctx.platform_ids
- 1556:
- 1557:         new_titles = self.ctx.detect_new_titles(current_platform_ids)
- 1558:         time_info = self.ctx.format_time()
- 1559:         word_groups, filter_words, global_filters = self.ctx.load_frequency_words(self.frequency_file)
- 1560:
- 1561:         html_file = None
- 1562:         stats = []
- 1563:         ai_result = None
- 1564:         title_info = None
- 1565:
- 1566:         # current 模式需要使用完整的历史数据
- 1567:         if self.report_mode == "current":
- 1568:             analysis_data = self._load_analysis_data()
- 1569:             if analysis_data:
- 1570:                 (
- 1571:                     all_results,
- 1572:                     historical_id_to_name,
- 1573:                     historical_title_info,
- 1574:                     historical_new_titles,
- 1575:                     _,
- 1576:                     _,
- 1577:                     _,
- 1578:                 ) = analysis_data
- 1579:
- 1580:                 print(
- 1581:                     f"current模式：使用过滤后的历史数据，包含平台：{list(all_results.keys())}"
- 1582:                 )
- 1583:
- 1584:                 # 使用历史数据准备独立展示区数据（包含完整的 title_info）
- 1585:                 standalone_data = self._prepare_standalone_data(
- 1586:                     all_results, historical_id_to_name, historical_title_info, raw_rss_items
- 1587:                 )
- 1588:
- 1589:                 stats, html_file, ai_result, rss_items = self._run_analysis_pipeline(
- 1590:                     all_results,
- 1591:                     self.report_mode,
- 1592:                     historical_title_info,
- 1593:                     historical_new_titles,
- 1594:                     word_groups,
- 1595:                     filter_words,
- 1596:                     historical_id_to_name,
- 1597:                     failed_ids=failed_ids,
- 1598:                     global_filters=global_filters,
- 1599:                     rss_items=rss_items,
- 1600:                     rss_new_items=rss_new_items,
- 1601:                     standalone_data=standalone_data,
- 1602:                     schedule=schedule,
- 1603:                     rss_new_urls=rss_new_urls,
- 1604:                 )
- 1605:
- 1606:                 combined_id_to_name = {**historical_id_to_name, **id_to_name}
- 1607:                 new_titles = historical_new_titles
- 1608:                 id_to_name = combined_id_to_name
- 1609:                 title_info = historical_title_info
- 1610:                 results = all_results
- 1611:             else:
- 1612:                 print("❌ 严重错误：无法读取刚保存的数据文件")
- 1613:                 raise RuntimeError("数据一致性检查失败：保存后立即读取失败")
- 1614:         elif self.report_mode == "daily":
- 1615:             # daily 模式：使用全天累计数据
- 1616:             analysis_data = self._load_analysis_data()
- 1617:             if analysis_data:
- 1618:                 (
- 1619:                     all_results,
- 1620:                     historical_id_to_name,
- 1621:                     historical_title_info,
- 1622:                     historical_new_titles,
- 1623:                     _,
- 1624:                     _,
- 1625:                     _,
- 1626:                 ) = analysis_data
- 1627:
- 1628:                 # 使用历史数据准备独立展示区数据（包含完整的 title_info）
- 1629:                 standalone_data = self._prepare_standalone_data(
- 1630:                     all_results, historical_id_to_name, historical_title_info, raw_rss_items
- 1631:                 )
- 1632:
- 1633:                 stats, html_file, ai_result, rss_items = self._run_analysis_pipeline(
- 1634:                     all_results,
- 1635:                     self.report_mode,
- 1636:                     historical_title_info,
- 1637:                     historical_new_titles,
- 1638:                     word_groups,
- 1639:                     filter_words,
- 1640:                     historical_id_to_name,
- 1641:                     failed_ids=failed_ids,
- 1642:                     global_filters=global_filters,
- 1643:                     rss_items=rss_items,
- 1644:                     rss_new_items=rss_new_items,
- 1645:                     standalone_data=standalone_data,
- 1646:                     schedule=schedule,
- 1647:                     rss_new_urls=rss_new_urls,
- 1648:                 )
- 1649:
- 1650:                 combined_id_to_name = {**historical_id_to_name, **id_to_name}
- 1651:                 new_titles = historical_new_titles
- 1652:                 id_to_name = combined_id_to_name
- 1653:                 title_info = historical_title_info
- 1654:                 results = all_results
- 1655:             else:
- 1656:                 # 没有历史数据时使用当前数据
- 1657:                 title_info = self._prepare_current_title_info(results, time_info)
- 1658:                 standalone_data = self._prepare_standalone_data(
- 1659:                     results, id_to_name, title_info, raw_rss_items
- 1660:                 )
- 1661:                 stats, html_file, ai_result, rss_items = self._run_analysis_pipeline(
- 1662:                     results,
- 1663:                     self.report_mode,
- 1664:                     title_info,
- 1665:                     new_titles,
- 1666:                     word_groups,
- 1667:                     filter_words,
- 1668:                     id_to_name,
- 1669:                     failed_ids=failed_ids,
- 1670:                     global_filters=global_filters,
- 1671:                     rss_items=rss_items,
- 1672:                     rss_new_items=rss_new_items,
- 1673:                     standalone_data=standalone_data,
- 1674:                     schedule=schedule,
- 1675:                     rss_new_urls=rss_new_urls,
- 1676:                 )
- 1677:         else:
- 1678:             # incremental 模式：只使用当前抓取的数据
- 1679:             title_info = self._prepare_current_title_info(results, time_info)
- 1680:             standalone_data = self._prepare_standalone_data(
- 1681:                 results, id_to_name, title_info, raw_rss_items
- 1682:             )
- 1683:             stats, html_file, ai_result, rss_items = self._run_analysis_pipeline(
- 1684:                 results,
- 1685:                 self.report_mode,
- 1686:                 title_info,
- 1687:                 new_titles,
- 1688:                 word_groups,
- 1689:                 filter_words,
- 1690:                 id_to_name,
- 1691:                 failed_ids=failed_ids,
- 1692:                 global_filters=global_filters,
- 1693:                 rss_items=rss_items,
- 1694:                 rss_new_items=rss_new_items,
- 1695:                 standalone_data=standalone_data,
- 1696:                 schedule=schedule,
- 1697:                 rss_new_urls=rss_new_urls,
- 1698:             )
- 1699:
- 1700:         if html_file:
- 1701:             print(f"HTML报告已生成: {html_file}")
- 1702:             print(f"最新报告已更新: output/html/latest/{self.report_mode}.html")
- 1703:
- 1704:         # 发送通知
- 1705:         if mode_strategy["should_send_notification"]:
- 1706:             standalone_data = self._prepare_standalone_data(
- 1707:                 results, id_to_name, title_info, raw_rss_items
- 1708:             )
- 1709:             self._send_notification_if_needed(
- 1710:                 stats,
- 1711:                 mode_strategy["report_type"],
- 1712:                 self.report_mode,
- 1713:                 failed_ids=failed_ids,
- 1714:                 new_titles=new_titles,
- 1715:                 id_to_name=id_to_name,
- 1716:                 html_file_path=html_file,
- 1717:                 rss_items=rss_items,
- 1718:                 rss_new_items=rss_new_items,
- 1719:                 standalone_data=standalone_data,
- 1720:                 ai_result=ai_result,
- 1721:                 current_results=results,
- 1722:                 schedule=schedule,
- 1723:             )
- 1724:
- 1725:         # 打开浏览器（仅在非容器环境）
- 1726:         if self._should_open_browser() and html_file:
- 1727:             file_url = "file://" + str(Path(html_file).resolve())
- 1728:             print(f"正在打开HTML报告: {file_url}")
- 1729:             webbrowser.open(file_url)
- 1730:         elif self.is_docker_container and html_file:
- 1731:             print(f"HTML报告已生成（Docker环境）: {html_file}")
- 1732:
- 1733:         return html_file
- 1734:
- 1735:     def run(self) -> None:
- 1736:         """执行分析流程"""
- 1737:         try:
- 1738:             self._initialize_and_check_config()
- 1739:
- 1740:             mode_strategy = self._get_mode_strategy()
- 1741:
- 1742:             # 抓取热榜数据
- 1743:             results, id_to_name, failed_ids = self._crawl_data()
- 1744:
- 1745:             # 抓取 RSS 数据（如果启用），返回统计条目、新增条目和原始条目
-
-=================================================================
-trendradar/market_data/storage.py
-
---- lines 989-1107 ---
-  989:     def mark_data_source_success(
-  990:
-  991:         self,
-  992:
-  993:         source_id: str,
-  994:
-  995:         *,
-  996:
-  997:         completed_at: datetime | str | None = None,
-  998:
-  999:     ) -> None:
- 1000:
- 1001:         """Record successful refresh without erasing historical failure time."""
- 1002:
- 1003:         source_id = str(source_id or "").strip()
- 1004:
- 1005:         if not source_id:
- 1006:
- 1007:             raise ValueError("source_id不能为空")
- 1008:
- 1009:
- 1010:
- 1011:         timestamp = self._normalize_data_source_time(completed_at)
- 1012:
- 1013:
- 1014:
- 1015:         with self.connect() as connection:
- 1016:
- 1017:             cursor = connection.execute(
- 1018:
- 1019:                 """
- 1020:
- 1021:                 UPDATE data_sources
- 1022:
- 1023:                 SET last_success_at=?,
- 1024:
- 1025:                     last_error='',
- 1026:
- 1027:                     updated_at=CURRENT_TIMESTAMP
- 1028:
- 1029:                 WHERE source_id=?
- 1030:
- 1031:                 """,
- 1032:
- 1033:                 (timestamp, source_id),
- 1034:
- 1035:             )
- 1036:
- 1037:             if cursor.rowcount != 1:
- 1038:
- 1039:                 raise ValueError(f"数据源不存在: {source_id}")
- 1040:
- 1041:
- 1042:
- 1043:     def mark_data_source_failure(
- 1044:
- 1045:         self,
- 1046:
- 1047:         source_id: str,
- 1048:
- 1049:         error: str,
- 1050:
- 1051:         *,
- 1052:
- 1053:         failed_at: datetime | str | None = None,
- 1054:
- 1055:     ) -> None:
- 1056:
- 1057:         """Record refresh failure while preserving the last successful time."""
- 1058:
- 1059:         source_id = str(source_id or "").strip()
- 1060:
- 1061:         if not source_id:
- 1062:
- 1063:             raise ValueError("source_id不能为空")
- 1064:
- 1065:
- 1066:
- 1067:         error = str(error or "").strip()
- 1068:
- 1069:         if not error:
- 1070:
- 1071:             raise ValueError("失败原因不能为空")
- 1072:
- 1073:
- 1074:
- 1075:         timestamp = self._normalize_data_source_time(failed_at)
- 1076:
- 1077:
- 1078:
- 1079:         with self.connect() as connection:
- 1080:
- 1081:             cursor = connection.execute(
- 1082:
- 1083:                 """
- 1084:
- 1085:                 UPDATE data_sources
- 1086:
- 1087:                 SET last_failure_at=?,
- 1088:
- 1089:                     last_error=?,
- 1090:
- 1091:                     updated_at=CURRENT_TIMESTAMP
- 1092:
- 1093:                 WHERE source_id=?
- 1094:
- 1095:                 """,
- 1096:
- 1097:                 (timestamp, error[:2000], source_id),
- 1098:
- 1099:             )
- 1100:
- 1101:             if cursor.rowcount != 1:
- 1102:
- 1103:                 raise ValueError(f"数据源不存在: {source_id}")
- 1104:
- 1105:
- 1106:
- 1107:     def is_data_source_refresh_due(
-
---- lines 1160-1195 ---
- 1160:
- 1161:         current_time = datetime.fromisoformat(
- 1162:
- 1163:             self._normalize_data_source_time(now)
- 1164:
- 1165:         )
- 1166:
- 1167:         last_success = datetime.fromisoformat(source["last_success_at"])
- 1168:
- 1169:
- 1170:
- 1171:         if last_success.tzinfo is None:
- 1172:
- 1173:             last_success = last_success.replace(
- 1174:
- 1175:                 tzinfo=ZoneInfo("Asia/Shanghai")
- 1176:
- 1177:             )
- 1178:
- 1179:         else:
- 1180:
- 1181:             last_success = last_success.astimezone(
- 1182:
- 1183:                 ZoneInfo("Asia/Shanghai")
- 1184:
- 1185:             )
- 1186:
- 1187:
- 1188:
- 1189:         return current_time >= last_success + timedelta(hours=interval_hours)
- 1190:
- 1191:
- 1192:
- 1193:     def count_securities(self) -> int:
- 1194:
- 1195:         with self.connect() as connection:
-
-=================================================================
-trendradar/market_data/runner.py
-
---- lines 1-210 ---
+===== trendradar/market_data/runner.py:1-120 =====
     1: """Runnable entry point for one complete market-opportunity radar scan.
     2:
     3: Run with:
@@ -646,85 +147,8 @@ trendradar/market_data/runner.py
   118:
   119:
   120: def _refresh_security_master(storage: MarketStorage) -> object:
-  121:     """Refresh security master and always close the locally owned Provider."""
-  122:     provider = EastmoneySecurityMasterProvider()
-  123:     try:
-  124:         return SecurityMasterUpdater(provider, storage).update()
-  125:     finally:
-  126:         _close_resource_safely(provider, "SecurityMasterProvider")
-  127:
-  128:
-  129: def _refresh_listing_status(storage: MarketStorage) -> object:
-  130:     """Refresh listing status and always close the locally owned Updater."""
-  131:     updater = ExchangeListingStatusUpdater(storage)
-  132:     try:
-  133:         return updater.update()
-  134:     finally:
-  135:         _close_resource_safely(updater, "ExchangeListingStatusUpdater")
-  136:
-  137:
-  138: def _refresh_universe_if_due(storage: MarketStorage) -> dict:
-  139:     """Refresh enabled security sources independently when due."""
-  140:     results = {}
-  141:
-  142:     refresh_tasks = (
-  143:         (
-  144:             "security_master",
-  145:             "eastmoney_security_master",
-  146:             lambda: _refresh_security_master(storage),
-  147:         ),
-  148:         (
-  149:             "listing_status",
-  150:             "exchange_listing_status",
-  151:             lambda: _refresh_listing_status(storage),
-  152:         ),
-  153:     )
-  154:
-  155:     for task_name, source_id, refresh in refresh_tasks:
-  156:         try:
-  157:             source = storage.get_data_source(source_id)
-  158:
-  159:             # A registered but disabled source must not be refreshed.
-  160:             # An unregistered source remains eligible for its first refresh.
-  161:             if source is not None and not bool(source.get("enabled", True)):
-  162:                 results[task_name] = {
-  163:                     "status": "skipped",
-  164:                     "reason": "disabled",
-  165:                 }
-  166:                 continue
-  167:
-  168:             if not storage.is_data_source_refresh_due(
-  169:                 source_id,
-  170:                 interval_hours=24,
-  171:             ):
-  172:                 results[task_name] = {
-  173:                     "status": "skipped",
-  174:                     "reason": "not_due",
-  175:                 }
-  176:                 continue
-  177:
-  178:             refresh()
-  179:             results[task_name] = {"status": "success"}
-  180:
-  181:         except DataSourceStatusRecordingError as exc:
-  182:             # 业务数据已经成功写入，只是数据源成功状态记录失败。
-  183:             # 不应将已完成的业务刷新误报为失败。
-  184:             results[task_name] = {
-  185:                 "status": "partial",
-  186:                 "business_data_status": "success",
-  187:                 "status_recording_status": "failed",
-  188:                 "error_type": type(exc).__name__,
-  189:                 "error": str(exc),
-  190:             }
-  191:
-  192:         except Exception as exc:
-  193:             results[task_name] = {
-  194:                 "status": "failed",
-  195:                 "error_type": type(exc).__name__,
-  196:                 "error": str(exc),
-  197:             }
-  198:     return results
-  199:
+
+===== trendradar/market_data/runner.py:200-355 =====
   200:
   201: def _collect_events(limit_per_feed: int) -> list[MarketEvent]:
   202:     events = [
@@ -736,830 +160,437 @@ trendradar/market_data/runner.py
   208:     for event in events:
   209:         unique[event.event_id] = event
   210:     return list(unique.values())
-
-=================================================================
-trendradar/market_data/workflow.py
-
---- lines 300-390 ---
-  300:                 {
-  301:                     "stage": "event_collection",
-  302:                     **error,
-  303:                 }
-  304:                 for error in collection_errors
-  305:             )
-  306:
-  307:         collection_status = (
-  308:             "partial" if collection_errors else "success"
-  309:         )
-  310:         if collection_errors and not events:
-  311:             collection_status = "failed"
-  312:
-  313:         _stage(
-  314:             report,
-  315:             "event_collection",
-  316:             collection_status,
-  317:             started_at=collection_started_at,
-  318:             metrics={
-  319:                 "event_count": len(events),
-  320:                 "source_error_count": len(collection_errors),
-  321:             },
-  322:         )
+  211:
+  212:
+  213:
+  214: def main(argv: list[str] | None = None) -> int:
+  215:     """CLI entrypoint with exclusive market database lifecycle locking."""
+  216:     parser = argparse.ArgumentParser(
+  217:         description="Run one TrendRadar market-opportunity scan"
+  218:     )
+  219:     parser.add_argument(
+  220:         "--db",
+  221:         default="output/market/market.db",
+  222:         help="Market SQLite path",
+  223:     )
+  224:     parser.add_argument(
+  225:         "--report",
+  226:         default="output/market/latest_radar_report.json",
+  227:         help="JSON report output path",
+  228:     )
+  229:     parser.add_argument("--events-limit", type=int, default=30)
+  230:     parser.add_argument("--max-candidates", type=int, default=100)
+  231:     parser.add_argument("--push-limit", type=int, default=10)
+  232:     parser.add_argument(
+  233:         "--refresh-universe",
+  234:         action="store_true",
+  235:         help="Refresh security master, SH/SZ listing snapshots, and Shenwan industries",
+  236:     )
+  237:     parser.add_argument(
+  238:         "--refresh-sectors",
+  239:         action="store_true",
+  240:         help="Refresh Shenwan Level-1/2 industry master and memberships only",
+  241:     )
+  242:
+  243:     args = parser.parse_args(argv)
+  244:
+  245:     lifecycle: MarketDatabaseLifecycle | None = None
+  246:     lifecycle_started = False
+  247:     quote_fetcher: QuoteFetcher | None = None
+  248:
+  249:     try:
+  250:         # All Runner modes share the same database lock as the market workflow.
+  251:         lifecycle = MarketDatabaseLifecycle(
+  252:             args.db,
+  253:             storage_mode="local",
+  254:         )
+  255:
+  256:         start_result = lifecycle.start()
+  257:         lifecycle_started = True
+  258:
+  259:         storage = lifecycle.storage
+  260:         if storage is None:
+  261:             raise RuntimeError(
+  262:                 "Database lifecycle did not provide MarketStorage"
+  263:             )
+  264:
+  265:         refresh_results = None
+  266:
+  267:         if args.refresh_universe or args.refresh_sectors:
+  268:             if args.refresh_universe:
+  269:                 # Explicit refresh remains forced and fails fast.
+  270:                 _refresh_security_master(storage)
+  271:                 _refresh_listing_status(storage)
+  272:
+  273:             sector_result = SectorDataUpdater(
+  274:                 AkShareShenwanProvider(),
+  275:                 storage,
+  276:             ).update()
+  277:
+  278:             if args.refresh_sectors and not args.refresh_universe:
+  279:                 # Sector-only mode does not run the radar scan.
+  280:                 finish_result = lifecycle.finish()
+  281:                 lifecycle_started = False
+  282:
+  283:                 print(json.dumps({
+  284:                     "status": "success",
+  285:                     "provider": sector_result.provider,
+  286:                     "sector_count": sector_result.sector_count,
+  287:                     "membership_count": sector_result.membership_count,
+  288:                     "matched_security_count": sector_result.matched_security_count,
+  289:                     "unmatched_security_count": sector_result.unmatched_security_count,
+  290:                     "excluded_security_count": sector_result.excluded_security_count,
+  291:                     "database": finish_result,
+  292:                 }, ensure_ascii=False, indent=2))
+  293:
+  294:                 return 0
+  295:
+  296:         else:
+  297:             # Normal runs refresh each universe source independently when due.
+  298:             refresh_results = _refresh_universe_if_due(storage)
+  299:
+  300:             print(json.dumps({
+  301:                 "universe_refresh": refresh_results,
+  302:             }, ensure_ascii=False, indent=2))
+  303:
+  304:         # Event collection and radar execution remain inside the lock.
+  305:         events = _collect_events(args.events_limit)
+  306:         quote_fetcher = QuoteFetcher(
+  307:             [EastmoneyBatchQuoteProvider()]
+  308:         )
+  309:
+  310:         report = run_once(
+  311:             db_path=args.db,
+  312:             events=events,
+  313:             quote_fetcher=quote_fetcher,
+  314:             run_type="manual",
+  315:             max_candidates=args.max_candidates,
+  316:             push_limit=args.push_limit,
+  317:             storage=storage,
+  318:         )
+  319:
+  320:         report["generated_at"] = datetime.now(
+  321:             _SHANGHAI_TZ
+  322:         ).isoformat(timespec="seconds")
   323:
-  324:         # Stage 2: persist collected events.
-  325:         persistence_started_at = _now()
-  326:         saved_count = storage.save_events(events)
-  327:
-  328:         _stage(
-  329:             report,
-  330:             "event_persistence",
-  331:             "success",
-  332:             started_at=persistence_started_at,
-  333:             metrics={
-  334:                 "collected_count": len(events),
-  335:                 "saved_count": saved_count,
-  336:             },
-  337:         )
-  338:
-  339:         # Stage 3: optional AI review.
-  340:         review_started_at = _now()
-  341:         repository = EventReviewRepository(storage)
-  342:
-  343:         review_result = _review_events(
-  344:             storage=storage,
-  345:             repository=repository,
-  346:             context=context,
-  347:             events=events,
-  348:         )
-  349:
-  350:         report.metadata["event_review"] = review_result
-  351:
-  352:         _stage(
-  353:             report,
-  354:             "event_review",
-  355:             review_result["status"],
-  356:             started_at=review_started_at,
-  357:             message=review_result.get("message", ""),
-  358:             metrics={
-  359:                 "reviewed": review_result["reviewed"],
-  360:                 "skipped_adjudicated": review_result["skipped_adjudicated"],
-  361:                 "failed": review_result["failed"],
-  362:                 "guard_denied": review_result["guard_denied"],
-  363:             },
-  364:         )
-  365:
-  366:         if review_result["errors"]:
-  367:             report.errors.extend(
-  368:                 {
-  369:                     "stage": "event_review",
-  370:                     **error,
-  371:                 }
-  372:                 for error in review_result["errors"]
-  373:             )
-  374:
-  375:         # Stage 4: load the persisted security universe and scan.
-  376:         security_started_at = _now()
-  377:         securities = {
-  378:             item.code: item
-  379:             for item in storage.load_securities(eligible_only=True)
-  380:         }
-  381:         _stage(
-  382:             report,
-  383:             "security_universe",
-  384:             "success" if securities else "partial",
-  385:             started_at=security_started_at,
-  386:             metrics={"security_count": len(securities)},
-  387:             message=(
-  388:                 "" if securities
-  389:                 else "No persisted securities are available for scanning"
-  390:             ),
+  324:         if refresh_results is not None:
+  325:             report["universe_refresh"] = refresh_results
+  326:
+  327:         # Persist all database changes before releasing exclusive ownership.
+  328:         finish_result = lifecycle.finish()
+  329:         lifecycle_started = False
+  330:
+  331:         report["database"] = {
+  332:             "start": start_result,
+  333:             "finish": finish_result,
+  334:         }
+  335:
+  336:         report_path = Path(args.report)
+  337:
+  338:         try:
+  339:             report_path.parent.mkdir(parents=True, exist_ok=True)
+  340:             report_path.write_text(
+  341:                 json.dumps(report, ensure_ascii=False, indent=2),
+  342:                 encoding="utf-8",
+  343:             )
+  344:         except OSError as exc:
+  345:             print(json.dumps({
+  346:                 "status": "partial",
+  347:                 "database_status": "success",
+  348:                 "report_status": "failed",
+  349:                 "report": str(report_path),
+  350:                 "error_type": type(exc).__name__,
+  351:                 "error": str(exc),
+  352:             }, ensure_ascii=False, indent=2))
+  353:             return 1
+  354:
+  355:         print(json.dumps({
 
-=================================================================
-RSS相关定义和转换函数
-
---- trendradar\context.py ---
-  799:
-  800:                 fresh_rss = []
-  801:                 for n in all_rss:
-  802:                     published_at = n.get("published_at", "")
-  803:                     feed_id = n.get("source_id", "")
-  804:                     max_days = feed_max_age_map.get(feed_id, default_max_age_days)
-  805:                     if freshness_enabled and max_days > 0 and published_at:
-  806:                         if not is_within_days(published_at, max_days, timezone):
-  807:                             freshness_filtered_rss += 1
-  808:                             continue
-  809:                     fresh_rss.append(n)
-  810:
-  811:                 analyzed_rss = storage.get_analyzed_news_ids("rss", interests_file=effective_interests_file)
-  812:                 pending_rss = [n for n in fresh_rss if n["id"] not in analyzed_rss]
-  813:
-
-  802:                     published_at = n.get("published_at", "")
-  803:                     feed_id = n.get("source_id", "")
-  804:                     max_days = feed_max_age_map.get(feed_id, default_max_age_days)
-  805:                     if freshness_enabled and max_days > 0 and published_at:
-  806:                         if not is_within_days(published_at, max_days, timezone):
-  807:                             freshness_filtered_rss += 1
-  808:                             continue
-  809:                     fresh_rss.append(n)
-  810:
-  811:                 analyzed_rss = storage.get_analyzed_news_ids("rss", interests_file=effective_interests_file)
-  812:                 pending_rss = [n for n in fresh_rss if n["id"] not in analyzed_rss]
-  813:
-  814:             # 始终打印总量/已分析/待分析 的详细数据
-  815:             hotlist_total = len(all_news)
-  816:             hotlist_skipped = len(analyzed_hotlist)
-
-  803:                     feed_id = n.get("source_id", "")
-  804:                     max_days = feed_max_age_map.get(feed_id, default_max_age_days)
-  805:                     if freshness_enabled and max_days > 0 and published_at:
-  806:                         if not is_within_days(published_at, max_days, timezone):
-  807:                             freshness_filtered_rss += 1
-  808:                             continue
-  809:                     fresh_rss.append(n)
-  810:
-  811:                 analyzed_rss = storage.get_analyzed_news_ids("rss", interests_file=effective_interests_file)
-  812:                 pending_rss = [n for n in fresh_rss if n["id"] not in analyzed_rss]
-  813:
-  814:             # 始终打印总量/已分析/待分析 的详细数据
-  815:             hotlist_total = len(all_news)
-  816:             hotlist_skipped = len(analyzed_hotlist)
-  817:             hotlist_pending = len(pending_news)
-
-
---- trendradar\__main__.py ---
-  801:                     feed_items_map[feed_id]["items"].append({
-  802:                         "title": item.get("title", ""),
-  803:                         "url": item.get("url", ""),
-  804:                         "published_at": item.get("published_at", ""),
-  805:                         "author": item.get("author", ""),
-  806:                     })
-  807:
-  808:             # 限制条数并添加到结果
-  809:             for feed_id in rss_feed_ids:
-  810:                 if feed_id in feed_items_map:
-  811:                     feed_data = feed_items_map[feed_id]
-  812:                     items = feed_data["items"]
-  813:                     if max_items > 0:
-  814:                         items = items[:max_items]
-  815:                     if items:
-
- 1386:
- 1387:         return rss_stats, rss_new_stats, raw_rss_items, rss_new_urls
- 1388:
- 1389:     def _convert_rss_items_to_list(self, items_dict: Dict, id_to_name: Dict) -> List[Dict]:
- 1390:         """将 RSS 条目字典转换为列表格式，并应用新鲜度过滤（用于推送）"""
- 1391:         rss_items = []
- 1392:         filtered_count = 0
- 1393:         filtered_details = []  # 用于 DEBUG 模式下的详细日志
- 1394:
- 1395:         # 获取新鲜度过滤配置
- 1396:         rss_config = self.ctx.rss_config
- 1397:         freshness_config = rss_config.get("FRESHNESS_FILTER", {})
- 1398:         freshness_enabled = freshness_config.get("ENABLED", True)
- 1399:         default_max_age_days = freshness_config.get("MAX_AGE_DAYS", 3)
- 1400:         timezone = self.ctx.config.get("TIMEZONE", DEFAULT_TIMEZONE)
-
- 1420:             for item in items:
- 1421:                 # 应用新鲜度过滤（仅在启用时）
- 1422:                 if freshness_enabled and max_days > 0:
- 1423:                     if item.published_at and not is_within_days(item.published_at, max_days, timezone):
- 1424:                         filtered_count += 1
- 1425:                         # 记录详细信息用于 DEBUG 模式
- 1426:                         if debug_mode:
- 1427:                             days_old = calculate_days_old(item.published_at, timezone)
- 1428:                             feed_name = id_to_name.get(feed_id, feed_id)
- 1429:                             filtered_details.append({
- 1430:                                 "title": item.title[:50] + "..." if len(item.title) > 50 else item.title,
- 1431:                                 "feed": feed_name,
- 1432:                                 "days_old": days_old,
- 1433:                                 "max_days": max_days,
- 1434:                             })
-
- 1424:                         filtered_count += 1
- 1425:                         # 记录详细信息用于 DEBUG 模式
- 1426:                         if debug_mode:
- 1427:                             days_old = calculate_days_old(item.published_at, timezone)
- 1428:                             feed_name = id_to_name.get(feed_id, feed_id)
- 1429:                             filtered_details.append({
- 1430:                                 "title": item.title[:50] + "..." if len(item.title) > 50 else item.title,
- 1431:                                 "feed": feed_name,
- 1432:                                 "days_old": days_old,
- 1433:                                 "max_days": max_days,
- 1434:                             })
- 1435:                         continue  # 跳过超过指定天数的文章
- 1436:
- 1437:                 rss_items.append({
- 1438:                     "title": item.title,
-
- 1439:                     "feed_id": feed_id,
- 1440:                     "feed_name": id_to_name.get(feed_id, feed_id),
- 1441:                     "url": item.url,
- 1442:                     "published_at": item.published_at,
- 1443:                     "summary": item.summary,
- 1444:                     "author": item.author,
- 1445:                 })
- 1446:
- 1447:         # 输出过滤统计
- 1448:         if filtered_count > 0:
- 1449:             print(f"[RSS] 新鲜度过滤：跳过 {filtered_count} 篇超过指定天数的旧文章（仍保留在数据库中）")
- 1450:             # DEBUG 模式下显示详细信息
- 1451:             if debug_mode and filtered_details:
- 1452:                 print(f"[RSS] 被过滤的文章详情（共 {len(filtered_details)} 篇）：")
- 1453:                 for detail in filtered_details[:10]:  # 最多显示 10 条
-
-
---- trendradar\ai\analyzer.py ---
-  630:                     continue
-  631:
-  632:                 line = f"- {title}"
-  633:                 published_at = item.get("published_at", "")
-  634:                 if published_at:
-  635:                     line += f" | {published_at}"
-  636:
-  637:                 lines.append(line)
-  638:             lines.append("")
-  639:
-  640:         return "\n".join(lines)
-  641:
-  642:     def _parse_response(self, response: str) -> AIAnalysisResult:
-  643:         """解析并严格校验 JSON、业务字段及超短交易作战卡结构。"""
-  644:         result = AIAnalysisResult(raw_response=response or "")
-
-  631:
-  632:                 line = f"- {title}"
-  633:                 published_at = item.get("published_at", "")
-  634:                 if published_at:
-  635:                     line += f" | {published_at}"
-  636:
-  637:                 lines.append(line)
-  638:             lines.append("")
-  639:
-  640:         return "\n".join(lines)
-  641:
-  642:     def _parse_response(self, response: str) -> AIAnalysisResult:
-  643:         """解析并严格校验 JSON、业务字段及超短交易作战卡结构。"""
-  644:         result = AIAnalysisResult(raw_response=response or "")
-  645:
-
-  632:                 line = f"- {title}"
-  633:                 published_at = item.get("published_at", "")
-  634:                 if published_at:
-  635:                     line += f" | {published_at}"
-  636:
-  637:                 lines.append(line)
-  638:             lines.append("")
-  639:
-  640:         return "\n".join(lines)
-  641:
-  642:     def _parse_response(self, response: str) -> AIAnalysisResult:
-  643:         """解析并严格校验 JSON、业务字段及超短交易作战卡结构。"""
-  644:         result = AIAnalysisResult(raw_response=response or "")
-  645:
-  646:         if not isinstance(response, str) or not response.strip():
-
-
---- trendradar\core\analyzer.py ---
-  510:             - feed_id: RSS 源 ID
-  511:             - feed_name: RSS 源名称
-  512:             - url: 文章链接
-  513:             - published_at: 发布时间（ISO 格式）
-  514:         word_groups: 词组配置列表
-  515:         filter_words: 过滤词列表
-  516:         global_filters: 全局过滤词（可选）
-  517:         new_items: 新增条目列表（可选，用于标记 is_new）
-  518:         max_news_per_keyword: 每个关键词最大显示数量
-  519:         sort_by_position_first: 是否优先按配置位置排序
-  520:         timezone: 时区名称（用于时间格式化）
-  521:         quiet: 是否静默模式
-  522:
-  523:     Returns:
-  524:         Tuple[List[Dict], int]: (统计结果列表, 总条目数)
-
-  577:     # 按发布时间排序，最新的排在前面
-  578:     sorted_items = sorted(
-  579:         rss_items,
-  580:         key=lambda x: x.get("published_at", ""),
-  581:         reverse=True
-  582:     )
-  583:     url_to_rank = {item.get("url", ""): idx + 1 for idx, item in enumerate(sorted_items)}
-  584:
-  585:     for item in rss_items:
-  586:         title = item.get("title", "")
-  587:         url = item.get("url", "")
-  588:
-  589:         # 去重
-  590:         if url and url in processed_urls:
-  591:             continue
-
-  631:                 word_stats[group_key]["count"] += 1
-  632:
-  633:                 # 格式化时间显示
-  634:                 published_at = item.get("published_at", "")
-  635:                 time_display = format_iso_time_friendly(published_at, timezone, include_date=True) if published_at else ""
-  636:
-  637:                 # 判断是否为新增
-  638:                 is_new = url in new_urls if url else False
-  639:
-  640:                 # 获取排名（基于发布时间顺序）
-  641:                 rank = url_to_rank.get(url, 99) if url else 99
-  642:
-  643:                 title_data = {
-  644:                     "title": title,
-  645:                     "source_name": item.get("feed_name", item.get("feed_id", "RSS")),
-
-  632:
-  633:                 # 格式化时间显示
-  634:                 published_at = item.get("published_at", "")
-  635:                 time_display = format_iso_time_friendly(published_at, timezone, include_date=True) if published_at else ""
-  636:
-  637:                 # 判断是否为新增
-  638:                 is_new = url in new_urls if url else False
-  639:
-  640:                 # 获取排名（基于发布时间顺序）
-  641:                 rank = url_to_rank.get(url, 99) if url else 99
-  642:
-  643:                 title_data = {
-  644:                     "title": title,
-  645:                     "source_name": item.get("feed_name", item.get("feed_id", "RSS")),
-  646:                     "time_display": time_display,
-
-
---- trendradar\market_data\event_chief_reviewer_agent.py ---
-   95:             "source": item.source,
-   96:             "source_url": item.source_url,
-   97:             "evidence_kind": item.evidence_kind,
-   98:             "published_at": item.published_at,
-   99:             "captured_at": item.captured_at,
-  100:             "excerpt": item.excerpt,
-  101:             "supports_dimensions": list(item.supports_dimensions),
-  102:         }
-  103:         for item in evidence
-  104:     ]
-  105:     review_data = [
-  106:         {
-  107:             "reviewer_role": item.reviewer_role,
-  108:             "recommendation": item.recommendation,
-  109:             "completion_status": item.completion_status,
-
-
---- trendradar\market_data\event_reviewer_agent.py ---
-  132:             "source": item.source,
-  133:             "source_url": item.source_url,
-  134:             "evidence_kind": item.evidence_kind,
-  135:             "published_at": item.published_at,
-  136:             "captured_at": item.captured_at,
-  137:             "excerpt": item.excerpt,
-  138:             "supports_dimensions": list(item.supports_dimensions),
-  139:         }
-  140:         for item in evidence
-  141:     ]
-  142:     return json.dumps(
-  143:         {
-  144:             "event_id": event_id,
-  145:             "event": event_payload,
-  146:             "evidence": evidence_payload,
-
-
---- trendradar\market_data\event_review_input_builder.py ---
-   56:     normalized_id = event_id.strip()
-   57:     with storage.connect() as connection:
-   58:         row = connection.execute(
-   59:             """SELECT event_id,source,title,published_at,event_type,direction,
-   60:                       region,url,summary
-   61:                FROM market_events WHERE event_id=?""",
-   62:             (normalized_id,),
-   63:         ).fetchone()
-   64:     if row is None:
-   65:         raise LookupError(f"market event not found: {normalized_id}")
-   66:     event = MarketEvent(
-   67:         event_id=row["event_id"], source=row["source"], title=row["title"],
-   68:         published_at=row["published_at"], event_type=row["event_type"],
-   69:         direction=row["direction"], region=row["region"], url=row["url"],
-   70:         summary=row["summary"],
-
-   65:         raise LookupError(f"market event not found: {normalized_id}")
-   66:     event = MarketEvent(
-   67:         event_id=row["event_id"], source=row["source"], title=row["title"],
-   68:         published_at=row["published_at"], event_type=row["event_type"],
-   69:         direction=row["direction"], region=row["region"], url=row["url"],
-   70:         summary=row["summary"],
-   71:     )
-   72:
-   73:     source_assessment = assess_event_source(event.source)
-   74:     classification = classify_market_event(event)
-   75:     if source_assessment.is_primary_source:
-   76:         event_evidence_kind = "primary"
-   77:     elif source_assessment.assessment_status == "registered":
-   78:         event_evidence_kind = "secondary"
-   79:     else:
-
-   92:             source_url=event.url,
-   93:             excerpt=source_excerpt,
-   94:             evidence_kind=event_evidence_kind,
-   95:             published_at=event.published_at,
-   96:             captured_at="",
-   97:             supports_dimensions=(),
-   98:         )
-   99:     ]
-  100:
-  101:     mappings = storage.load_event_mapping_evidence(
-  102:         event_id=normalized_id,
-  103:         min_confidence=0.0,
-  104:         limit=max(1, max_mapping_evidence),
-  105:     ) if max_mapping_evidence else []
-  106:     for item in mappings:
-
-  130:                     separators=(",", ":"),
-  131:                 )[:max_excerpt_chars],
-  132:                 evidence_kind="context",
-  133:                 published_at="",
-  134:                 captured_at="",
-  135:                 supports_dimensions=(),
-  136:             )
-  137:         )
-  138:
-  139:     event_payload = {
-  140:         "event_id": event.event_id,
-  141:         "source": event.source,
-  142:         "source_url": event.url,
-  143:         "title": event.title,
-  144:         "summary": event.summary,
-
-  142:         "source_url": event.url,
-  143:         "title": event.title,
-  144:         "summary": event.summary,
-  145:         "published_at": event.published_at,
-  146:         "event_type": event.event_type,
-  147:         "stored_direction": event.direction,
-  148:         "region": event.region,
-  149:         "source_assessment": {
-  150:             "source_class": source_assessment.source_class,
-  151:             "source_role": source_assessment.source_role,
-  152:             "assessment_status": source_assessment.assessment_status,
-  153:             "is_primary_source": source_assessment.is_primary_source,
-  154:             "rationale": source_assessment.rationale,
-  155:         },
-  156:         "classification": {
-
-  161:             "candidate_categories": list(classification.candidate_categories),
-  162:         },
-  163:         "input_warnings": [
-  164:             "published_at仅表示文章发布时间，不代表事件发生时间。",
-  165:             "未提供独立的事件发生时间；不得据此计算surprise事前基准。",
-  166:             "证券映射记录仅作为上下文，不代表已验证的因果传导。",
-  167:         ],
-  168:     }
-  169:     return EventReviewInput(
-  170:         event_id=normalized_id,
-  171:         event_payload=event_payload,
-  172:         evidence=tuple(evidence_items),
-  173:     )
-
-
---- trendradar\market_data\event_review_models.py ---
-   73:     source_url: str
-   74:     excerpt: str
-   75:     evidence_kind: str
-   76:     published_at: str = ""
-   77:     captured_at: str = ""
-   78:     supports_dimensions: tuple[str, ...] = ()
-   79:
-   80:     def __post_init__(self):
-   81:         for field in ("evidence_id", "event_id", "source", "excerpt", "evidence_kind"):
-   82:             object.__setattr__(self, field, _required_text(getattr(self, field), field))
-   83:         if self.evidence_kind not in EVIDENCE_KINDS:
-   84:             raise ValueError(f"evidence_kind must be one of {sorted(EVIDENCE_KINDS)}")
-   85:         if not isinstance(self.source_url, str):
-   86:             raise TypeError("source_url must be a string")
-   87:         if not isinstance(self.supports_dimensions, tuple):
-
-
---- trendradar\market_data\event_review_repository.py ---
-  157:             connection.executemany(
-  158:                 """INSERT INTO event_review_evidence (
-  159:                     review_run_id,evidence_id,event_id,source,source_url,excerpt,
-  160:                     evidence_kind,published_at,captured_at,supports_dimensions_json
-  161:                 ) VALUES (?,?,?,?,?,?,?,?,?,?)""",
-  162:                 [
-  163:                     (
-  164:                         run_id, item.evidence_id, item.event_id, item.source,
-  165:                         item.source_url, item.excerpt, item.evidence_kind,
-  166:                         item.published_at, item.captured_at,
-  167:                         _json(list(item.supports_dimensions)),
-  168:                     )
-  169:                     for item in board.evidence
-  170:                 ],
-  171:             )
-
-  163:                     (
-  164:                         run_id, item.evidence_id, item.event_id, item.source,
-  165:                         item.source_url, item.excerpt, item.evidence_kind,
-  166:                         item.published_at, item.captured_at,
-  167:                         _json(list(item.supports_dimensions)),
-  168:                     )
-  169:                     for item in board.evidence
-  170:                 ],
-  171:             )
-  172:
-  173:             connection.executemany(
-  174:                 """INSERT INTO event_reviewer_assessments (
-  175:                     review_run_id,reviewer_role,event_id,recommendation,
-  176:                     completion_status,dimension_scores_json,dimension_rationales_json,
-  177:                     evidence_ids_json,confidence,summary,concerns_json,
-
-  341:                 return None
-  342:             evidence_rows = connection.execute(
-  343:                 """SELECT * FROM event_review_evidence WHERE review_run_id=?
-  344:                    ORDER BY published_at,evidence_id""", (run_id,)
-  345:             ).fetchall()
-  346:             assessment_rows = connection.execute(
-  347:                 """SELECT * FROM event_reviewer_assessments WHERE review_run_id=?
-  348:                    ORDER BY reviewer_role""", (run_id,)
-  349:             ).fetchall()
-  350:             adjudication_row = connection.execute(
-  351:                 "SELECT * FROM event_review_adjudications WHERE review_run_id=?",
-  352:                 (run_id,),
-  353:             ).fetchone()
-  354:             quality_row = connection.execute(
-  355:                 "SELECT * FROM event_review_quality_results WHERE review_run_id=?",
-
-
---- trendradar\market_data\event_review_temporal.py ---
-   29: def is_pre_event_baseline(evidence, event_payload: dict) -> bool:
-   30:     """True only when publication is timezone-aware and strictly before event time."""
-   31:     occurred = event_timestamp(event_payload)
-   32:     published = parse_aware_datetime(evidence.published_at)
-   33:     if occurred is None or published is None:
-   34:         return False
-   35:     return published < occurred
-
-
---- trendradar\market_data\lifecycle_candidate_builder.py ---
-   50:     parsed: ParsedLifecycleEvidence,
-   51:     *,
-   52:     source_title: str,
-   53:     source_published_at: str = "",
-   54:     retrieved_at: str | None = None,
-   55:     relationship_hints: Iterable[dict] = (),
-   56:     announcement_metadata: dict | None = None,
-   57:     source_text: str | None = None,
-   58: ) -> list[dict]:
-   59:     """Build pending review rows; relationship direction must be supplied explicitly.
-   60:
-   61:     The parser deliberately does not infer successor direction from code order.
-   62:     Optional relationship_hints are therefore caller-supplied evidence proposals,
-   63:     never inferred from the sorted security-code list.
-   64:     """
-
-  176:             "source_name": source.name,
-  177:             "source_title": source_title.strip(),
-  178:             "source_url": document.final_url,
-  179:             "source_published_at": source_published_at,
-  180:             "retrieved_at": retrieved,
-  181:             "content_sha256": document.content_sha256,
-  182:             "evidence_excerpt": context[:1200] or decoded_text[:1200],
-  183:             "payload_json": payload,
-  184:             "evidence_grade": "official",
-  185:         })
-  186:
-  187:     # 解析器尚未建立事件与日期之间的句法依存关系；仅在事件和日期都唯一时关联，
-  188:     # 否则把日期证据保留在 payload 中，不冒险把公告日/最后交易日错配到事件。
-  189:     associated_date = (
-  190:         parsed.date_evidence[0]
-
-
---- trendradar\market_data\lifecycle_trading_status_adapter.py ---
-  169:                 continue
-  170:
-  171:             published = _aware_datetime(
-  172:                 candidate.get("source_published_at")
-  173:             )
-  174:             retrieved = _aware_datetime(candidate.get("retrieved_at"))
-  175:
-  176:             if published is None or retrieved is None:
-  177:                 continue
-  178:             if published > evaluated or retrieved > evaluated:
-  179:                 continue
-  180:
-  181:             payload_raw = candidate.get("payload_json")
-  182:             try:
-  183:                 payload = json.loads(payload_raw)
-
-  248:                     effective_from=effective_from,
-  249:                     effective_until=effective_until,
-  250:                     event_status="active",
-  251:                     source_published_at=candidate["source_published_at"],
-  252:                     retrieved_at=candidate["retrieved_at"],
-  253:                     raw_payload=raw_payload,
-  254:                 )
-  255:             )
-  256:
-  257:         return results
-
-
---- trendradar\market_data\macro_event_fetcher.py ---
-   30:                 event_id=event.event_id,
-   31:                 source=event.source,
-   32:                 title=event.title,
-   33:                 published_at=event.published_at,
-   34:                 event_type="macro_policy",
-   35:                 direction="neutral",
-   36:                 region="US",
-   37:                 url=event.url,
-   38:                 summary=event.summary,
-   39:             )
-   40:             for event in self._fetcher.fetch(limit_per_feed=limit_per_feed)
-   41:         ]
-
-
---- trendradar\market_data\models.py ---
-   10:     event_id: str
-   11:     source: str
-   12:     title: str
-   13:     published_at: str
-   14:     event_type: str = "unknown"
-   15:     direction: str = "neutral"
-   16:     region: str = "US"
-   17:     url: str = ""
-   18:     summary: str = ""
+===== trendradar/market_data/sector_data_provider.py:1-150 =====
+    1: """Shenwan industry master and membership ingestion via optional AkShare.
+    2:
+    3: The provider intentionally uses Level-1 and Level-2 industry constituents. This
+    4: keeps refresh volume bounded while giving the radar useful, hierarchical
+    5: industry coverage. Concept/theme boards are not mixed into this taxonomy.
+    6: """
+    7: from __future__ import annotations
+    8:
+    9: from dataclasses import dataclass
+   10: from datetime import datetime, timezone
+   11: import re
+   12: import time
+   13: from typing import Protocol
+   14:
+   15: from trendradar.market_data.security_master import normalize_security_code
+   16: from trendradar.market_data.security_master_provider import SecurityMasterSourceError
+   17:
+   18: SW_SOURCE_URL = "https://akshare.akfamily.xyz/data/index/index.html"
    19:
    20:
    21: @dataclass(frozen=True)
-   22: class Security:
-   23:     code: str
-   24:     name: str
+   22: class SectorRecord:
+   23:     sector_code: str
+   24:     sector_name: str
+   25:     sector_type: str = "industry"
+   26:     parent_sector_code: str = ""
+   27:     provider: str = "akshare_sw"
+   28:     source_url: str = SW_SOURCE_URL
+   29:     source_updated_at: str = ""
+   30:
+   31:
+   32: @dataclass(frozen=True)
+   33: class SectorMembershipRecord:
+   34:     security_code: str
+   35:     sector_code: str
+   36:     valid_from: str = ""
+   37:     valid_to: str = ""
+   38:     source: str = "akshare_sw"
+   39:     source_url: str = SW_SOURCE_URL
+   40:     confidence: float = 1.0
+   41:
+   42:
+   43: @dataclass(frozen=True)
+   44: class SectorSnapshot:
+   45:     provider: str
+   46:     fetched_at: str
+   47:     sectors: tuple[SectorRecord, ...]
+   48:     memberships: tuple[SectorMembershipRecord, ...]
+   49:
+   50:
+   51: class SectorDataProvider(Protocol):
+   52:     def fetch_snapshot(self) -> SectorSnapshot: ...
+   53:
+   54:
+   55: def _text(value: object) -> str:
+   56:     if value is None:
+   57:         return ""
+   58:     # pandas NaN must not become the literal string "nan".
+   59:     raw = str(value).strip()
+   60:     return "" if raw.lower() in {"nan", "none", "nat"} else raw
+   61:
+   62:
+   63: def _industry_code(value: object) -> str:
+   64:     raw = _text(value)
+   65:     match = re.search(r"(\d{6})", raw)
+   66:     if not match:
+   67:         raise ValueError(f"申万行业代码不合法: {value!r}")
+   68:     return match.group(1)
+   69:
+   70:
+   71: def _industry_frame_rows(frame: object, *, code_column: str, name_column: str) -> list[dict]:
+   72:     if frame is None or not hasattr(frame, "iterrows") or not hasattr(frame, "columns"):
+   73:         raise SecurityMasterSourceError("AkShare行业分类响应不是DataFrame")
+   74:     columns = set(str(column) for column in frame.columns)
+   75:     if not {code_column, name_column}.issubset(columns):
+   76:         raise SecurityMasterSourceError(
+   77:             f"AkShare行业分类字段变化，缺少: {sorted({code_column, name_column} - columns)}"
+   78:         )
+   79:     rows = []
+   80:     for _, row in frame.iterrows():
+   81:         code = _industry_code(row[code_column])
+   82:         name = _text(row[name_column])
+   83:         if not name:
+   84:             raise SecurityMasterSourceError(f"申万行业名称为空: {code}")
+   85:         rows.append({"code": code, "name": name, "raw": row})
+   86:     if not rows:
+   87:         raise SecurityMasterSourceError("AkShare返回空行业分类")
+   88:     if len({item["code"] for item in rows}) != len(rows):
+   89:         raise SecurityMasterSourceError("申万行业分类包含重复行业代码")
+   90:     return rows
+   91:
+   92:
+   93: def _normalize_membership_date(value: object) -> str:
+   94:     raw = _text(value)
+   95:     if not raw:
+   96:         return ""
+   97:     iso_match = re.match(r"^(\d{4})[-/.](\d{2})[-/.](\d{2})", raw)
+   98:     if iso_match:
+   99:         return "-".join(iso_match.groups())
+  100:     digits = re.sub(r"[^0-9]", "", raw)
+  101:     if len(digits) == 8:
+  102:         return f"{digits[:4]}-{digits[4:6]}-{digits[6:]}"
+  103:     # Do not invent a date if upstream changes its format.
+  104:     raise SecurityMasterSourceError(f"申万成分股纳入日期格式异常: {raw!r}")
+  105:
+  106:
+  107: class AkShareShenwanProvider:
+  108:     """Fetch SW Level-1/2 taxonomy and constituent memberships.
+  109:
+  110:     AkShare is an optional dependency. Importing it lazily keeps the core radar
+  111:     and its offline tests usable without installing the large data package.
+  112:     """
+  113:
+  114:     source_name = "akshare_sw"
+  115:     source_url = SW_SOURCE_URL
+  116:
+  117:     def __init__(self, *, pause_seconds: float = 0.15, minimum_sectors: int = 20,
+  118:                  minimum_memberships: int = 1000, minimum_unique_securities: int = 500):
+  119:         if pause_seconds < 0:
+  120:             raise ValueError("pause_seconds不能小于0")
+  121:         self.pause_seconds = pause_seconds
+  122:         self.minimum_sectors = minimum_sectors
+  123:         self.minimum_memberships = minimum_memberships
+  124:         self.minimum_unique_securities = minimum_unique_securities
+  125:
+  126:     def fetch_snapshot(self) -> SectorSnapshot:
+  127:         try:
+  128:             import akshare as ak
+  129:         except ImportError as exc:
+  130:             raise SecurityMasterSourceError(
+  131:                 "缺少可选依赖AkShare，请执行: python -m pip install '.[market-data]'"
+  132:             ) from exc
+  133:
+  134:         fetched_at = datetime.now(timezone.utc).isoformat()
+  135:         try:
+  136:             # AkShare renamed these interfaces in 1.20.45. Prefer new names,
+  137:             # retaining compatibility with older supported releases.
+  138:             first_info = getattr(ak, "index_first_info_sw", None) or getattr(
+  139:                 ak, "sw_index_first_info", None
+  140:             )
+  141:             second_info = getattr(ak, "index_second_info_sw", None) or getattr(
+  142:                 ak, "sw_index_second_info", None
+  143:             )
+  144:             if first_info is None or second_info is None:
+  145:                 raise SecurityMasterSourceError("当前AkShare缺少申万行业分类接口")
+  146:             first = _industry_frame_rows(
+  147:                 first_info(), code_column="行业代码", name_column="行业名称"
+  148:             )
+  149:             second_frame = second_info()
+  150:             second = _industry_frame_rows(
 
+===== trendradar/market_data/sector_data_provider.py:150-265 =====
+  150:             second = _industry_frame_rows(
+  151:                 second_frame, code_column="行业代码", name_column="行业名称"
+  152:             )
+  153:         except SecurityMasterSourceError:
+  154:             raise
+  155:         except Exception as exc:
+  156:             raise SecurityMasterSourceError(f"申万行业分类获取失败: {exc}") from exc
+  157:
+  158:         sectors: dict[str, SectorRecord] = {}
+  159:         memberships: dict[tuple[str, str, str], SectorMembershipRecord] = {}
+  160:         first_by_name = {item["name"]: item["code"] for item in first}
+  161:         if len(first_by_name) != len(first):
+  162:             raise SecurityMasterSourceError("申万一级行业名称重复，无法唯一解析二 级行业父级")
+  163:         for level, rows in ((1, first), (2, second)):
+  164:             for item in rows:
+  165:                 key = f"SW{level}:{item['code']}"
+  166:                 parent_code = ""
+  167:                 if level == 2:
+  168:                     parent_name = _text(item["raw"].get("上级行业", ""))
+  169:                     parent_code = first_by_name.get(parent_name, "")
+  170:                     if not parent_code:
+  171:                         raise SecurityMasterSourceError(
+  172:                             f"申万二级行业无法匹配一级行业: {item['name']}/{parent_name}"
+  173:                         )
+  174:                     parent_code = f"SW1:{parent_code}"
+  175:                 item["parent_sector_code"] = parent_code
+  176:                 sectors[key] = SectorRecord(
+  177:                     sector_code=key, sector_name=item["name"],
+  178:                     parent_sector_code=parent_code,
+  179:                     source_updated_at=fetched_at,
+  180:                 )
+  181:
+  182:         # AkShare 1.20.45+ uses index_component_sw and Chinese column names.
+  183:         # Older versions exposed sw_index_cons with English column names.
+  184:         component_api = getattr(ak, "index_component_sw", None) or getattr(
+  185:             ak, "sw_index_cons", None
+  186:         )
+  187:         if component_api is None:
+  188:             raise SecurityMasterSourceError("当前AkShare缺少申万行业成分接口")
+  189:         for level, rows in ((1, first), (2, second)):
+  190:             for industry in rows:
+  191:                 symbol = industry["code"]
+  192:                 try:
+  193:                     frame = component_api(symbol=symbol)
+  194:                 except Exception as exc:
+  195:                     raise SecurityMasterSourceError(
+  196:                         f"申万{level}级行业成分获取失败({symbol}): {exc}"
+  197:                     ) from exc
+  198:                 columns = set(str(column) for column in frame.columns) if (
+  199:                     frame is not None and hasattr(frame, "columns")
+  200:                 ) else set()
+  201:                 if {"证券代码", "计入日期"}.issubset(columns):
+  202:                     code_column, date_column = "证券代码", "计入日期"
+  203:                 elif {"stock_code", "start_date"}.issubset(columns):
+  204:                     code_column, date_column = "stock_code", "start_date"
+  205:                 else:
+  206:                     raise SecurityMasterSourceError(
+  207:                         f"申万行业成分字段变化({symbol})，"
+  208:                         f"现有字段={sorted(columns)}，需要证券代码/计入日期"
+  209:                     )
+  210:                 sector_codes = [f"SW{level}:{symbol}"]
+  211:                 if industry.get("parent_sector_code"):
+  212:                     sector_codes.append(industry["parent_sector_code"])
+  213:                 for _, row in frame.iterrows():
+  214:                     try:
+  215:                         code = normalize_security_code(_text(row[code_column]))
+  216:                     except ValueError as exc:
+  217:                         raise SecurityMasterSourceError(
+  218:                             f"申万成分股证券代码非法({symbol}): {exc}"
+  219:                         ) from exc
+  220:                     start_date = _normalize_membership_date(row.get(date_column, ""))
+  221:                     for sector_code in sector_codes:
+  222:                         key = (code, sector_code, start_date)
+  223:                         memberships[key] = SectorMembershipRecord(
+  224:                             security_code=code, sector_code=sector_code,
+  225:                             valid_from=start_date,
+  226:                         )
+  227:                 if self.pause_seconds:
+  228:                     time.sleep(self.pause_seconds)
+  229:
+  230:         if len(sectors) < self.minimum_sectors:
+  231:             raise SecurityMasterSourceError(
+  232:                 f"申万行业数量异常: {len(sectors)} < {self.minimum_sectors}"
+  233:             )
+  234:         unique_members = {item.security_code for item in memberships.values()}
+  235:         if len(memberships) < self.minimum_memberships or len(unique_members) < self.minimum_unique_securities:
+  236:             raise SecurityMasterSourceError(
+  237:                 "申万行业成分覆盖异常: "
+  238:                 f"memberships={len(memberships)}, securities={len(unique_members)}"
+  239:             )
+  240:         return SectorSnapshot(
+  241:             provider=self.source_name, fetched_at=fetched_at,
+  242:             sectors=tuple(sectors.values()), memberships=tuple(memberships.values()),
+  243:         )
+  244:
+  245:
+  246: @dataclass(frozen=True)
+  247: class SectorRefreshResult:
+  248:     provider: str
+  249:     sector_count: int
+  250:     membership_count: int
+  251:     matched_security_count: int
+  252:     unmatched_security_count: int
+  253:     excluded_security_count: int = 0
+  254:
+  255:
+  256: def _is_strategy_excluded_security(code: str) -> bool:
+  257:     """Return whether a six-digit code belongs to an excluded STAR/BJ board.
+  258:
+  259:     STAR Market: 688xxx/689xxx; Beijing Stock Exchange: 4xxxxx/8xxxxx/9xxxxx.
+  260:     This is a candidate-scope filter only; it does not remove securities from
+  261:     the upstream snapshot or weaken validation for other unmatched codes.
+  262:     """
+  263:     return code.startswith(("688", "689", "4", "8", "9"))
+  264:
+  265:
 
---- trendradar\market_data\neeq_lifecycle_event_aggregator.py ---
-   95:         evidence = []
-   96:         observed_dates = set()
-   97:         for row in sorted(rows, key=lambda item: (
-   98:             str(item.get("source_published_at") or ""),
-   99:             str(item.get("source_url") or ""),
-  100:             str(item.get("candidate_id") or ""),
-  101:         )):
-  102:             payload = _payload(row)
-  103:             for item in _date_evidence(payload, row):
-  104:                 value = str(item.get("value") or item.get("date") or "").strip()
-  105:                 date_type = str(item.get("date_type") or "unspecified").strip()
-  106:                 if value:
-  107:                     observed_dates.add((date_type, value))
-  108:             evidence.append({
-  109:                 "candidate_id": str(row.get("candidate_id") or ""),
-
-  109:                 "candidate_id": str(row.get("candidate_id") or ""),
-  110:                 "source_title": str(row.get("source_title") or ""),
-  111:                 "source_url": str(row.get("source_url") or ""),
-  112:                 "source_published_at": str(row.get("source_published_at") or ""),
-  113:                 "review_status": str(row.get("review_status") or "pending"),
-  114:                 "notice_classification": payload.get("notice_classification") or row.get("notice_classification", {}),
-  115:             })
-  116:         output.append({
-  117:             "event_group_id": group_id,
-  118:             "exchange": "NEEQ",
-  119:             "issuer_code": issuer_code,
-  120:             "issuer_names": sorted(identity_names),
-  121:             "event_type": event_type,
-  122:             "decision_date_anchor": decision_date,
-  123:             "evidence_count": len(evidence),
-
-  147:                 "candidate_id": str(row.get("candidate_id") or ""),
-  148:                 "source_title": str(row.get("source_title") or ""),
-  149:                 "source_url": str(row.get("source_url") or ""),
-  150:                 "source_published_at": str(row.get("source_published_at") or ""),
-  151:                 "review_status": str(row.get("review_status") or "pending"),
-  152:                 "notice_classification": payload.get("notice_classification") or row.get("notice_classification", {}),
-  153:             }],
-  154:             "date_evidence": [],
-  155:             "review_status": "pending",
-  156:             "confirmed_legal_fact": False,
-  157:             "formal_lifecycle_write_allowed": False,
-  158:             "grouping_status": "insufficient_identity_or_decision_date",
-  159:         })
-  160:     return output
-
-
---- trendradar\market_data\neeq_lifecycle_pipeline.py ---
-   92:                 document,
-   93:                 parsed,
-   94:                 source_title=title,
-   95:                 source_published_at=publish_date,
-   96:                 retrieved_at=collected_at,
-   97:                 source_text=text,
-   98:                 announcement_metadata={
-   99:                     "record": record,
-  100:                     "source_url": probe_result["metadata_source_url"],
-  101:                     "response_sha256": response_hash,
-  102:                     "retrieved_at": collected_at,
-  103:                 },
-  104:             )
-  105:             # Title classification is a review hint only, never a confirmed legal fact.
-  106:             for lifecycle_row in lifecycle_rows:
-
-
---- trendradar\market_data\neeq_lifecycle_review.py ---
-   76:                 "date_status": row["date_status"],
-   77:                 "source_title": row["source_title"],
-   78:                 "source_url": row["source_url"],
-   79:                 "source_published_at": row["source_published_at"],
-   80:                 "evidence_excerpt": row["evidence_excerpt"],
-   81:                 "evidence_grade": row["evidence_grade"],
-   82:                 "review_status": row["review_status"],
-   83:                 "reviewer": row["reviewer"],
-   84:                 "reviewed_at": row["reviewed_at"],
-   85:                 "review_notes": row["review_notes"],
-   86:                 "issuer_identity_hint": payload.get("issuer_identity_hint", {}),
-   87:                 "date_evidence": (
-   88:                     payload.get("result_date_evidence")
-   89:                     or (payload.get("parsed_evidence") or {}).get("date_evidence", [])
-   90:                 ),
-
-
---- trendradar\market_data\neeq_termination_result_pipeline.py ---
-  153:                 "source_name": "全国中小企业股份转让系统",
-  154:                 "source_title": "强制终止挂牌结果记录及批量终止挂牌决定公告",
-  155:                 "source_url": notice_url,
-  156:                 "source_published_at": roster["decision_date"],
-  157:                 "retrieved_at": collected_at,
-  158:                 "content_sha256": evidence_hash,
-  159:                 "evidence_excerpt": match.get("notice_name_context", "")[:1200] or text[:1200],
-  160:                 "payload_json": payload, "evidence_grade": "official",
-  161:             }
-  162:             storage.save_lifecycle_evidence_candidates([candidate])
-  163:             result["processed_count"] += 1
-  164:             result["candidate_count"] += 1
-  165:             result["items"].append({
-  166:                 "company_code": code, "company_name": name,
-  167:                 "delisting_date": date_value, "document_sha256": document.content_sha256,
-
-
---- trendradar\market_data\opportunity_data_provider.py ---
-  187:             }))
-  188:
-  189:         events = tuple(self.storage.load_market_events(
-  190:             start_published_at=start_text,
-  191:             end_published_at=end_text,
-  192:             regions=region_values,
-  193:             limit=event_limit,
-  194:         ))
-  195:         event_ids = tuple(event.event_id for event in events)
-  196:         evidence_rows = (
-  197:             self.storage.load_event_mapping_evidence(
-  198:                 event_ids=event_ids,
-  199:                 limit=evidence_limit,
-  200:             )
-  201:             if event_ids else []
-
-  188:
-  189:         events = tuple(self.storage.load_market_events(
-  190:             start_published_at=start_text,
-  191:             end_published_at=end_text,
-  192:             regions=region_values,
-  193:             limit=event_limit,
-  194:         ))
-  195:         event_ids = tuple(event.event_id for event in events)
-  196:         evidence_rows = (
-  197:             self.storage.load_event_mapping_evidence(
-  198:                 event_ids=event_ids,
-  199:                 limit=evidence_limit,
-  200:             )
-  201:             if event_ids else []
-  202:         )
-
-
---- trendradar\market_data\opportunity_event_aggregator.py ---
-   46:
-   47:
-   48: def _event_age_hours(event: MarketEvent, as_of: datetime) -> float | None:
-   49:     published = _parse_aware_datetime(event.published_at)
-   50:     if published is None:
-   51:         return None
-   52:     age = (as_of - published.astimezone(as_of.tzinfo)).total_seconds() / 3600.0
-   53:     if age < 0:
-   54:         return None
-   55:     return round(age, 4)
-   56:
-   57:
-   58: def _verified_direction(rows: Iterable[object]) -> str:
-   59:     directions = {
-   60:         str(row.direction).strip().lower()
-
-
---- trendradar\market_data\sec_edgar_fetcher.py ---
-  136:                     event_id=f"sec_edgar:{ticker}:{accession}",
-  137:                     source="sec_edgar",
-  138:                     title=title,
-  139:                     published_at=filing_date,
-  140:                     event_type="sec_filing",
-  141:                     direction="neutral",
-  142:                     region="US",
-  143:                     url=url,
-  144:                     summary=f"SEC EDGAR申报；ticker={ticker}；form={form}；accession={accession}",
-  145:                 ))
-  146:         return events
-
-
---- trendradar\market_data\storage.py ---
+===== trendradar/market_data/storage.py:1740-1825 =====
+ 1740:
+ 1741:         if eligible_only:
+ 1742:
+ 1743:             securities = [
+ 1744:
+ 1745:                 item for item in securities
+ 1746:
+ 1747:                 if not is_risk_warning_name(item.name)
+ 1748:
+ 1749:             ]
+ 1750:
+ 1751:         return securities
+ 1752:
+ 1753:
  1754:
  1755:     def save_events(self, events: Iterable[MarketEvent]) -> int:
  1756:
@@ -1575,23 +606,7 @@ RSS相关定义和转换函数
  1766:
  1767:                 (event_id,source,title,published_at,event_type,direction,region,url,summary)
  1768:
-
- 1764:
- 1765:                 """INSERT INTO market_events
- 1766:
- 1767:                 (event_id,source,title,published_at,event_type,direction,region,url,summary)
- 1768:
  1769:                 VALUES(?,?,?,?,?,?,?,?,?)
- 1770:
- 1771:                 ON CONFLICT(event_id) DO UPDATE SET
- 1772:
- 1773:                 title=excluded.title,published_at=excluded.published_at,
- 1774:
- 1775:                 event_type=excluded.event_type,direction=excluded.direction,
- 1776:
- 1777:                 summary=excluded.summary,updated_at=CURRENT_TIMESTAMP""", rows)
- 1778:
-
  1770:
  1771:                 ON CONFLICT(event_id) DO UPDATE SET
  1772:
@@ -1607,969 +622,368 @@ RSS相关定义和转换函数
  1782:
  1783:     def save_mapping_evidence(self, event_id: str, evidence: Iterable[MappingEvidence]) -> int:
  1784:
-
- 1988:
- 1989:     def load_market_events(
- 1990:
- 1991:         self, *, start_published_at: str | None = None,
- 1992:
- 1993:         end_published_at: str | None = None, regions: Iterable[str] | None = None,
- 1994:
- 1995:         limit: int = 1000,
- 1996:
- 1997:     ) -> list[MarketEvent]:
- 1998:
- 1999:         """Load events in a publication-time window, newest first."""
- 2000:
- 2001:         if not 1 <= limit <= 10000:
- 2002:
-
- 1990:
- 1991:         self, *, start_published_at: str | None = None,
- 1992:
- 1993:         end_published_at: str | None = None, regions: Iterable[str] | None = None,
- 1994:
- 1995:         limit: int = 1000,
- 1996:
- 1997:     ) -> list[MarketEvent]:
- 1998:
- 1999:         """Load events in a publication-time window, newest first."""
- 2000:
- 2001:         if not 1 <= limit <= 10000:
- 2002:
- 2003:             raise ValueError("limit必须在1到10000之间")
- 2004:
-
- 2004:
- 2005:         clauses, params = [], []
- 2006:
- 2007:         if start_published_at is not None:
- 2008:
- 2009:             clauses.append("published_at >= ?")
- 2010:
- 2011:             params.append(start_published_at)
- 2012:
- 2013:         if end_published_at is not None:
- 2014:
- 2015:             clauses.append("published_at <= ?")
- 2016:
- 2017:             params.append(end_published_at)
- 2018:
-
- 2006:
- 2007:         if start_published_at is not None:
- 2008:
- 2009:             clauses.append("published_at >= ?")
- 2010:
- 2011:             params.append(start_published_at)
- 2012:
- 2013:         if end_published_at is not None:
- 2014:
- 2015:             clauses.append("published_at <= ?")
- 2016:
- 2017:             params.append(end_published_at)
- 2018:
- 2019:         region_values = sorted({str(value).strip() for value in (regions or ()) if str(value).strip()})
- 2020:
-
- 2008:
- 2009:             clauses.append("published_at >= ?")
- 2010:
- 2011:             params.append(start_published_at)
- 2012:
- 2013:         if end_published_at is not None:
- 2014:
- 2015:             clauses.append("published_at <= ?")
- 2016:
- 2017:             params.append(end_published_at)
- 2018:
- 2019:         region_values = sorted({str(value).strip() for value in (regions or ()) if str(value).strip()})
- 2020:
- 2021:         if region_values:
- 2022:
-
-
---- trendradar\market_data\trading_status.py ---
-   18:     effective_from: str
-   19:     effective_until: str
-   20:     event_status: str
-   21:     source_published_at: str
-   22:     retrieved_at: str
-   23:     raw_payload: dict[str, Any]
-   24:
-   25:
-   26: @dataclass(frozen=True)
-   27: class TradingStatusResult:
-   28:     security_code: str
-   29:     status: str
-   30:     evaluated_at: str
-   31:     exclusion_reason: str | None = None
-   32:     conflict_detected: bool = False
-
-   96:             if item.event_status != "active":
-   97:                 continue
-   98:
-   99:             published = _parse_aware_datetime(item.source_published_at)
-  100:             if published is None or published > evaluated:
-  101:                 continue
-  102:
-  103:             retrieved = _parse_aware_datetime(item.retrieved_at)
-  104:             if retrieved is None or retrieved > evaluated:
-  105:                 continue
-  106:
-  107:             start = _parse_aware_datetime(item.effective_from)
-  108:             end = _parse_aware_datetime(item.effective_until)
-  109:             if start is None or end is None or end < start:
-  110:                 continue
-
-
---- trendradar\market_data\us_event_fetcher.py ---
-   47:                         event_id=event_id,
-   48:                         source=source,
-   49:                         title=title,
-   50:                         published_at=str(published),
-   51:                         region="US",
-   52:                         url=link,
-   53:                         summary=str(entry.get("summary", ""))[:4000],
-   54:                     ))
-   55:             except Exception as exc:
-   56:                 print(f"[市场事件] 美股事件源 {source} 获取失败：{exc}")
-   57:         return events
-
-
---- trendradar\notification\dispatcher.py ---
-  782:                 - feed_id: RSS 源 ID
-  783:                 - feed_name: RSS 源名称
-  784:                 - url: 链接
-  785:                 - published_at: 发布时间
-  786:                 - summary: 摘要（可选）
-  787:                 - author: 作者（可选）
-  788:             feeds_info: RSS 源 ID 到名称的映射
-  789:             proxy_url: 代理 URL（可选）
-  790:             html_file_path: HTML 报告文件路径（邮件使用）
-  791:
-  792:         Returns:
-  793:             Dict[str, bool]: 每个渠道的发送结果
-  794:         """
-  795:         if not rss_items:
-  796:             print("[RSS通知] 没有 RSS 内容，跳过通知")
-
-
---- trendradar\notification\renderer.py ---
-  298:             - feed_id: RSS 源 ID
-  299:             - feed_name: RSS 源名称
-  300:             - url: 链接
-  301:             - published_at: 发布时间
-  302:             - summary: 摘要（可选）
-  303:             - author: 作者（可选）
-  304:         feeds_info: RSS 源 ID 到名称的映射
-  305:         separator: 内容分隔符
-  306:         get_time_func: 获取当前时间的函数（可选）
-  307:
-  308:     Returns:
-  309:         格式化的飞书消息内容
-  310:     """
-  311:     if not rss_items:
-  312:         now = get_time_func() if get_time_func else datetime.now()
-
-  334:         for i, item in enumerate(items, 1):
-  335:             title = item.get("title", "")
-  336:             url = item.get("url", "")
-  337:             published_at = item.get("published_at", "")
-  338:
-  339:             if url:
-  340:                 text_content += f"  {i}. [{title}]({url})"
-  341:             else:
-  342:                 text_content += f"  {i}. {title}"
-  343:
-  344:             if published_at:
-  345:                 text_content += f" <font color='grey'>- {published_at}</font>"
-  346:
-  347:             text_content += "\n"
-  348:
-
-  341:             else:
-  342:                 text_content += f"  {i}. {title}"
-  343:
-  344:             if published_at:
-  345:                 text_content += f" <font color='grey'>- {published_at}</font>"
-  346:
-  347:             text_content += "\n"
-  348:
-  349:             if i < len(items):
-  350:                 text_content += "\n"
-  351:
-  352:         text_content += f"\n{separator}\n\n"
-  353:
-  354:     now = get_time_func() if get_time_func else datetime.now()
-  355:     text_content += f"<font color='grey'>更新时间：{now.strftime('%Y-%m-%d %H:%M:%S')}</font>"
-
-  342:                 text_content += f"  {i}. {title}"
-  343:
-  344:             if published_at:
-  345:                 text_content += f" <font color='grey'>- {published_at}</font>"
-  346:
-  347:             text_content += "\n"
-  348:
-  349:             if i < len(items):
-  350:                 text_content += "\n"
-  351:
-  352:         text_content += f"\n{separator}\n\n"
-  353:
-  354:     now = get_time_func() if get_time_func else datetime.now()
-  355:     text_content += f"<font color='grey'>更新时间：{now.strftime('%Y-%m-%d %H:%M:%S')}</font>"
-  356:
-
-  402:         for i, item in enumerate(items, 1):
-  403:             title = item.get("title", "")
-  404:             url = item.get("url", "")
-  405:             published_at = item.get("published_at", "")
-  406:
-  407:             if url:
-  408:                 text_content += f"  {i}. [{title}]({url})"
-  409:             else:
-  410:                 text_content += f"  {i}. {title}"
-  411:
-  412:             if published_at:
-  413:                 text_content += f" - {published_at}"
-  414:
-  415:             text_content += "\n"
-  416:
-
-  409:             else:
-  410:                 text_content += f"  {i}. {title}"
-  411:
-  412:             if published_at:
-  413:                 text_content += f" - {published_at}"
-  414:
-  415:             text_content += "\n"
-  416:
-  417:             if i < len(items):
-  418:                 text_content += "\n"
-  419:
-  420:         text_content += "\n---\n\n"
-  421:
-  422:     text_content += f"> 更新时间：{now.strftime('%Y-%m-%d %H:%M:%S')}"
-  423:
-
-  410:                 text_content += f"  {i}. {title}"
-  411:
-  412:             if published_at:
-  413:                 text_content += f" - {published_at}"
-  414:
-  415:             text_content += "\n"
-  416:
-  417:             if i < len(items):
-  418:                 text_content += "\n"
-  419:
-  420:         text_content += "\n---\n\n"
-  421:
-  422:     text_content += f"> 更新时间：{now.strftime('%Y-%m-%d %H:%M:%S')}"
-  423:
-  424:     return text_content
-
-  464:         for i, item in enumerate(items, 1):
-  465:             title = item.get("title", "")
-  466:             url = item.get("url", "")
-  467:             published_at = item.get("published_at", "")
-  468:
-  469:             if url:
-  470:                 text_content += f"  {i}. [{title}]({url})"
-  471:             else:
-  472:                 text_content += f"  {i}. {title}"
-  473:
-  474:             if published_at:
-  475:                 text_content += f" `{published_at}`"
-  476:
-  477:             text_content += "\n"
-  478:
-
-
---- trendradar\notification\splitter.py ---
- 1252:     """
- 1253:     title = item.get("title", "")
- 1254:     url = item.get("url", "")
- 1255:     published_at = item.get("published_at", "")
- 1256:
- 1257:     # 使用友好时间格式
- 1258:     if published_at:
- 1259:         friendly_time = format_iso_time_friendly(published_at, timezone, include_date=True)
- 1260:     else:
- 1261:         friendly_time = ""
- 1262:
- 1263:     # 构建条目行
- 1264:     if format_type == "feishu":
- 1265:         if url:
- 1266:             item_line = f"  {index}. [{title}]({url})"
-
- 1255:     published_at = item.get("published_at", "")
- 1256:
- 1257:     # 使用友好时间格式
- 1258:     if published_at:
- 1259:         friendly_time = format_iso_time_friendly(published_at, timezone, include_date=True)
- 1260:     else:
- 1261:         friendly_time = ""
- 1262:
- 1263:     # 构建条目行
- 1264:     if format_type == "feishu":
- 1265:         if url:
- 1266:             item_line = f"  {index}. [{title}]({url})"
- 1267:         else:
- 1268:             item_line = f"  {index}. {title}"
- 1269:         if friendly_time:
-
- 1256:
- 1257:     # 使用友好时间格式
- 1258:     if published_at:
- 1259:         friendly_time = format_iso_time_friendly(published_at, timezone, include_date=True)
- 1260:     else:
- 1261:         friendly_time = ""
- 1262:
- 1263:     # 构建条目行
- 1264:     if format_type == "feishu":
- 1265:         if url:
- 1266:             item_line = f"  {index}. [{title}]({url})"
- 1267:         else:
- 1268:             item_line = f"  {index}. {title}"
- 1269:         if friendly_time:
- 1270:             item_line += f" <font color='grey'>- {friendly_time}</font>"
-
- 1611:     """格式化独立展示区的 RSS 条目
- 1612:
- 1613:     Args:
- 1614:         item: RSS 条目，包含 title, url, published_at, author
- 1615:         index: 序号
- 1616:         format_type: 格式类型
- 1617:         timezone: 时区名称
- 1618:
- 1619:     Returns:
- 1620:         格式化后的条目行字符串
- 1621:     """
- 1622:     title = item.get("title", "")
- 1623:     url = item.get("url", "")
- 1624:     published_at = item.get("published_at", "")
- 1625:     author = item.get("author", "")
-
- 1621:     """
- 1622:     title = item.get("title", "")
- 1623:     url = item.get("url", "")
- 1624:     published_at = item.get("published_at", "")
- 1625:     author = item.get("author", "")
- 1626:
- 1627:     # 使用友好时间格式
- 1628:     friendly_time = ""
- 1629:     if published_at:
- 1630:         friendly_time = format_iso_time_friendly(published_at, timezone, include_date=True)
- 1631:
- 1632:     # 构建元信息
- 1633:     meta_parts = []
- 1634:     if friendly_time:
- 1635:         meta_parts.append(friendly_time)
-
- 1626:
- 1627:     # 使用友好时间格式
- 1628:     friendly_time = ""
- 1629:     if published_at:
- 1630:         friendly_time = format_iso_time_friendly(published_at, timezone, include_date=True)
- 1631:
- 1632:     # 构建元信息
- 1633:     meta_parts = []
- 1634:     if friendly_time:
- 1635:         meta_parts.append(friendly_time)
- 1636:     if author:
- 1637:         meta_parts.append(author)
- 1638:     meta_str = ", ".join(meta_parts)
- 1639:
- 1640:     # 根据格式类型构建条目行
-
- 1627:     # 使用友好时间格式
- 1628:     friendly_time = ""
- 1629:     if published_at:
- 1630:         friendly_time = format_iso_time_friendly(published_at, timezone, include_date=True)
- 1631:
- 1632:     # 构建元信息
- 1633:     meta_parts = []
- 1634:     if friendly_time:
- 1635:         meta_parts.append(friendly_time)
- 1636:     if author:
- 1637:         meta_parts.append(author)
- 1638:     meta_str = ", ".join(meta_parts)
- 1639:
- 1640:     # 根据格式类型构建条目行
- 1641:     if format_type == "feishu":
-
-
---- trendradar\report\html.py ---
- 1117:                                 {
- 1118:                                     "title": "标题",
- 1119:                                     "url": "链接",
- 1120:                                     "published_at": "2025-01-07T08:00:00",
- 1121:                                     "author": "作者",
- 1122:                                 }
- 1123:                             ]
- 1124:                         }
- 1125:                     ]
- 1126:                 }
- 1127:
- 1128:         Returns:
- 1129:             渲染后的 HTML 字符串
- 1130:         """
- 1131:         if not data:
-
- 1260:             for j, item in enumerate(items, 1):
- 1261:                 title = item.get("title", "")
- 1262:                 url = item.get("url", "")
- 1263:                 published_at = item.get("published_at", "")
- 1264:                 author = item.get("author", "")
- 1265:
- 1266:                 standalone_html += f"""
- 1267:                         <div class="news-item">
- 1268:                             <div class="news-number">{j}</div>
- 1269:                             <div class="news-content">
- 1270:                                 <div class="news-header">"""
- 1271:
- 1272:                 # 时间显示（格式化 ISO 时间）
- 1273:                 if published_at:
- 1274:                     try:
-
- 1270:                                 <div class="news-header">"""
- 1271:
- 1272:                 # 时间显示（格式化 ISO 时间）
- 1273:                 if published_at:
- 1274:                     try:
- 1275:                         from datetime import datetime as dt
- 1276:                         if "T" in published_at:
- 1277:                             dt_obj = dt.fromisoformat(published_at.replace("Z", "+00:00"))
- 1278:                             time_display = dt_obj.strftime("%m-%d %H:%M")
- 1279:                         else:
- 1280:                             time_display = published_at
- 1281:                     except:
- 1282:                         time_display = published_at
- 1283:
- 1284:                     standalone_html += f'<span class="time-info">{html_escape(time_display)}</span>'
-
- 1273:                 if published_at:
- 1274:                     try:
- 1275:                         from datetime import datetime as dt
- 1276:                         if "T" in published_at:
- 1277:                             dt_obj = dt.fromisoformat(published_at.replace("Z", "+00:00"))
- 1278:                             time_display = dt_obj.strftime("%m-%d %H:%M")
- 1279:                         else:
- 1280:                             time_display = published_at
- 1281:                     except:
- 1282:                         time_display = published_at
- 1283:
- 1284:                     standalone_html += f'<span class="time-info">{html_escape(time_display)}</span>'
- 1285:
- 1286:                 # 作者显示
- 1287:                 if author:
-
- 1274:                     try:
- 1275:                         from datetime import datetime as dt
- 1276:                         if "T" in published_at:
- 1277:                             dt_obj = dt.fromisoformat(published_at.replace("Z", "+00:00"))
- 1278:                             time_display = dt_obj.strftime("%m-%d %H:%M")
- 1279:                         else:
- 1280:                             time_display = published_at
- 1281:                     except:
- 1282:                         time_display = published_at
- 1283:
- 1284:                     standalone_html += f'<span class="time-info">{html_escape(time_display)}</span>'
- 1285:
- 1286:                 # 作者显示
- 1287:                 if author:
- 1288:                     standalone_html += f'<span class="source-name">{html_escape(author)}</span>'
-
- 1277:                             dt_obj = dt.fromisoformat(published_at.replace("Z", "+00:00"))
- 1278:                             time_display = dt_obj.strftime("%m-%d %H:%M")
- 1279:                         else:
- 1280:                             time_display = published_at
- 1281:                     except:
- 1282:                         time_display = published_at
- 1283:
- 1284:                     standalone_html += f'<span class="time-info">{html_escape(time_display)}</span>'
- 1285:
- 1286:                 # 作者显示
- 1287:                 if author:
- 1288:                     standalone_html += f'<span class="source-name">{html_escape(author)}</span>'
- 1289:
- 1290:                 standalone_html += """
- 1291:                                 </div>
-
- 1279:                         else:
- 1280:                             time_display = published_at
- 1281:                     except:
- 1282:                         time_display = published_at
- 1283:
- 1284:                     standalone_html += f'<span class="time-info">{html_escape(time_display)}</span>'
- 1285:
- 1286:                 # 作者显示
- 1287:                 if author:
- 1288:                     standalone_html += f'<span class="source-name">{html_escape(author)}</span>'
- 1289:
- 1290:                 standalone_html += """
- 1291:                                 </div>
- 1292:                                 <div class="news-title">"""
- 1293:
-
-
---- trendradar\report\rss_html.py ---
-   26:             - feed_id: RSS 源 ID
-   27:             - feed_name: RSS 源名称
-   28:             - url: 链接
-   29:             - published_at: 发布时间
-   30:             - summary: 摘要（可选）
-   31:             - author: 作者（可选）
-   32:         total_count: 条目总数
-   33:         feeds_info: RSS 源 ID 到名称的映射
-   34:         get_time_func: 获取当前时间的函数（可选，默认使用 datetime.now）
-   35:
-   36:     Returns:
-   37:         渲染后的 HTML 字符串
-   38:     """
-   39:     html = """
-   40:     <!DOCTYPE html>
-
-  349:         for item in items:
-  350:             escaped_title = html_escape(item.get("title", ""))
-  351:             url = item.get("url", "")
-  352:             published_at = item.get("published_at", "")
-  353:             author = item.get("author", "")
-  354:             summary = item.get("summary", "")
-  355:
-  356:             html += """
-  357:                     <div class="rss-item">
-  358:                         <div class="rss-meta">"""
-  359:
-  360:             if published_at:
-  361:                 html += f'<span class="rss-time">{html_escape(published_at)}</span>'
-  362:
-  363:             if author:
-
-  357:                     <div class="rss-item">
-  358:                         <div class="rss-meta">"""
-  359:
-  360:             if published_at:
-  361:                 html += f'<span class="rss-time">{html_escape(published_at)}</span>'
-  362:
-  363:             if author:
-  364:                 html += f'<span class="rss-author">by {html_escape(author)}</span>'
-  365:
-  366:             html += """
-  367:                         </div>
-  368:                         <div class="rss-title">"""
-  369:
-  370:             if url:
-  371:                 escaped_url = html_escape(url)
-
-  358:                         <div class="rss-meta">"""
-  359:
-  360:             if published_at:
-  361:                 html += f'<span class="rss-time">{html_escape(published_at)}</span>'
-  362:
-  363:             if author:
-  364:                 html += f'<span class="rss-author">by {html_escape(author)}</span>'
-  365:
-  366:             html += """
-  367:                         </div>
-  368:                         <div class="rss-title">"""
-  369:
-  370:             if url:
-  371:                 escaped_url = html_escape(url)
-  372:                 html += f'<a href="{escaped_url}" target="_blank" class="rss-link">{escaped_title}</a>'
-
-
---- trendradar\storage\base.py ---
-   68:
-   69:
-   70: @dataclass
-   71: class RSSItem:
-   72:     """RSS 条目数据模型"""
-   73:
-   74:     title: str                          # 标题
-   75:     feed_id: str                        # RSS 源 ID（如 "hacker-news"）
-   76:     feed_name: str = ""                 # RSS 源名称（运行时使用）
-   77:     url: str = ""                       # 文章链接
-   78:     published_at: str = ""              # RSS 发布时间（ISO 格式）
-   79:     summary: str = ""                   # 摘要/描述
-   80:     author: str = ""                    # 作者
-   81:     crawl_time: str = ""                # 抓取时间（HH:MM 格式）
-   82:
-
-   75:     feed_id: str                        # RSS 源 ID（如 "hacker-news"）
-   76:     feed_name: str = ""                 # RSS 源名称（运行时使用）
-   77:     url: str = ""                       # 文章链接
-   78:     published_at: str = ""              # RSS 发布时间（ISO 格式）
-   79:     summary: str = ""                   # 摘要/描述
-   80:     author: str = ""                    # 作者
-   81:     crawl_time: str = ""                # 抓取时间（HH:MM 格式）
-   82:
-   83:     # 统计信息
-   84:     first_time: str = ""                # 首次抓取时间
-   85:     last_time: str = ""                 # 最后抓取时间
-   86:     count: int = 1                      # 抓取次数
-   87:
-   88:     def to_dict(self) -> Dict[str, Any]:
-   89:         """转换为字典"""
-
-   92:             "feed_id": self.feed_id,
-   93:             "feed_name": self.feed_name,
-   94:             "url": self.url,
-   95:             "published_at": self.published_at,
-   96:             "summary": self.summary,
-   97:             "author": self.author,
-   98:             "crawl_time": self.crawl_time,
-   99:             "first_time": self.first_time,
-  100:             "last_time": self.last_time,
-  101:             "count": self.count,
-  102:         }
-  103:
-  104:     @classmethod
-  105:     def from_dict(cls, data: Dict[str, Any]) -> "RSSItem":
-  106:         """从字典创建"""
-
-  109:             feed_id=data.get("feed_id", ""),
-  110:             feed_name=data.get("feed_name", ""),
-  111:             url=data.get("url", ""),
-  112:             published_at=data.get("published_at", ""),
-  113:             summary=data.get("summary", ""),
-  114:             author=data.get("author", ""),
-  115:             crawl_time=data.get("crawl_time", ""),
-  116:             first_time=data.get("first_time", ""),
-  117:             last_time=data.get("last_time", ""),
-  118:             count=data.get("count", 1),
-  119:         )
-  120:
-  121:
-  122: @dataclass
-  123: class RSSData:
-
-  120:
-  121:
-  122: @dataclass
-  123: class RSSData:
-  124:     """
-  125:     RSS 数据集合
-  126:
-  127:     结构:
-  128:     - date: 日期（YYYY-MM-DD）
-  129:     - crawl_time: 抓取时间（HH:MM）
-  130:     - items: 按 feed_id 分组的 RSS 条目
-  131:     - id_to_name: feed_id 到名称的映射
-  132:     - failed_ids: 失败的 feed_id 列表
-  133:     """
-  134:
-
-
---- trendradar\storage\sqlite_mixin.py ---
-  832:                                 cursor.execute("""
-  833:                                     UPDATE rss_items SET
-  834:                                         title = ?,
-  835:                                         published_at = ?,
-  836:                                         summary = ?,
-  837:                                         author = ?,
-  838:                                         last_crawl_time = ?,
-  839:                                         crawl_count = crawl_count + 1,
-  840:                                         updated_at = ?
-  841:                                     WHERE id = ?
-  842:                                 """, (item.title, item.published_at, item.summary,
-  843:                                       item.author, data.crawl_time, now_str, existing_id))
-  844:                                 updated_count += 1
-  845:                             else:
-  846:                                 # 不存在，插入新记录（使用 ON CONFLICT 兜底处理并 发/竞争场景）
-
-  839:                                         crawl_count = crawl_count + 1,
-  840:                                         updated_at = ?
-  841:                                     WHERE id = ?
-  842:                                 """, (item.title, item.published_at, item.summary,
-  843:                                       item.author, data.crawl_time, now_str, existing_id))
-  844:                                 updated_count += 1
-  845:                             else:
-  846:                                 # 不存在，插入新记录（使用 ON CONFLICT 兜底处理并 发/竞争场景）
-  847:                                 cursor.execute("""
-  848:                                     INSERT INTO rss_items
-  849:                                     (title, feed_id, url, published_at, summary, author,
-  850:                                      first_crawl_time, last_crawl_time, crawl_count,
-  851:                                      created_at, updated_at)
-  852:                                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-  853:                                     ON CONFLICT(url, feed_id) DO UPDATE SET
-
-  846:                                 # 不存在，插入新记录（使用 ON CONFLICT 兜底处理并 发/竞争场景）
-  847:                                 cursor.execute("""
-  848:                                     INSERT INTO rss_items
-  849:                                     (title, feed_id, url, published_at, summary, author,
-  850:                                      first_crawl_time, last_crawl_time, crawl_count,
-  851:                                      created_at, updated_at)
-  852:                                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-  853:                                     ON CONFLICT(url, feed_id) DO UPDATE SET
-  854:                                         title = excluded.title,
-  855:                                         published_at = excluded.published_at,
-  856:                                         summary = excluded.summary,
-  857:                                         author = excluded.author,
-  858:                                         last_crawl_time = excluded.last_crawl_time,
-  859:                                         crawl_count = crawl_count + 1,
-  860:                                         updated_at = excluded.updated_at
-
-  852:                                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-  853:                                     ON CONFLICT(url, feed_id) DO UPDATE SET
-  854:                                         title = excluded.title,
-  855:                                         published_at = excluded.published_at,
-  856:                                         summary = excluded.summary,
-  857:                                         author = excluded.author,
-  858:                                         last_crawl_time = excluded.last_crawl_time,
-  859:                                         crawl_count = crawl_count + 1,
-  860:                                         updated_at = excluded.updated_at
-  861:                                 """, (item.title, feed_id, item.url, item.published_at,
-  862:                                       item.summary, item.author, data.crawl_time,
-  863:                                       data.crawl_time, now_str, now_str))
-  864:                                 new_count += 1
-  865:                         else:
-  866:                             # URL 为空，用 try-except 处理重复
-
-  858:                                         last_crawl_time = excluded.last_crawl_time,
-  859:                                         crawl_count = crawl_count + 1,
-  860:                                         updated_at = excluded.updated_at
-  861:                                 """, (item.title, feed_id, item.url, item.published_at,
-  862:                                       item.summary, item.author, data.crawl_time,
-  863:                                       data.crawl_time, now_str, now_str))
-  864:                                 new_count += 1
-  865:                         else:
-  866:                             # URL 为空，用 try-except 处理重复
-  867:                             try:
-  868:                                 cursor.execute("""
-  869:                                     INSERT INTO rss_items
-  870:                                     (title, feed_id, url, published_at, summary, author,
-  871:                                      first_crawl_time, last_crawl_time, crawl_count,
-  872:                                      created_at, updated_at)
-
-  867:                             try:
-  868:                                 cursor.execute("""
-  869:                                     INSERT INTO rss_items
-  870:                                     (title, feed_id, url, published_at, summary, author,
-  871:                                      first_crawl_time, last_crawl_time, crawl_count,
-  872:                                      created_at, updated_at)
-  873:                                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-  874:                                 """, (item.title, feed_id, "", item.published_at,
-  875:                                       item.summary, item.author, data.crawl_time,
-  876:                                       data.crawl_time, now_str, now_str))
-  877:                                 new_count += 1
-  878:                             except sqlite3.IntegrityError:
-  879:                                 # 重复的空 URL 条目，忽略
-  880:                                 pass
-  881:
-
-  871:                                      first_crawl_time, last_crawl_time, crawl_count,
-  872:                                      created_at, updated_at)
-  873:                                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-  874:                                 """, (item.title, feed_id, "", item.published_at,
-  875:                                       item.summary, item.author, data.crawl_time,
-  876:                                       data.crawl_time, now_str, now_str))
-  877:                                 new_count += 1
-  878:                             except sqlite3.IntegrityError:
-  879:                                 # 重复的空 URL 条目，忽略
-  880:                                 pass
-  881:
-  882:                     except sqlite3.Error as e:
-  883:                         print(f"{log_prefix} 保存 RSS 条目失败 [{item.title[:30]}...]: {e}")
-  884:
-  885:             total_items = new_count + updated_count
-
-  945:             # 获取所有 RSS 数据
-  946:             cursor.execute("""
-  947:                 SELECT i.id, i.title, i.feed_id, f.name as feed_name,
-  948:                        i.url, i.published_at, i.summary, i.author,
-  949:                        i.first_crawl_time, i.last_crawl_time, i.crawl_count
-  950:                 FROM rss_items i
-  951:                 LEFT JOIN rss_feeds f ON i.feed_id = f.id
-  952:                 ORDER BY i.published_at DESC
-  953:             """)
-  954:
-  955:             rows = cursor.fetchall()
-  956:             if not rows:
-  957:                 return None
-  958:
-  959:             items: Dict[str, List[RSSItem]] = {}
-
-
---- trendradar\crawler\rss\fetcher.py ---
-  124:         # 过滤逻辑：无发布时间的文章保留
-  125:         filtered = []
-  126:         for item in items:
-  127:             if not item.published_at:
-  128:                 # 无发布时间，保留
-  129:                 filtered.append(item)
-  130:             elif is_within_days(item.published_at, max_days, self.timezone):
-  131:                 # 在指定天数内，保留
-  132:                 filtered.append(item)
-  133:             # 否则过滤掉
-  134:
-  135:         filtered_count = len(items) - len(filtered)
-  136:         return filtered, filtered_count
-  137:
-  138:     def fetch_feed(self, feed: RSSFeedConfig) -> Tuple[List[RSSItem], Optional[str]]:
-
-  127:             if not item.published_at:
-  128:                 # 无发布时间，保留
-  129:                 filtered.append(item)
-  130:             elif is_within_days(item.published_at, max_days, self.timezone):
-  131:                 # 在指定天数内，保留
-  132:                 filtered.append(item)
-  133:             # 否则过滤掉
-  134:
-  135:         filtered_count = len(items) - len(filtered)
-  136:         return filtered, filtered_count
-  137:
-  138:     def fetch_feed(self, feed: RSSFeedConfig) -> Tuple[List[RSSItem], Optional[str]]:
-  139:         """
-  140:         抓取单个 RSS 源
-  141:
-
-  166:                     feed_id=feed.id,
-  167:                     feed_name=feed.name,
-  168:                     url=parsed.url,
-  169:                     published_at=parsed.published_at or "",
-  170:                     summary=parsed.summary or "",
-  171:                     author=parsed.author or "",
-  172:                     crawl_time=crawl_time,
-  173:                     first_time=crawl_time,
-  174:                     last_time=crawl_time,
-  175:                     count=1,
-  176:                 )
-  177:                 items.append(item)
-  178:
-  179:             # 注意：新鲜度过滤已移至推送阶段（_convert_rss_items_to_list）
-  180:             # 这样所有文章都会存入数据库，但旧文章不会推送
-
-
---- trendradar\crawler\rss\parser.py ---
-   26:     """解析后的 RSS 条目"""
-   27:     title: str
-   28:     url: str
-   29:     published_at: Optional[str] = None
-   30:     summary: Optional[str] = None
-   31:     author: Optional[str] = None
-   32:     guid: Optional[str] = None
-   33:
-   34:
-   35: class RSSParser:
-   36:     """RSS 解析器"""
-   37:
-   38:     def __init__(self, max_summary_length: int = 500):
-   39:         """
-   40:         初始化解析器
-
-  140:         url = item_data.get("url", "") or item_data.get("external_url", "")
-  141:
-  142:         # 发布时间（ISO 8601 格式）
-  143:         published_at = None
-  144:         date_str = item_data.get("date_published") or item_data.get("date_modified")
-  145:         if date_str:
-  146:             published_at = self._parse_iso_date(date_str)
-  147:
-  148:         # 摘要：优先 summary，否则使用 content_text
-  149:         summary = item_data.get("summary", "")
-  150:         if not summary:
-  151:             content_text = item_data.get("content_text", "")
-  152:             content_html = item_data.get("content_html", "")
-  153:             summary = content_text or self._clean_text(content_html)
-  154:
-
-  143:         published_at = None
-  144:         date_str = item_data.get("date_published") or item_data.get("date_modified")
-  145:         if date_str:
-  146:             published_at = self._parse_iso_date(date_str)
-  147:
-  148:         # 摘要：优先 summary，否则使用 content_text
-  149:         summary = item_data.get("summary", "")
-  150:         if not summary:
-  151:             content_text = item_data.get("content_text", "")
-  152:             content_html = item_data.get("content_html", "")
-  153:             summary = content_text or self._clean_text(content_html)
-  154:
-  155:         if summary:
-  156:             summary = self._clean_text(summary)
-  157:             if len(summary) > self.max_summary_length:
-
-  171:         return ParsedRSSItem(
-  172:             title=title,
-  173:             url=url,
-  174:             published_at=published_at,
-  175:             summary=summary or None,
-  176:             author=author,
-  177:             guid=guid,
-  178:         )
-  179:
-  180:     def _parse_iso_date(self, date_str: str) -> Optional[str]:
-  181:         """解析 ISO 8601 日期格式"""
-  182:         if not date_str:
-  183:             return None
-  184:
-  185:         try:
-
-  230:             if not url and links:
-  231:                 url = links[0].get("href", "")
-  232:
-  233:         published_at = self._parse_date(entry)
-  234:         summary = self._parse_summary(entry)
-  235:         author = self._parse_author(entry)
-  236:         guid = entry.get("id") or entry.get("guid", {}).get("value") or url
-  237:
-  238:         return ParsedRSSItem(
-  239:             title=title,
-  240:             url=url,
-  241:             published_at=published_at,
-  242:             summary=summary,
-  243:             author=author,
-  244:             guid=guid,
-
-  238:         return ParsedRSSItem(
-  239:             title=title,
-  240:             url=url,
-  241:             published_at=published_at,
-  242:             summary=summary,
-  243:             author=author,
-  244:             guid=guid,
-  245:         )
-  246:
-  247:     def _clean_text(self, text: str) -> str:
-  248:         """清理文本"""
-  249:         if not text:
-  250:             return ""
-  251:
-  252:         # 解码 HTML 实体
-
-  262:
-  263:     def _parse_date(self, entry: Any) -> Optional[str]:
-  264:         """解析发布日期"""
-  265:         # feedparser 会自动解析日期到 published_parsed
-  266:         date_struct = entry.get("published_parsed") or entry.get("updated_parsed")
-  267:
-  268:         if date_struct:
-  269:             try:
-  270:                 dt = datetime(*date_struct[:6])
-  271:                 return dt.isoformat()
-  272:             except (ValueError, TypeError):
-  273:                 pass
-  274:
-  275:         # 尝试手动解析
-  276:         date_str = entry.get("published") or entry.get("updated")
-
-  263:     def _parse_date(self, entry: Any) -> Optional[str]:
-  264:         """解析发布日期"""
-  265:         # feedparser 会自动解析日期到 published_parsed
-  266:         date_struct = entry.get("published_parsed") or entry.get("updated_parsed")
-  267:
-  268:         if date_struct:
-  269:             try:
-  270:                 dt = datetime(*date_struct[:6])
-  271:                 return dt.isoformat()
-  272:             except (ValueError, TypeError):
-  273:                 pass
-  274:
-  275:         # 尝试手动解析
-  276:         date_str = entry.get("published") or entry.get("updated")
-  277:         if date_str:
-
+ 1785:         allowed_evidence_types = {"direct", "official_name", "upstream", "downstream"}
+ 1786:
+ 1787:         items = list(evidence)
+ 1788:
+ 1789:         for item in items:
+ 1790:
+ 1791:             if item.evidence_type not in allowed_evidence_types:
+ 1792:
+ 1793:                 raise ValueError(f"行业映射证据类型不合法: {item.evidence_type!r}")
+ 1794:
+ 1795:             if item.evidence_type in {"upstream", "downstream"} and not (
+ 1796:
+ 1797:                 item.related_sector_code and item.relation_evidence.strip()
+ 1798:
+ 1799:             ):
+ 1800:
+ 1801:                 raise ValueError("上下游传导证据必须提供关联行业代码和传导依据")
+ 1802:
+ 1803:         rows = [(event_id, e.target_code, e.mapping_type, e.confidence, e.evidence,
+ 1804:
+ 1805:                  e.source, e.source_url, e.direction, int(e.verified), e.evidence_type,
+ 1806:
+ 1807:                  e.related_sector_code, e.relation_evidence) for e in items]
+ 1808:
+ 1809:         with self.connect() as connection:
+ 1810:
+ 1811:             connection.executemany(
+ 1812:
+ 1813:                 """INSERT INTO event_candidates
+ 1814:
+ 1815:                 (event_id,target_code,mapping_type,confidence,evidence,source,source_url,
+ 1816:
+ 1817:                  direction,verified,evidence_type,related_sector_code,relation_evidence)
+ 1818:
+ 1819:                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+ 1820:
+ 1821:                 ON CONFLICT(event_id,target_code,mapping_type) DO UPDATE SET
+ 1822:
+ 1823:                 confidence=excluded.confidence,evidence=excluded.evidence,
+ 1824:
+ 1825:                 source=excluded.source,source_url=excluded.source_url,
+
+===== trendradar/__main__.py:1090-1218 =====
+ 1090:         )
+ 1091:
+ 1092:         # 转换为 NewsData 格式并保存到存储后端
+ 1093:         crawl_time = self.ctx.format_time()
+ 1094:         crawl_date = self.ctx.format_date()
+ 1095:         news_data = convert_crawl_results_to_news_data(
+ 1096:             results, id_to_name, failed_ids, crawl_time, crawl_date
+ 1097:         )
+ 1098:
+ 1099:         # 保存到存储后端（SQLite）
+ 1100:         if self.storage_manager.save_news_data(news_data):
+ 1101:             print(f"数据已保存到存储后端: {self.storage_manager.backend_name}")
+ 1102:
+ 1103:         # 保存 TXT 快照（如果启用）
+ 1104:         txt_file = self.storage_manager.save_txt_snapshot(news_data)
+ 1105:         if txt_file:
+ 1106:             print(f"TXT 快照已保存: {txt_file}")
+ 1107:
+ 1108:         return results, id_to_name, failed_ids
+ 1109:
+ 1110:     def _crawl_rss_data(self) -> Tuple[Optional[List[Dict]], Optional[List[Dict]], Optional[List[Dict]], set]:
+ 1111:         """
+ 1112:         执行 RSS 数据抓取
+ 1113:
+ 1114:         Returns:
+ 1115:             (rss_items, rss_new_items, raw_rss_items, rss_new_urls) 元组：
+ 1116:             - rss_items: 统计条目列表（按模式处理，用于统计区块）
+ 1117:             - rss_new_items: 新增条目列表（用于新增区块）
+ 1118:             - raw_rss_items: 原始 RSS 条目列表（用于独立展示区）
+ 1119:             - rss_new_urls: 原始新增 RSS 条目的 URL 集合（用于 AI 模式 is_new 检测）
+ 1120:             如果未启用或失败返回 (None, None, None, set())
+ 1121:         """
+ 1122:         if not self.ctx.rss_enabled:
+ 1123:             return None, None, None, set()
+ 1124:
+ 1125:         rss_feeds = self.ctx.rss_feeds
+ 1126:         if not rss_feeds:
+ 1127:             print("[RSS] 未配置任何 RSS 源")
+ 1128:             return None, None, None, set()
+ 1129:
+ 1130:         fetcher = None
+ 1131:
+ 1132:         try:
+ 1133:             from trendradar.crawler.rss import RSSFetcher, RSSFeedConfig
+ 1134:
+ 1135:             # 构建 RSS 源配置
+ 1136:             feeds = []
+ 1137:             for feed_config in rss_feeds:
+ 1138:                 # 读取并验证单个 feed 的 max_age_days（可选）
+ 1139:                 max_age_days_raw = feed_config.get("max_age_days")
+ 1140:                 max_age_days = None
+ 1141:                 if max_age_days_raw is not None:
+ 1142:                     try:
+ 1143:                         max_age_days = int(max_age_days_raw)
+ 1144:                         if max_age_days < 0:
+ 1145:                             feed_id = feed_config.get("id", "unknown")
+ 1146:                             print(f"[警告] RSS feed '{feed_id}' 的 max_age_days 为负数，将使用全局默认值")
+ 1147:                             max_age_days = None
+ 1148:                     except (ValueError, TypeError):
+ 1149:                         feed_id = feed_config.get("id", "unknown")
+ 1150:                         print(f"[警告] RSS feed '{feed_id}' 的 max_age_days 格式错误：{max_age_days_raw}")
+ 1151:                         max_age_days = None
+ 1152:
+ 1153:                 feed = RSSFeedConfig(
+ 1154:                     id=feed_config.get("id", ""),
+ 1155:                     name=feed_config.get("name", ""),
+ 1156:                     url=feed_config.get("url", ""),
+ 1157:                     max_items=feed_config.get("max_items", 50),
+ 1158:                     enabled=feed_config.get("enabled", True),
+ 1159:                     max_age_days=max_age_days,  # None=使用全局，0=禁用，>0=覆盖
+ 1160:                 )
+ 1161:                 if feed.id and feed.url and feed.enabled:
+ 1162:                     feeds.append(feed)
+ 1163:
+ 1164:             if not feeds:
+ 1165:                 print("[RSS] 没有启用的 RSS 源")
+ 1166:                 return None, None, None, set()
+ 1167:
+ 1168:             # 创建抓取器
+ 1169:             rss_config = self.ctx.rss_config
+ 1170:             # RSS 代理：优先使用 RSS 专属代理，否则使用爬虫默认代理
+ 1171:             rss_proxy_url = rss_config.get("PROXY_URL", "") or self.proxy_url or ""
+ 1172:             # 获取配置的时区
+ 1173:             timezone = self.ctx.config.get("TIMEZONE", DEFAULT_TIMEZONE)
+ 1174:             # 获取新鲜度过滤配置
+ 1175:             freshness_config = rss_config.get("FRESHNESS_FILTER", {})
+ 1176:             freshness_enabled = freshness_config.get("ENABLED", True)
+ 1177:             default_max_age_days = freshness_config.get("MAX_AGE_DAYS", 3)
+ 1178:
+ 1179:             fetcher = RSSFetcher(
+ 1180:                 feeds=feeds,
+ 1181:                 request_interval=rss_config.get("REQUEST_INTERVAL", 2000),
+ 1182:                 timeout=rss_config.get("TIMEOUT", 15),
+ 1183:                 use_proxy=rss_config.get("USE_PROXY", False),
+ 1184:                 proxy_url=rss_proxy_url,
+ 1185:                 timezone=timezone,
+ 1186:                 freshness_enabled=freshness_enabled,
+ 1187:                 default_max_age_days=default_max_age_days,
+ 1188:             )
+ 1189:
+ 1190:             # 抓取数据
+ 1191:             rss_data = fetcher.fetch_all()
+ 1192:
+ 1193:             # 保存到存储后端
+ 1194:             if self.storage_manager.save_rss_data(rss_data):
+ 1195:                 print(f"[RSS] 数据已保存到存储后端")
+ 1196:
+ 1197:                 # 处理 RSS 数据（按模式过滤）并返回用于合并推送
+ 1198:                 return self._process_rss_data_by_mode(rss_data)
+ 1199:             else:
+ 1200:                 print(f"[RSS] 数据保存失败")
+ 1201:                 return None, None, None, set()
+ 1202:
+ 1203:         except ImportError as e:
+ 1204:             print(f"[RSS] 缺少依赖: {e}")
+ 1205:             print("[RSS] 请安装 feedparser: pip install feedparser")
+ 1206:             return None, None, None, set()
+ 1207:         except Exception as e:
+ 1208:             print(f"[RSS] 抓取失败: {e}")
+ 1209:             return None, None, None, set()
+ 1210:         finally:
+ 1211:             if fetcher is not None:
+ 1212:                 try:
+ 1213:                     fetcher.close()
+ 1214:                 except Exception as close_error:
+ 1215:                     print(f"[RSS] 关闭 HTTP Session 失败: {close_error}")
+ 1216:
+ 1217:     def _process_rss_data_by_mode(self, rss_data) -> Tuple[Optional[List[Dict]], Optional[List[Dict]], Optional[List[Dict]], set]:
+ 1218:         """
+
+===== trendradar/__main__.py:1218-1300 =====
+ 1218:         """
+ 1219:         按报告模式处理 RSS 数据，返回与热榜相同格式的统计结构
+ 1220:
+ 1221:         三种模式：
+ 1222:         - daily: 当日汇总，统计=当天所有条目，新增=本次新增条目
+ 1223:         - current: 当前榜单，统计=当前榜单条目，新增=本次新增条目
+ 1224:         - incremental: 增量模式，统计=新增条目，新增=无
+ 1225:
+ 1226:         Args:
+ 1227:             rss_data: 当前抓取的 RSSData 对象
+ 1228:
+ 1229:         Returns:
+ 1230:             (rss_stats, rss_new_stats, raw_rss_items, rss_new_urls) 元组：
+ 1231:             - rss_stats: RSS 关键词统计列表（与热榜 stats 格式一致）
+ 1232:             - rss_new_stats: RSS 新增关键词统计列表（与热榜 stats 格式一致）
+ 1233:             - raw_rss_items: 原始 RSS 条目列表（用于独立展示区）
+ 1234:             - rss_new_urls: 原始新增 RSS 条目的 URL 集合（未经关键词过滤，用于 AI 模式 is_new 检测）
+ 1235:         """
+ 1236:         from trendradar.core.analyzer import count_rss_frequency
+ 1237:
+ 1238:         # 从 display.regions.rss 统一控制 RSS 分析和展示
+ 1239:         rss_display_enabled = self.ctx.config.get("DISPLAY", {}).get("REGIONS", {}).get("RSS", True)
+ 1240:
+ 1241:         # 加载关键词配置
+ 1242:         try:
+ 1243:             word_groups, filter_words, global_filters = self.ctx.load_frequency_words(self.frequency_file)
+ 1244:         except FileNotFoundError:
+ 1245:             word_groups, filter_words, global_filters = [], [], []
+ 1246:
+ 1247:         timezone = self.ctx.timezone
+ 1248:         max_news_per_keyword = self.ctx.config.get("MAX_NEWS_PER_KEYWORD", 0)
+ 1249:         sort_by_position_first = self.ctx.config.get("SORT_BY_POSITION_FIRST", False)
+ 1250:
+ 1251:         rss_stats = None
+ 1252:         rss_new_stats = None
+ 1253:         raw_rss_items = None  # 原始 RSS 条目列表（用于独立展示区）
+ 1254:         rss_new_urls = set()  # 原始新增 RSS URLs（未经关键词过滤）
+ 1255:
+ 1256:         # 1. 首先获取原始条目（用于独立展示区，不受 display.regions.rss 影响）
+ 1257:         # 根据模式获取原始条目
+ 1258:         if self.report_mode == "incremental":
+ 1259:             new_items_dict = self.storage_manager.detect_new_rss_items(rss_data)
+ 1260:             if new_items_dict:
+ 1261:                 raw_rss_items = self._convert_rss_items_to_list(new_items_dict, rss_data.id_to_name)
+ 1262:         elif self.report_mode == "current":
+ 1263:             latest_data = self.storage_manager.get_latest_rss_data(rss_data.date)
+ 1264:             if latest_data:
+ 1265:                 raw_rss_items = self._convert_rss_items_to_list(latest_data.items, latest_data.id_to_name)
+ 1266:         else:  # daily
+ 1267:             all_data = self.storage_manager.get_rss_data(rss_data.date)
+ 1268:             if all_data:
+ 1269:                 raw_rss_items = self._convert_rss_items_to_list(all_data.items, all_data.id_to_name)
+ 1270:
+ 1271:         # 如果 RSS 展示未启用，跳过关键词分析，只返回原始条目用于独立展示区
+ 1272:         if not rss_display_enabled:
+ 1273:             return None, None, raw_rss_items, rss_new_urls
+ 1274:
+ 1275:         # 2. 获取新增条目（用于统计）
+ 1276:         new_items_dict = self.storage_manager.detect_new_rss_items(rss_data)
+ 1277:         new_items_list = None
+ 1278:         if new_items_dict:
+ 1279:             new_items_list = self._convert_rss_items_to_list(new_items_dict, rss_data.id_to_name)
+ 1280:             if new_items_list:
+ 1281:                 print(f"[RSS] 检测到 {len(new_items_list)} 条新增")
+ 1282:                 # 收集原始新增 URLs（未经关键词过滤，用于 AI 模式 is_new 检测）
+ 1283:                 rss_new_urls = {item["url"] for item in new_items_list if item.get("url")}
+ 1284:
+ 1285:         # 3. 根据模式获取统计条目
+ 1286:         if self.report_mode == "incremental":
+ 1287:             # 增量模式：统计条目就是新增条目
+ 1288:             if not new_items_list:
+ 1289:                 print("[RSS] 增量模式：没有新增 RSS 条目")
+ 1290:                 return None, None, raw_rss_items, rss_new_urls
+ 1291:
+ 1292:             rss_stats, total = count_rss_frequency(
+ 1293:                 rss_items=new_items_list,
+ 1294:                 word_groups=word_groups,
+ 1295:                 filter_words=filter_words,
+ 1296:                 global_filters=global_filters,
+ 1297:                 new_items=new_items_list,  # 增量模式所有都是新增
+ 1298:                 max_news_per_keyword=max_news_per_keyword,
+ 1299:                 sort_by_position_first=sort_by_position_first,
+ 1300:                 timezone=timezone,
+
+===== trendradar/__main__.py:1510-1585 =====
+ 1510:
+ 1511:         except Exception as e:
+ 1512:             print(f"[RSS] 生成 HTML 报告失败: {e}")
+ 1513:             return None
+ 1514:
+ 1515:     def _execute_mode_strategy(
+ 1516:         self, mode_strategy: Dict, results: Dict, id_to_name: Dict, failed_ids: List,
+ 1517:         rss_items: Optional[List[Dict]] = None,
+ 1518:         rss_new_items: Optional[List[Dict]] = None,
+ 1519:         raw_rss_items: Optional[List[Dict]] = None,
+ 1520:         rss_new_urls: Optional[set] = None,
+ 1521:     ) -> Optional[str]:
+ 1522:         """执行模式特定逻辑，支持热榜+RSS合并推送
+ 1523:
+ 1524:         简化后的逻辑：
+ 1525:         - 每次运行都生成 HTML 报告（时间戳快照 + latest/{mode}.html + index.html）
+ 1526:         - 根据模式发送通知
+ 1527:         """
+ 1528:         # 调度系统
+ 1529:         scheduler = self.ctx.create_scheduler()
+ 1530:         schedule = scheduler.resolve()
+ 1531:
+ 1532:         # 使用 schedule 决定的 report_mode 覆盖全局配置
+ 1533:         effective_mode = schedule.report_mode
+ 1534:         if effective_mode != self.report_mode:
+ 1535:             print(f"[调度] 报告模式覆盖: {self.report_mode} -> {effective_mode}")
+ 1536:         self.report_mode = effective_mode
+ 1537:
+ 1538:         # 重新获取 mode_strategy，确保 report_type 与覆盖后的 report_mode 一致
+ 1539:         mode_strategy = self._get_mode_strategy()
+ 1540:
+ 1541:         # 使用 schedule 决定的 frequency_file 覆盖默认值
+ 1542:         self.frequency_file = schedule.frequency_file
+ 1543:
+ 1544:         # 使用 schedule 决定的筛选策略覆盖默认值
+ 1545:         self.filter_method = schedule.filter_method or self.ctx.filter_method
+ 1546:
+ 1547:         # 使用 schedule 决定的 AI 筛选兴趣文件覆盖默认值
+ 1548:         self.interests_file = schedule.interests_file
+ 1549:
+ 1550:         # 如果调度器说不采集，则直接跳过
+ 1551:         if not schedule.collect:
+ 1552:             print("[调度] 当前时间段不执行数据采集，跳过分析流水线")
+ 1553:             return None
+ 1554:         # 获取当前监控平台ID列表
+ 1555:         current_platform_ids = self.ctx.platform_ids
+ 1556:
+ 1557:         new_titles = self.ctx.detect_new_titles(current_platform_ids)
+ 1558:         time_info = self.ctx.format_time()
+ 1559:         word_groups, filter_words, global_filters = self.ctx.load_frequency_words(self.frequency_file)
+ 1560:
+ 1561:         html_file = None
+ 1562:         stats = []
+ 1563:         ai_result = None
+ 1564:         title_info = None
+ 1565:
+ 1566:         # current 模式需要使用完整的历史数据
+ 1567:         if self.report_mode == "current":
+ 1568:             analysis_data = self._load_analysis_data()
+ 1569:             if analysis_data:
+ 1570:                 (
+ 1571:                     all_results,
+ 1572:                     historical_id_to_name,
+ 1573:                     historical_title_info,
+ 1574:                     historical_new_titles,
+ 1575:                     _,
+ 1576:                     _,
+ 1577:                     _,
+ 1578:                 ) = analysis_data
+ 1579:
+ 1580:                 print(
+ 1581:                     f"current模式：使用过滤后的历史数据，包含平台：{list(all_results.keys())}"
+ 1582:                 )
+ 1583:
+ 1584:                 # 使用历史数据准备独立展示区数据（包含完整的 title_info）
+ 1585:                 standalone_data = self._prepare_standalone_data(
+
+===== 行业 Provider / RSS 原始数据 / 事件转换入口 =====
+trendradar\market_data\event_review_input_builder.py:66: event = MarketEvent(
+trendradar\market_data\macro_event_fetcher.py:29: MarketEvent(
+trendradar\market_data\runner.py:273: sector_result = SectorDataUpdater(
+trendradar\market_data\sector_data_provider.py:51: class SectorDataProvider(Protocol):
+trendradar\market_data\sec_edgar_fetcher.py:135: events.append(MarketEvent(
+trendradar\market_data\storage.py:2045: MarketEvent(
+trendradar\market_data\us_event_fetcher.py:46: events.append(MarketEvent(
+trendradar\__main__.py:1110: def _crawl_rss_data(self) -> Tuple[Optional[List[Dict]], Optional[List[Dict]], Optional[List[Dict]], set]:
+trendradar\__main__.py:1263: latest_data = self.storage_manager.get_latest_rss_data(rss_data.date)
+trendradar\__main__.py:1267: all_data = self.storage_manager.get_rss_data(rss_data.date)
+trendradar\market_data\event_review_input_builder.py:66: event = MarketEvent(
+trendradar\market_data\macro_event_fetcher.py:29: MarketEvent(
+trendradar\market_data\runner.py:273: sector_result = SectorDataUpdater(
+trendradar\market_data\sector_data_provider.py:51: class SectorDataProvider(Protocol):
+trendradar\market_data\sec_edgar_fetcher.py:135: events.append(MarketEvent(
+trendradar\market_data\storage.py:2045: MarketEvent(
+trendradar\market_data\us_event_fetcher.py:46: events.append(MarketEvent(
+trendradar\storage\local.py:215: def get_rss_data(self, date: Optional[str] = None) -> Optional[RSSData]:
+trendradar\storage\local.py:223: def get_latest_rss_data(self, date: Optional[str] = None) -> Optional[RSSData]:
+trendradar\storage\manager.py:209: def get_rss_data(self, date: Optional[str] = None) -> Optional[RSSData]:
+trendradar\storage\manager.py:211: return self.get_backend().get_rss_data(date)
+trendradar\storage\manager.py:213: def get_latest_rss_data(self, date: Optional[str] = None) -> Optional[RSSData]:
+trendradar\storage\manager.py:215: return self.get_backend().get_latest_rss_data(date)
+trendradar\storage\remote.py:490: def get_rss_data(self, date: Optional[str] = None) -> Optional[RSSData]:
+trendradar\storage\remote.py:498: def get_latest_rss_data(self, date: Optional[str] = None) -> Optional[RSSData]:
 
 pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
 $
