@@ -1,2501 +1,1377 @@
 
 pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
-$ python -c "from pathlib import Path; terms=['def save_lifecycle_evidence_candidates','save_lifecycle_evidence_candidates(','def _validate_trading_status_lifecycle_event','def review_lifecycle','review_status','payload_json','parsed_evidence']; root=Path('trendradar'); seen=set(); [(print('\n'+'='*18+' '+str(p)+' '+'='*18),print('\n'.join(f'{j+1}: {lines[j]}' for j in range(max(0,i-5),min(len(lines),i+9))))) for p in root.rglob('*.py') if p.is_file() for lines in [p.read_text(encoding='utf-8').splitlines()] for i,line in enumerate(lines) if any(t in line for t in terms) and (str(p),i) not in seen and not seen.add((str(p),i))]"
+$ python - <<'PY'
+from pathlib import Path
 
-================== trendradar\market_data\lifecycle_candidate_builder.py ==================
-148:         payload = {
-149:             "requested_url": document.requested_url,
-150:             "final_url": document.final_url,
-151:             "status_code": document.status_code,
-152:             "content_type": document.content_type,
-153:             "parsed_evidence": parsed.to_dict(),
-154:             "relationship_direction_inferred": False,
-155:         }
-156:         if extra_payload:
-157:             payload.update(extra_payload)
-158:         if issuer_identity_hint:
-159:             payload["issuer_identity_hint"] = issuer_identity_hint
-160:         candidates.append({
-161:             "candidate_id": _candidate_id(
+p = Path("config/timeline.yaml")
+lines = p.read_text(encoding="utf-8").splitlines()
 
-================== trendradar\market_data\lifecycle_candidate_builder.py ==================
-178:             "source_url": document.final_url,
-179:             "source_published_at": source_published_at,
-180:             "retrieved_at": retrieved,
-181:             "content_sha256": document.content_sha256,
-182:             "evidence_excerpt": context[:1200] or decoded_text[:1200],
-183:             "payload_json": payload,
-184:             "evidence_grade": "official",
-185:         })
-186:
-187:     # 解析器尚未建立事件与日期之间的句法依存关系；仅在事件和日期都唯一时关联，
-188:     # 否则把日期证据保留在 payload 中，不冒险把公告日/最后交易日错配到事件。
-189:     associated_date = (
-190:         parsed.date_evidence[0]
-191:         if len(parsed.event_types) == 1 and len(parsed.date_evidence) == 1
+for i, line in enumerate(lines):
+    if line.strip() in ("week_map:", "day_plans:", "defaults:", "default:"):
+        start = max(0, i - 1)
+        end = min(len(lines), i + 100)
+        print(f"\n===== {p} lines {start+1}-{end} =====")
+        for n in range(start, end):
+            print(f"{n+1}: {lines[n]}")
+PY
 
-================== trendradar\market_data\lifecycle_candidate_builder.py ==================
-291:         )
-292:
-293:     return candidates
-294:
-295:
-296: def save_lifecycle_evidence_candidates(storage, candidates: Iterable[dict]) -> int:
-297:     """Persist builder output using MarketStorage's review-only candidate API."""
-298:     return storage.save_lifecycle_evidence_candidates(candidates)
+===== config\timeline.yaml lines 123-223 =====
+123:     # 因为这个模式没有划分时间段，所以 default 就是全天的行为
+124:     default:
+125:       collect: true                # 采集数据（爬取热榜 + RSS）
+126:       analyze: false               # 不做 AI 分析（节省 API 费用）
+127:       ai_mode: "current"           # AI 分析当前榜单
+128:       push: true                   # 有新内容就推送
+129:       report_mode: "incremental"   # 只推送新增内容，避免重复
+130:       once:                        # 限制每个时间段内只执行一次
+131:         analyze: false             #   不限制分析次数
+132:         push: false                #   不限制推送次数
+133:
+134:     # 没有定义任何时间段，全天都走 default
+135:     #
+136:     # 语法提示：{} 是 YAML 的「空字典」写法，表示里面没有任何内容。
+137:     # 等价于写成多行但什么都不填。后面的 [] 同理，表示「空列表」。
+138:     periods: {}
+139:     day_plans:
+140:       all_day:
+141:         periods: []                   # 空列表 = 这天不启用任何时间段
+142:     week_map:
+143:       1: "all_day"                 # 周一
+144:       2: "all_day"                 # 周二
+145:       3: "all_day"                 # 周三
+146:       4: "all_day"                 # 周四
+147:       5: "all_day"                 # 周五
+148:       6: "periods"                 # 周六
+149:       7: "all_day"                 # 周日
+150:
+151:
+152:   # ───────────────────────────────────────────────────────────
+153:   # 2️⃣ morning_evening - 早晚汇总（推荐）
+154:   #
+155:   # 全天推送当前热点 + 晚间做一次当日全天汇总。
+156:   # 适合：大多数人
+157:   #
+158:   # 默认（全天）：推送 ✓ | AI分析 ✓ | 不限推送次数
+159:   # 晚间汇总：推送 ✓ | AI分析 ✓ | 只推/分析一次
+160:   # ───────────────────────────────────────────────────────────
+161:   morning_evening:
+162:     name: "早晚汇总"
+163:     description: "全天推送 + 晚间当日汇总。适合大多数人。"
+164:
+165:     # 默认配置 ── 不命中任何时间段时的行为
+166:     default:
+167:       collect: true                # 始终采集
+168:       analyze: true                # AI 分析当前榜单
+169:       ai_mode: "current"           # AI 分析当前榜单
+170:       push: true                   # 每次推送当前在榜热点
+171:       report_mode: "current"       # 当前在榜的新闻
+172:       # frequency_file: "xxx.txt"               # 关键词文件（可选，位于 config/custom/keyword/）
+173:       # interests_file: "xxx.txt"                # AI 兴趣文件（可选，位于 config/custom/ai/）
+174:       # filter_method: "keyword"                # 筛选策略（可选: keyword | ai，不填用全局 filter.method）
+175:       once:
+176:         analyze: false             # 不限制分析次数
+177:         push: false                # 不限制推送次数
+178:
+179:     # 时间段定义 ── 只有晚间汇总需要特殊处理
+180:     periods:
+181:       evening_summary:
+182:         name: "晚间汇总"
+183:         start: "20:00"
+184:         end: "22:00"
+185:         # frequency_file: "xxx.txt"               # 关键词文件（可选，位于 config/custom/keyword/）
+186:         # interests_file: "xxx.txt"                # AI 兴趣文件（可选，位于 config/custom/ai/）
+187:         # filter_method: "keyword"                # 筛选策略（可选: keyword | ai，不填用全局 filter.method）
+188:         analyze: true              # 晚间做 AI 分析
+189:         ai_mode: "daily"           # AI 也汇总全天内容
+190:         report_mode: "daily"       # 切换为当日全部新闻汇总
+191:         once:
+192:           analyze: true            # 窗口内只分析一次
+193:           push: true               # 窗口内只推送一次
+194:
+195:     # 日计划 ── 把时间段组装成一天的安排
+196:     day_plans:
+197:       all_day:
+198:         periods: ["evening_summary"]
+199:
+200:     # 周映射 ── 每天用哪个日计划（1=周一 ... 7=周日）
+201:     week_map:
+202:       1: "all_day"
+203:       2: "all_day"
+204:       3: "all_day"
+205:       4: "all_day"
+206:       5: "all_day"
+207:       6: "all_day"
+208:       7: "all_day"
+209:
+210:
+211:   # ───────────────────────────────────────────────────────────
+212:   # 3️⃣ office_hours - 办公时间推送
+213:   #
+214:   # 工作日三段式推送，周末增量自由推。
+215:   # 适合：上班族、企业用户
+216:   #
+217:   # 默认（静默期）：推送 ✗ | AI分析 ✗
+218:   # 到岗速览：推送 ✓ | AI分析 ✓ | 只推一次
+219:   # 午间热点：推送 ✓ | AI分析 ✗ | 只推一次
+220:   # 收工汇总：推送 ✓ | AI分析 ✓ | 只推一次
+221:   # 周末自由：推送 ✓ | AI分析 ✗ | 不限推送次数
+222:   # ───────────────────────────────────────────────────────────
+223:   office_hours:
 
-================== trendradar\market_data\lifecycle_candidate_builder.py ==================
-293:     return candidates
-294:
-295:
-296: def save_lifecycle_evidence_candidates(storage, candidates: Iterable[dict]) -> int:
-297:     """Persist builder output using MarketStorage's review-only candidate API."""
-298:     return storage.save_lifecycle_evidence_candidates(candidates)
+===== config\timeline.yaml lines 138-238 =====
+138:     periods: {}
+139:     day_plans:
+140:       all_day:
+141:         periods: []                   # 空列表 = 这天不启用任何时间段
+142:     week_map:
+143:       1: "all_day"                 # 周一
+144:       2: "all_day"                 # 周二
+145:       3: "all_day"                 # 周三
+146:       4: "all_day"                 # 周四
+147:       5: "all_day"                 # 周五
+148:       6: "periods"                 # 周六
+149:       7: "all_day"                 # 周日
+150:
+151:
+152:   # ───────────────────────────────────────────────────────────
+153:   # 2️⃣ morning_evening - 早晚汇总（推荐）
+154:   #
+155:   # 全天推送当前热点 + 晚间做一次当日全天汇总。
+156:   # 适合：大多数人
+157:   #
+158:   # 默认（全天）：推送 ✓ | AI分析 ✓ | 不限推送次数
+159:   # 晚间汇总：推送 ✓ | AI分析 ✓ | 只推/分析一次
+160:   # ───────────────────────────────────────────────────────────
+161:   morning_evening:
+162:     name: "早晚汇总"
+163:     description: "全天推送 + 晚间当日汇总。适合大多数人。"
+164:
+165:     # 默认配置 ── 不命中任何时间段时的行为
+166:     default:
+167:       collect: true                # 始终采集
+168:       analyze: true                # AI 分析当前榜单
+169:       ai_mode: "current"           # AI 分析当前榜单
+170:       push: true                   # 每次推送当前在榜热点
+171:       report_mode: "current"       # 当前在榜的新闻
+172:       # frequency_file: "xxx.txt"               # 关键词文件（可选，位于 config/custom/keyword/）
+173:       # interests_file: "xxx.txt"                # AI 兴趣文件（可选，位于 config/custom/ai/）
+174:       # filter_method: "keyword"                # 筛选策略（可选: keyword | ai，不填用全局 filter.method）
+175:       once:
+176:         analyze: false             # 不限制分析次数
+177:         push: false                # 不限制推送次数
+178:
+179:     # 时间段定义 ── 只有晚间汇总需要特殊处理
+180:     periods:
+181:       evening_summary:
+182:         name: "晚间汇总"
+183:         start: "20:00"
+184:         end: "22:00"
+185:         # frequency_file: "xxx.txt"               # 关键词文件（可选，位于 config/custom/keyword/）
+186:         # interests_file: "xxx.txt"                # AI 兴趣文件（可选，位于 config/custom/ai/）
+187:         # filter_method: "keyword"                # 筛选策略（可选: keyword | ai，不填用全局 filter.method）
+188:         analyze: true              # 晚间做 AI 分析
+189:         ai_mode: "daily"           # AI 也汇总全天内容
+190:         report_mode: "daily"       # 切换为当日全部新闻汇总
+191:         once:
+192:           analyze: true            # 窗口内只分析一次
+193:           push: true               # 窗口内只推送一次
+194:
+195:     # 日计划 ── 把时间段组装成一天的安排
+196:     day_plans:
+197:       all_day:
+198:         periods: ["evening_summary"]
+199:
+200:     # 周映射 ── 每天用哪个日计划（1=周一 ... 7=周日）
+201:     week_map:
+202:       1: "all_day"
+203:       2: "all_day"
+204:       3: "all_day"
+205:       4: "all_day"
+206:       5: "all_day"
+207:       6: "all_day"
+208:       7: "all_day"
+209:
+210:
+211:   # ───────────────────────────────────────────────────────────
+212:   # 3️⃣ office_hours - 办公时间推送
+213:   #
+214:   # 工作日三段式推送，周末增量自由推。
+215:   # 适合：上班族、企业用户
+216:   #
+217:   # 默认（静默期）：推送 ✗ | AI分析 ✗
+218:   # 到岗速览：推送 ✓ | AI分析 ✓ | 只推一次
+219:   # 午间热点：推送 ✓ | AI分析 ✗ | 只推一次
+220:   # 收工汇总：推送 ✓ | AI分析 ✓ | 只推一次
+221:   # 周末自由：推送 ✓ | AI分析 ✗ | 不限推送次数
+222:   # ───────────────────────────────────────────────────────────
+223:   office_hours:
+224:     name: "办公时间"
+225:     description: "工作日三段式推送（到岗→午间→收工），周末增量自由推送。"
+226:
+227:     default:
+228:       collect: true
+229:       analyze: false
+230:       ai_mode: "current"
+231:       push: false                  # 默认不推送
+232:       report_mode: "current"
+233:       once:
+234:         analyze: true              # 每个时段只分析一次
+235:         push: true                 # 每个时段只推送一次
+236:
+237:     periods:
+238:       morning_briefing:
 
-================== trendradar\market_data\lifecycle_trading_status_adapter.py ==================
-127:             if relation.get("candidate_id") != candidate_id:
-128:                 continue
-129:             if relation.get("relation_type") != "supports_procedure":
-130:                 continue
-131:
-132:             if candidate.get("review_status") != "verified":
-133:                 continue
-134:             if candidate.get("candidate_kind") != "event":
-135:                 continue
-136:             if candidate.get("evidence_grade") != "official":
-137:                 continue
-138:             if candidate.get("security_code") != security_code:
-139:                 continue
-140:             if candidate.get("event_type") != expected_type:
+===== config\timeline.yaml lines 141-241 =====
+141:         periods: []                   # 空列表 = 这天不启用任何时间段
+142:     week_map:
+143:       1: "all_day"                 # 周一
+144:       2: "all_day"                 # 周二
+145:       3: "all_day"                 # 周三
+146:       4: "all_day"                 # 周四
+147:       5: "all_day"                 # 周五
+148:       6: "periods"                 # 周六
+149:       7: "all_day"                 # 周日
+150:
+151:
+152:   # ───────────────────────────────────────────────────────────
+153:   # 2️⃣ morning_evening - 早晚汇总（推荐）
+154:   #
+155:   # 全天推送当前热点 + 晚间做一次当日全天汇总。
+156:   # 适合：大多数人
+157:   #
+158:   # 默认（全天）：推送 ✓ | AI分析 ✓ | 不限推送次数
+159:   # 晚间汇总：推送 ✓ | AI分析 ✓ | 只推/分析一次
+160:   # ───────────────────────────────────────────────────────────
+161:   morning_evening:
+162:     name: "早晚汇总"
+163:     description: "全天推送 + 晚间当日汇总。适合大多数人。"
+164:
+165:     # 默认配置 ── 不命中任何时间段时的行为
+166:     default:
+167:       collect: true                # 始终采集
+168:       analyze: true                # AI 分析当前榜单
+169:       ai_mode: "current"           # AI 分析当前榜单
+170:       push: true                   # 每次推送当前在榜热点
+171:       report_mode: "current"       # 当前在榜的新闻
+172:       # frequency_file: "xxx.txt"               # 关键词文件（可选，位于 config/custom/keyword/）
+173:       # interests_file: "xxx.txt"                # AI 兴趣文件（可选，位于 config/custom/ai/）
+174:       # filter_method: "keyword"                # 筛选策略（可选: keyword | ai，不填用全局 filter.method）
+175:       once:
+176:         analyze: false             # 不限制分析次数
+177:         push: false                # 不限制推送次数
+178:
+179:     # 时间段定义 ── 只有晚间汇总需要特殊处理
+180:     periods:
+181:       evening_summary:
+182:         name: "晚间汇总"
+183:         start: "20:00"
+184:         end: "22:00"
+185:         # frequency_file: "xxx.txt"               # 关键词文件（可选，位于 config/custom/keyword/）
+186:         # interests_file: "xxx.txt"                # AI 兴趣文件（可选，位于 config/custom/ai/）
+187:         # filter_method: "keyword"                # 筛选策略（可选: keyword | ai，不填用全局 filter.method）
+188:         analyze: true              # 晚间做 AI 分析
+189:         ai_mode: "daily"           # AI 也汇总全天内容
+190:         report_mode: "daily"       # 切换为当日全部新闻汇总
+191:         once:
+192:           analyze: true            # 窗口内只分析一次
+193:           push: true               # 窗口内只推送一次
+194:
+195:     # 日计划 ── 把时间段组装成一天的安排
+196:     day_plans:
+197:       all_day:
+198:         periods: ["evening_summary"]
+199:
+200:     # 周映射 ── 每天用哪个日计划（1=周一 ... 7=周日）
+201:     week_map:
+202:       1: "all_day"
+203:       2: "all_day"
+204:       3: "all_day"
+205:       4: "all_day"
+206:       5: "all_day"
+207:       6: "all_day"
+208:       7: "all_day"
+209:
+210:
+211:   # ───────────────────────────────────────────────────────────
+212:   # 3️⃣ office_hours - 办公时间推送
+213:   #
+214:   # 工作日三段式推送，周末增量自由推。
+215:   # 适合：上班族、企业用户
+216:   #
+217:   # 默认（静默期）：推送 ✗ | AI分析 ✗
+218:   # 到岗速览：推送 ✓ | AI分析 ✓ | 只推一次
+219:   # 午间热点：推送 ✓ | AI分析 ✗ | 只推一次
+220:   # 收工汇总：推送 ✓ | AI分析 ✓ | 只推一次
+221:   # 周末自由：推送 ✓ | AI分析 ✗ | 不限推送次数
+222:   # ───────────────────────────────────────────────────────────
+223:   office_hours:
+224:     name: "办公时间"
+225:     description: "工作日三段式推送（到岗→午间→收工），周末增量自由推送。"
+226:
+227:     default:
+228:       collect: true
+229:       analyze: false
+230:       ai_mode: "current"
+231:       push: false                  # 默认不推送
+232:       report_mode: "current"
+233:       once:
+234:         analyze: true              # 每个时段只分析一次
+235:         push: true                 # 每个时段只推送一次
+236:
+237:     periods:
+238:       morning_briefing:
+239:         name: "到岗速览"
+240:         start: "09:00"
+241:         end: "11:00"
 
-================== trendradar\market_data\lifecycle_trading_status_adapter.py ==================
-176:             if published is None or retrieved is None:
-177:                 continue
-178:             if published > evaluated or retrieved > evaluated:
-179:                 continue
-180:
-181:             payload_raw = candidate.get("payload_json")
-182:             try:
-183:                 payload = json.loads(payload_raw)
-184:             except (TypeError, ValueError):
-185:                 continue
-186:
-187:             if not isinstance(payload, dict):
-188:                 continue
-189:
+===== config\timeline.yaml lines 165-265 =====
+165:     # 默认配置 ── 不命中任何时间段时的行为
+166:     default:
+167:       collect: true                # 始终采集
+168:       analyze: true                # AI 分析当前榜单
+169:       ai_mode: "current"           # AI 分析当前榜单
+170:       push: true                   # 每次推送当前在榜热点
+171:       report_mode: "current"       # 当前在榜的新闻
+172:       # frequency_file: "xxx.txt"               # 关键词文件（可选，位于 config/custom/keyword/）
+173:       # interests_file: "xxx.txt"                # AI 兴趣文件（可选，位于 config/custom/ai/）
+174:       # filter_method: "keyword"                # 筛选策略（可选: keyword | ai，不填用全局 filter.method）
+175:       once:
+176:         analyze: false             # 不限制分析次数
+177:         push: false                # 不限制推送次数
+178:
+179:     # 时间段定义 ── 只有晚间汇总需要特殊处理
+180:     periods:
+181:       evening_summary:
+182:         name: "晚间汇总"
+183:         start: "20:00"
+184:         end: "22:00"
+185:         # frequency_file: "xxx.txt"               # 关键词文件（可选，位于 config/custom/keyword/）
+186:         # interests_file: "xxx.txt"                # AI 兴趣文件（可选，位于 config/custom/ai/）
+187:         # filter_method: "keyword"                # 筛选策略（可选: keyword | ai，不填用全局 filter.method）
+188:         analyze: true              # 晚间做 AI 分析
+189:         ai_mode: "daily"           # AI 也汇总全天内容
+190:         report_mode: "daily"       # 切换为当日全部新闻汇总
+191:         once:
+192:           analyze: true            # 窗口内只分析一次
+193:           push: true               # 窗口内只推送一次
+194:
+195:     # 日计划 ── 把时间段组装成一天的安排
+196:     day_plans:
+197:       all_day:
+198:         periods: ["evening_summary"]
+199:
+200:     # 周映射 ── 每天用哪个日计划（1=周一 ... 7=周日）
+201:     week_map:
+202:       1: "all_day"
+203:       2: "all_day"
+204:       3: "all_day"
+205:       4: "all_day"
+206:       5: "all_day"
+207:       6: "all_day"
+208:       7: "all_day"
+209:
+210:
+211:   # ───────────────────────────────────────────────────────────
+212:   # 3️⃣ office_hours - 办公时间推送
+213:   #
+214:   # 工作日三段式推送，周末增量自由推。
+215:   # 适合：上班族、企业用户
+216:   #
+217:   # 默认（静默期）：推送 ✗ | AI分析 ✗
+218:   # 到岗速览：推送 ✓ | AI分析 ✓ | 只推一次
+219:   # 午间热点：推送 ✓ | AI分析 ✗ | 只推一次
+220:   # 收工汇总：推送 ✓ | AI分析 ✓ | 只推一次
+221:   # 周末自由：推送 ✓ | AI分析 ✗ | 不限推送次数
+222:   # ───────────────────────────────────────────────────────────
+223:   office_hours:
+224:     name: "办公时间"
+225:     description: "工作日三段式推送（到岗→午间→收工），周末增量自由推送。"
+226:
+227:     default:
+228:       collect: true
+229:       analyze: false
+230:       ai_mode: "current"
+231:       push: false                  # 默认不推送
+232:       report_mode: "current"
+233:       once:
+234:         analyze: true              # 每个时段只分析一次
+235:         push: true                 # 每个时段只推送一次
+236:
+237:     periods:
+238:       morning_briefing:
+239:         name: "到岗速览"
+240:         start: "09:00"
+241:         end: "11:00"
+242:         analyze: true              # AI 分析当前热点
+243:         ai_mode: "current"         # AI 分析当前榜单
+244:         push: true                 # 到岗后看当前热点
+245:         report_mode: "current"     # 当前在榜的新闻
+246:         # once 继承 default（analyze: true, push: true）→ 只推/分析一次
+247:
+248:       noon_update:
+249:         name: "午间热点"
+250:         start: "13:00"
+251:         end: "15:00"
+252:         push: true                 # 午间推送当前在榜热点
+253:         report_mode: "current"     # 当前在榜的新闻
+254:         # analyze 继承 default: false → 午间不做 AI 分析，节省 API
+255:         # once 继承 default（push: true）→ 只推一次
+256:
+257:       closing_summary:
+258:         name: "收工汇总"
+259:         start: "17:00"
+260:         end: "19:00"
+261:         analyze: true              # AI 做全天汇总分析
+262:         ai_mode: "daily"           # AI 也分析全天内容
+263:         push: true                 # 下班前推送当日完整汇总
+264:         report_mode: "daily"       # 当日全部新闻汇总
+265:         # once 继承 default（analyze: true, push: true）→ 只推/分析一次
 
-================== trendradar\market_data\lifecycle_trading_status_adapter.py ==================
-185:                 continue
-186:
-187:             if not isinstance(payload, dict):
-188:                 continue
-189:
-190:             parsed = payload.get("parsed_evidence")
-191:             if not isinstance(parsed, dict):
-192:                 continue
-193:
-194:             codes = parsed.get("security_codes")
-195:             event_types = parsed.get("event_types")
-196:             date_evidence = parsed.get("date_evidence")
-197:
-198:             if not isinstance(codes, list) or security_code not in codes:
-
-================== trendradar\market_data\neeq_date_reconciliation_audit.py ==================
-79:                 ),
-80:                 "source_attachment_url": source_item.get("url") or item.get("url"),
-81:                 "official_result_record_id": comparison.get("record_id"),
-82:                 "original_comparison_status": status,
-83:                 "original_issues": comparison.get("issues") or [],
-84:                 "review_status": "pending_manual_review",
-85:                 "confirmed_legal_fact": False,
-86:                 "formal_lifecycle_write_allowed": False,
-87:             })
-88:
-89:     candidate_refs = {}
-90:     for task in manifest.get("tasks") or []:
-91:         for candidate in task.get("linked_candidates") or []:
-92:             code = str(candidate.get("company_code") or "").strip()
-
-================== trendradar\market_data\neeq_followup_evidence_tracker.py ==================
-84:             "published_date": _clean(row.get("published_date")) or None,
-85:             "source_sha256": _clean(row.get("source_sha256")) or None,
-86:             "related_dates": row.get("related_dates") or {},
-87:             "review_notes": _clean(row.get("review_notes")) or None,
-88:             "evidence_fingerprint": fingerprint,
-89:             "review_status": "pending_manual_review",
-90:             "supports_legal_fact": None,
-91:             "confirmed_legal_fact": False,
-92:             "formal_lifecycle_write_allowed": False,
-93:         })
-94:
-95:     tasks = []
-96:     for key, case in sorted(cases.items()):
-97:         code, notice_number = key
-
-================== trendradar\market_data\neeq_historical_evidence_register.py ==================
-150:             "page_number": row.get("page_number"),
-151:             "section": _clean(row.get("section")) or None,
-152:             "date_type_valid": type_valid,
-153:             "date_value_valid": value_valid,
-154:             "source_quote_present": bool(quote),
-155:             "assertion_review_status": (
-156:                 "pending_manual_review"
-157:                 if type_valid and value_valid and quote
-158:                 else "date_assertion_incomplete_pending_review"
-159:             ),
-160:             "review_status": "pending_manual_review",
-161:             "confirmed_legal_fact": False,
-162:             "formal_lifecycle_write_allowed": False,
-163:         })
-
-================== trendradar\market_data\neeq_historical_evidence_register.py ==================
-155:             "assertion_review_status": (
-156:                 "pending_manual_review"
-157:                 if type_valid and value_valid and quote
-158:                 else "date_assertion_incomplete_pending_review"
-159:             ),
-160:             "review_status": "pending_manual_review",
-161:             "confirmed_legal_fact": False,
-162:             "formal_lifecycle_write_allowed": False,
-163:         })
-164:     return result
-165:
-166:
-167: def build_neeq_historical_evidence_register(
-168:     tracker_report: dict,
-
-================== trendradar\market_data\neeq_historical_evidence_register.py ==================
-218:         assertion_complete = bool(assertions) and all(
-219:             item["date_type_valid"] and item["date_value_valid"] and item["source_quote"]
-220:             for item in assertions
-221:         )
-222:         if file_status == "sha256_mismatch":
-223:             review_status = "file_integrity_mismatch"
-224:         elif file_status != "sha256_match":
-225:             review_status = "source_file_or_path_incomplete"
-226:         elif not metadata_complete:
-227:             review_status = "source_metadata_incomplete"
-228:         elif not assertion_complete:
-229:             review_status = "date_assertion_incomplete_pending_review"
-230:         else:
-231:             review_status = "evidence_integrity_complete_pending_manual_review"
-
-================== trendradar\market_data\neeq_historical_evidence_register.py ==================
-220:             for item in assertions
-221:         )
-222:         if file_status == "sha256_mismatch":
-223:             review_status = "file_integrity_mismatch"
-224:         elif file_status != "sha256_match":
-225:             review_status = "source_file_or_path_incomplete"
-226:         elif not metadata_complete:
-227:             review_status = "source_metadata_incomplete"
-228:         elif not assertion_complete:
-229:             review_status = "date_assertion_incomplete_pending_review"
-230:         else:
-231:             review_status = "evidence_integrity_complete_pending_manual_review"
-232:
-233:         fingerprint_payload = "|".join((code, notice, actual_sha or relative_path, evidence_type))
-
-================== trendradar\market_data\neeq_historical_evidence_register.py ==================
-222:         if file_status == "sha256_mismatch":
-223:             review_status = "file_integrity_mismatch"
-224:         elif file_status != "sha256_match":
-225:             review_status = "source_file_or_path_incomplete"
-226:         elif not metadata_complete:
-227:             review_status = "source_metadata_incomplete"
-228:         elif not assertion_complete:
-229:             review_status = "date_assertion_incomplete_pending_review"
-230:         else:
-231:             review_status = "evidence_integrity_complete_pending_manual_review"
-232:
-233:         fingerprint_payload = "|".join((code, notice, actual_sha or relative_path, evidence_type))
-234:         fingerprint = hashlib.sha256(fingerprint_payload.encode("utf-8")).hexdigest()
-235:         if fingerprint in fingerprints:
-
-================== trendradar\market_data\neeq_historical_evidence_register.py ==================
-224:         elif file_status != "sha256_match":
-225:             review_status = "source_file_or_path_incomplete"
-226:         elif not metadata_complete:
-227:             review_status = "source_metadata_incomplete"
-228:         elif not assertion_complete:
-229:             review_status = "date_assertion_incomplete_pending_review"
-230:         else:
-231:             review_status = "evidence_integrity_complete_pending_manual_review"
-232:
-233:         fingerprint_payload = "|".join((code, notice, actual_sha or relative_path, evidence_type))
-234:         fingerprint = hashlib.sha256(fingerprint_payload.encode("utf-8")).hexdigest()
-235:         if fingerprint in fingerprints:
-236:             continue
-237:         fingerprints.add(fingerprint)
-
-================== trendradar\market_data\neeq_historical_evidence_register.py ==================
-226:         elif not metadata_complete:
-227:             review_status = "source_metadata_incomplete"
-228:         elif not assertion_complete:
-229:             review_status = "date_assertion_incomplete_pending_review"
-230:         else:
-231:             review_status = "evidence_integrity_complete_pending_manual_review"
-232:
-233:         fingerprint_payload = "|".join((code, notice, actual_sha or relative_path, evidence_type))
-234:         fingerprint = hashlib.sha256(fingerprint_payload.encode("utf-8")).hexdigest()
-235:         if fingerprint in fingerprints:
-236:             continue
-237:         fingerprints.add(fingerprint)
-238:         linked.setdefault(key, []).append({
-239:             "evidence_id": _clean(row.get("evidence_id")) or f"neeq-evidence-{fingerprint[:16]}",
-
-================== trendradar\market_data\neeq_historical_evidence_register.py ==================
-250:             "declared_sha256": _clean(row.get("source_sha256")) or None,
-251:             "file_integrity_status": file_status,
-252:             "date_assertions": assertions,
-253:             "review_notes": _clean(row.get("review_notes")) or None,
-254:             "evidence_fingerprint": fingerprint,
-255:             "review_status": review_status,
-256:             "source_authority_status": "pending_manual_source_verification",
-257:             "supports_legal_fact": None,
-258:             "confirmed_legal_fact": False,
-259:             "formal_lifecycle_write_allowed": False,
-260:         })
-261:
-262:     dossiers = []
-263:     for key, task in sorted(tasks.items()):
-
-================== trendradar\market_data\neeq_historical_evidence_register.py ==================
-276:         })
+===== config\timeline.yaml lines 195-295 =====
+195:     # 日计划 ── 把时间段组装成一天的安排
+196:     day_plans:
+197:       all_day:
+198:         periods: ["evening_summary"]
+199:
+200:     # 周映射 ── 每天用哪个日计划（1=周一 ... 7=周日）
+201:     week_map:
+202:       1: "all_day"
+203:       2: "all_day"
+204:       3: "all_day"
+205:       4: "all_day"
+206:       5: "all_day"
+207:       6: "all_day"
+208:       7: "all_day"
+209:
+210:
+211:   # ───────────────────────────────────────────────────────────
+212:   # 3️⃣ office_hours - 办公时间推送
+213:   #
+214:   # 工作日三段式推送，周末增量自由推。
+215:   # 适合：上班族、企业用户
+216:   #
+217:   # 默认（静默期）：推送 ✗ | AI分析 ✗
+218:   # 到岗速览：推送 ✓ | AI分析 ✓ | 只推一次
+219:   # 午间热点：推送 ✓ | AI分析 ✗ | 只推一次
+220:   # 收工汇总：推送 ✓ | AI分析 ✓ | 只推一次
+221:   # 周末自由：推送 ✓ | AI分析 ✗ | 不限推送次数
+222:   # ───────────────────────────────────────────────────────────
+223:   office_hours:
+224:     name: "办公时间"
+225:     description: "工作日三段式推送（到岗→午间→收工），周末增量自由推送。"
+226:
+227:     default:
+228:       collect: true
+229:       analyze: false
+230:       ai_mode: "current"
+231:       push: false                  # 默认不推送
+232:       report_mode: "current"
+233:       once:
+234:         analyze: true              # 每个时段只分析一次
+235:         push: true                 # 每个时段只推送一次
+236:
+237:     periods:
+238:       morning_briefing:
+239:         name: "到岗速览"
+240:         start: "09:00"
+241:         end: "11:00"
+242:         analyze: true              # AI 分析当前热点
+243:         ai_mode: "current"         # AI 分析当前榜单
+244:         push: true                 # 到岗后看当前热点
+245:         report_mode: "current"     # 当前在榜的新闻
+246:         # once 继承 default（analyze: true, push: true）→ 只推/分析一次
+247:
+248:       noon_update:
+249:         name: "午间热点"
+250:         start: "13:00"
+251:         end: "15:00"
+252:         push: true                 # 午间推送当前在榜热点
+253:         report_mode: "current"     # 当前在榜的新闻
+254:         # analyze 继承 default: false → 午间不做 AI 分析，节省 API
+255:         # once 继承 default（push: true）→ 只推一次
+256:
+257:       closing_summary:
+258:         name: "收工汇总"
+259:         start: "17:00"
+260:         end: "19:00"
+261:         analyze: true              # AI 做全天汇总分析
+262:         ai_mode: "daily"           # AI 也分析全天内容
+263:         push: true                 # 下班前推送当日完整汇总
+264:         report_mode: "daily"       # 当日全部新闻汇总
+265:         # once 继承 default（analyze: true, push: true）→ 只推/分析一次
+266:
+267:       weekend_free:
+268:         name: "周末自由"
+269:         start: "08:00"
+270:         end: "23:00"
+271:         ai_mode: "current"         # AI 分析当前榜单
+272:         push: true                 # 有新增就推送
+273:         report_mode: "incremental" # 增量模式：有新增才推，没有就安静
+274:         once:
+275:           analyze: false           # 不限制分析次数
+276:           push: false              # 不限制推送次数
 277:
-278:     status_counts = {}
-279:     all_records = [record for rows in linked.values() for record in rows]
-280:     for record in all_records:
-281:         status = record["review_status"]
-282:         status_counts[status] = status_counts.get(status, 0) + 1
-283:     return {
-284:         "schema_version": 1,
-285:         "register_version": "neeq_historical_evidence_register_v1",
-286:         "date_classification_version": 1,
-287:         "generated_at": generated_at or datetime.now(timezone.utc).isoformat(),
-288:         "source_tracker_version": tracker_report.get("tracker_version"),
-289:         "summary": {
-
-================== trendradar\market_data\neeq_historical_evidence_register.py ==================
-288:         "source_tracker_version": tracker_report.get("tracker_version"),
-289:         "summary": {
-290:             "task_count": len(dossiers),
-291:             "evidence_record_count": len(all_records),
-292:             "date_assertion_count": sum(len(row["date_assertions"]) for row in all_records),
-293:             "review_status_counts": status_counts,
-294:             "unlinked_evidence_count": len(unlinked),
-295:             "sha256_match_count": sum(row["file_integrity_status"] == "sha256_match" for row in all_records),
-296:             "sha256_mismatch_count": sum(row["file_integrity_status"] == "sha256_mismatch" for row in all_records),
-297:         },
-298:         "dossiers": dossiers,
-299:         "unlinked_evidence_records": unlinked,
-300:         "safety": {
-301:             "network_downloads": 0,
-
-================== trendradar\market_data\neeq_lifecycle_case_review.py ==================
-57:                     "source_url": record.get("source_url"),
-58:                     "source_file": record.get("source_file"),
-59:                     "source_sha256": record.get("source_sha256"),
-60:                     "source_quote": assertion.get("source_quote"),
-61:                     "page_number": assertion.get("page_number"),
-62:                     "assertion_review_status": assertion.get("assertion_review_status"),
-63:                     "evidence_review_status": record.get("review_status"),
-64:                 })
-65:         official_case = official_cases.get(code, {})
-66:         official_candidates = []
-67:         for candidate in official_case.get("date_evidence_candidates") or []:
-68:             date_value = _clean(candidate.get("date_value"))
-69:             if not date_value:
-70:                 continue
-
-================== trendradar\market_data\neeq_lifecycle_case_review.py ==================
-58:                     "source_file": record.get("source_file"),
-59:                     "source_sha256": record.get("source_sha256"),
-60:                     "source_quote": assertion.get("source_quote"),
-61:                     "page_number": assertion.get("page_number"),
-62:                     "assertion_review_status": assertion.get("assertion_review_status"),
-63:                     "evidence_review_status": record.get("review_status"),
-64:                 })
-65:         official_case = official_cases.get(code, {})
-66:         official_candidates = []
-67:         for candidate in official_case.get("date_evidence_candidates") or []:
-68:             date_value = _clean(candidate.get("date_value"))
-69:             if not date_value:
-70:                 continue
-71:             official_candidates.append({
-
-================== trendradar\market_data\neeq_lifecycle_case_review.py ==================
-82:                     if page.get("response_sha256") == candidate.get("raw_response_sha256")
-83:                 ), None),
-84:                 "source_sha256": candidate.get("raw_response_sha256"),
-85:                 "source_quote": f"官方结果接口 delistingDate={date_value}",
-86:                 "page_number": None,
-87:                 "assertion_review_status": "candidate_pending_manual_review",
-88:                 "evidence_review_status": "candidate_pending_manual_review",
-89:             })
-90:         observations.extend(official_candidates)
-91:         observations.sort(key=lambda row: (row["date_value"], row["date_type"], row["source_evidence_id"] or ""))
-92:
-93:         date_types = {row["date_type"] for row in observations}
-94:         has_resumption = "transfer_resumption_date" in date_types
-95:         has_planned_termination = "planned_termination_date" in date_types
-
-================== trendradar\market_data\neeq_lifecycle_case_review.py ==================
-83:                 ), None),
-84:                 "source_sha256": candidate.get("raw_response_sha256"),
-85:                 "source_quote": f"官方结果接口 delistingDate={date_value}",
-86:                 "page_number": None,
-87:                 "assertion_review_status": "candidate_pending_manual_review",
-88:                 "evidence_review_status": "candidate_pending_manual_review",
-89:             })
-90:         observations.extend(official_candidates)
-91:         observations.sort(key=lambda row: (row["date_value"], row["date_type"], row["source_evidence_id"] or ""))
-92:
-93:         date_types = {row["date_type"] for row in observations}
-94:         has_resumption = "transfer_resumption_date" in date_types
-95:         has_planned_termination = "planned_termination_date" in date_types
-96:         has_actual_result = bool({"official_result_delisting_date", "legal_termination_date"} & date_types)
-
-================== trendradar\market_data\neeq_lifecycle_case_review.py ==================
-93:         date_types = {row["date_type"] for row in observations}
-94:         has_resumption = "transfer_resumption_date" in date_types
-95:         has_planned_termination = "planned_termination_date" in date_types
-96:         has_actual_result = bool({"official_result_delisting_date", "legal_termination_date"} & date_types)
-97:         metadata_incomplete = sum(
-98:             record.get("review_status") == "source_metadata_incomplete"
-99:             for record in evidence_records
-100:         )
-101:         integrity_problem = sum(
-102:             record.get("file_integrity_status") != "sha256_match"
-103:             for record in evidence_records
-104:         )
-105:         flags = []
-106:         if not has_resumption:
-
-================== trendradar\market_data\neeq_lifecycle_case_review.py ==================
-156:                     "source_title": record.get("source_title"),
-157:                     "source_url": record.get("source_url"),
-158:                     "source_file": record.get("source_file"),
-159:                     "source_sha256": record.get("source_sha256"),
-160:                     "file_integrity_status": record.get("file_integrity_status"),
-161:                     "review_status": record.get("review_status"),
-162:                     "source_authority_status": record.get("source_authority_status"),
-163:                 }
-164:                 for record in evidence_records
-165:             ],
-166:             "timeline": observations,
-167:             "coverage": {
-168:                 "explicit_transfer_resumption_evidence_found": has_resumption,
-169:                 "planned_termination_date_found": has_planned_termination,
-
-================== trendradar\market_data\neeq_lifecycle_case_review.py ==================
-170:                 "actual_termination_result_evidence_found": has_actual_result,
-171:                 "source_metadata_incomplete_record_count": metadata_incomplete,
-172:                 "file_integrity_problem_count": integrity_problem,
-173:             },
-174:             "review_flags": flags,
-175:             "review_status": "pending_manual_review",
-176:             "confirmed_legal_fact": False,
-177:             "formal_lifecycle_write_allowed": False,
-178:         })
-179:
-180:     return {
-181:         "schema_version": 1,
-182:         "report_version": "neeq_lifecycle_case_review_v1",
-183:         "generated_at": generated_at or datetime.now(timezone.utc).isoformat(),
-
-================== trendradar\market_data\neeq_lifecycle_event_aggregator.py ==================
-8: from collections import defaultdict
-9: from typing import Iterable
-10:
-11:
-12: def _payload(row: dict) -> dict:
-13:     value = row.get("payload_json") or {}
-14:     if isinstance(value, str):
-15:         try:
-16:             value = json.loads(value)
-17:         except (TypeError, ValueError):
-18:             return {}
-19:     return value if isinstance(value, dict) else {}
-20:
-21:
-
-================== trendradar\market_data\neeq_lifecycle_event_aggregator.py ==================
-18:             return {}
-19:     return value if isinstance(value, dict) else {}
-20:
-21:
-22: def _date_evidence(payload: dict, row: dict | None = None) -> list[dict]:
-23:     parsed = payload.get("parsed_evidence") or {}
-24:     candidates = []
-25:     if isinstance(parsed, dict):
-26:         candidates.append(parsed.get("date_evidence"))
-27:     candidates.extend((
-28:         payload.get("result_date_evidence"),
-29:         payload.get("date_evidence"),
-30:         (row or {}).get("date_evidence"),
-31:     ))
-
-================== trendradar\market_data\neeq_lifecycle_event_aggregator.py ==================
-108:             evidence.append({
-109:                 "candidate_id": str(row.get("candidate_id") or ""),
-110:                 "source_title": str(row.get("source_title") or ""),
-111:                 "source_url": str(row.get("source_url") or ""),
-112:                 "source_published_at": str(row.get("source_published_at") or ""),
-113:                 "review_status": str(row.get("review_status") or "pending"),
-114:                 "notice_classification": payload.get("notice_classification") or row.get("notice_classification", {}),
-115:             })
-116:         output.append({
-117:             "event_group_id": group_id,
-118:             "exchange": "NEEQ",
-119:             "issuer_code": issuer_code,
-120:             "issuer_names": sorted(identity_names),
-121:             "event_type": event_type,
-
-================== trendradar\market_data\neeq_lifecycle_event_aggregator.py ==================
-124:             "evidence": evidence,
-125:             "date_evidence": [
-126:                 {"date_type": kind, "value": value}
-127:                 for kind, value in sorted(observed_dates)
-128:             ],
-129:             "review_status": "pending",
-130:             "confirmed_legal_fact": False,
-131:             "formal_lifecycle_write_allowed": False,
-132:         })
-133:
-134:     for row in ungrouped:
-135:         payload = _payload(row)
-136:         hint = payload.get("issuer_identity_hint") or row.get("issuer_identity_hint") or {}
-137:         if not isinstance(hint, dict):
-
-================== trendradar\market_data\neeq_lifecycle_event_aggregator.py ==================
-146:             "evidence": [{
-147:                 "candidate_id": str(row.get("candidate_id") or ""),
-148:                 "source_title": str(row.get("source_title") or ""),
-149:                 "source_url": str(row.get("source_url") or ""),
-150:                 "source_published_at": str(row.get("source_published_at") or ""),
-151:                 "review_status": str(row.get("review_status") or "pending"),
-152:                 "notice_classification": payload.get("notice_classification") or row.get("notice_classification", {}),
-153:             }],
-154:             "date_evidence": [],
-155:             "review_status": "pending",
-156:             "confirmed_legal_fact": False,
-157:             "formal_lifecycle_write_allowed": False,
-158:             "grouping_status": "insufficient_identity_or_decision_date",
-159:         })
-
-================== trendradar\market_data\neeq_lifecycle_event_aggregator.py ==================
-150:                 "source_published_at": str(row.get("source_published_at") or ""),
-151:                 "review_status": str(row.get("review_status") or "pending"),
-152:                 "notice_classification": payload.get("notice_classification") or row.get("notice_classification", {}),
-153:             }],
-154:             "date_evidence": [],
-155:             "review_status": "pending",
-156:             "confirmed_legal_fact": False,
-157:             "formal_lifecycle_write_allowed": False,
-158:             "grouping_status": "insufficient_identity_or_decision_date",
-159:         })
-160:     return output
-
-================== trendradar\market_data\neeq_lifecycle_pipeline.py ==================
-102:                     "retrieved_at": collected_at,
-103:                 },
-104:             )
-105:             # Title classification is a review hint only, never a confirmed legal fact.
-106:             for lifecycle_row in lifecycle_rows:
-107:                 payload = lifecycle_row.get("payload_json") or {}
-108:                 if isinstance(payload, str):
-109:                     payload = json.loads(payload)
-110:                 payload["notice_classification"] = notice_classification
-111:                 lifecycle_row["payload_json"] = payload
-112:             # Identity and lifecycle evidence remain separate review queues.
-113:             identity_id = "neeq-id-" + hashlib.sha256(
-114:                 (code + "|" + attachment_url + "|" + response_hash).encode("utf-8")
-115:             ).hexdigest()[:32]
-
-================== trendradar\market_data\neeq_lifecycle_pipeline.py ==================
-106:             for lifecycle_row in lifecycle_rows:
-107:                 payload = lifecycle_row.get("payload_json") or {}
-108:                 if isinstance(payload, str):
-109:                     payload = json.loads(payload)
-110:                 payload["notice_classification"] = notice_classification
-111:                 lifecycle_row["payload_json"] = payload
-112:             # Identity and lifecycle evidence remain separate review queues.
-113:             identity_id = "neeq-id-" + hashlib.sha256(
-114:                 (code + "|" + attachment_url + "|" + response_hash).encode("utf-8")
-115:             ).hexdigest()[:32]
-116:             identity_rows = [{
-117:                 "identity_candidate_id": identity_id,
-118:                 "company_code": code,
-119:                 "company_name": name,
-
-================== trendradar\market_data\neeq_lifecycle_review.py ==================
-21:
-22: REVIEW_STATUSES = ("pending", "verified", "rejected", "needs_more_evidence")
-23:
-24:
-25: def list_candidates(storage: MarketStorage, *, target: str = "all",
-26:                     review_status: str | None = None, company_code: str | None = None,
-27:                     limit: int = 100) -> dict:
-28:     """读取候选队列；生命周期候选只显示NEEQ记录。"""
-29:     result = {"identity_candidates": [], "lifecycle_candidates": []}
-30:     if target in {"all", "identity"}:
-31:         identities = storage.list_neeq_issuer_identity_candidates(
-32:             review_status=review_status, company_code=company_code, limit=limit,
-33:         )
-34:         result["identity_candidates"] = [{
-
-================== trendradar\market_data\neeq_lifecycle_review.py ==================
-27:                     limit: int = 100) -> dict:
-28:     """读取候选队列；生命周期候选只显示NEEQ记录。"""
-29:     result = {"identity_candidates": [], "lifecycle_candidates": []}
-30:     if target in {"all", "identity"}:
-31:         identities = storage.list_neeq_issuer_identity_candidates(
-32:             review_status=review_status, company_code=company_code, limit=limit,
-33:         )
-34:         result["identity_candidates"] = [{
-35:             "candidate_id": row["identity_candidate_id"],
-36:             "company_code": row["company_code"],
-37:             "company_name": row["company_name"],
-38:             "title": row["disclosure_title"],
-39:             "publish_date": row["publish_date"],
-40:             "attachment_url": row["attachment_url"],
-
-================== trendradar\market_data\neeq_lifecycle_review.py ==================
-38:             "title": row["disclosure_title"],
-39:             "publish_date": row["publish_date"],
-40:             "attachment_url": row["attachment_url"],
-41:             "metadata_source_url": row["metadata_source_url"],
-42:             "metadata_response_sha256": row["metadata_response_sha256"],
-43:             "review_status": row["review_status"],
-44:             "reviewer": row["reviewer"],
-45:             "reviewed_at": row["reviewed_at"],
-46:             "review_notes": row["review_notes"],
-47:             "raw_record": row["raw_record"],
-48:             "notice_classification": classify_neeq_notice(row["disclosure_title"]),
-49:         } for row in identities]
-50:     if target in {"all", "lifecycle"}:
-51:         lifecycle = storage.list_lifecycle_evidence_candidates(
-
-================== trendradar\market_data\neeq_lifecycle_review.py ==================
-47:             "raw_record": row["raw_record"],
-48:             "notice_classification": classify_neeq_notice(row["disclosure_title"]),
-49:         } for row in identities]
-50:     if target in {"all", "lifecycle"}:
-51:         lifecycle = storage.list_lifecycle_evidence_candidates(
-52:             review_status=review_status, limit=limit,
-53:         )
-54:         for row in lifecycle:
-55:             if row.get("exchange") != "NEEQ":
-56:                 continue
-57:             if company_code and row.get("security_code") != company_code:
-58:                 try:
-59:                     payload = json.loads(row.get("payload_json") or "{}")
-60:                 except (TypeError, ValueError):
-
-================== trendradar\market_data\neeq_lifecycle_review.py ==================
-54:         for row in lifecycle:
-55:             if row.get("exchange") != "NEEQ":
-56:                 continue
-57:             if company_code and row.get("security_code") != company_code:
-58:                 try:
-59:                     payload = json.loads(row.get("payload_json") or "{}")
-60:                 except (TypeError, ValueError):
-61:                     payload = {}
-62:                 hint = payload.get("issuer_identity_hint") or {}
-63:                 if hint.get("issuer_code") != company_code:
-64:                     continue
-65:             try:
-66:                 payload = json.loads(row.get("payload_json") or "{}")
-67:             except (TypeError, ValueError):
-
-================== trendradar\market_data\neeq_lifecycle_review.py ==================
-61:                     payload = {}
-62:                 hint = payload.get("issuer_identity_hint") or {}
-63:                 if hint.get("issuer_code") != company_code:
-64:                     continue
-65:             try:
-66:                 payload = json.loads(row.get("payload_json") or "{}")
-67:             except (TypeError, ValueError):
-68:                 payload = {}
-69:             result["lifecycle_candidates"].append({
-70:                 "candidate_id": row["candidate_id"],
-71:                 "candidate_kind": row["candidate_kind"],
-72:                 "exchange": row.get("exchange", ""),
-73:                 "security_code": row["security_code"],
-74:                 "event_type": row["event_type"],
-
-================== trendradar\market_data\neeq_lifecycle_review.py ==================
-77:                 "source_title": row["source_title"],
-78:                 "source_url": row["source_url"],
-79:                 "source_published_at": row["source_published_at"],
-80:                 "evidence_excerpt": row["evidence_excerpt"],
-81:                 "evidence_grade": row["evidence_grade"],
-82:                 "review_status": row["review_status"],
-83:                 "reviewer": row["reviewer"],
-84:                 "reviewed_at": row["reviewed_at"],
-85:                 "review_notes": row["review_notes"],
-86:                 "issuer_identity_hint": payload.get("issuer_identity_hint", {}),
-87:                 "date_evidence": (
-88:                     payload.get("result_date_evidence")
-89:                     or (payload.get("parsed_evidence") or {}).get("date_evidence", [])
-90:                 ),
-
-================== trendradar\market_data\neeq_lifecycle_review.py ==================
-84:                 "reviewed_at": row["reviewed_at"],
-85:                 "review_notes": row["review_notes"],
-86:                 "issuer_identity_hint": payload.get("issuer_identity_hint", {}),
-87:                 "date_evidence": (
-88:                     payload.get("result_date_evidence")
-89:                     or (payload.get("parsed_evidence") or {}).get("date_evidence", [])
-90:                 ),
-91:                 "notice_classification": payload.get("notice_classification") or classify_neeq_notice(row["source_title"]),
-92:                 "termination_evidence_assessment": assess_neeq_termination_evidence(row),
-93:             })
-94:     result["event_groups"] = build_neeq_lifecycle_event_groups(result["lifecycle_candidates"])
-95:     return result
-96:
-97:
-
-================== trendradar\market_data\neeq_lifecycle_review.py ==================
-94:     result["event_groups"] = build_neeq_lifecycle_event_groups(result["lifecycle_candidates"])
-95:     return result
-96:
-97:
-98: def review_candidate(storage: MarketStorage, *, target: str, candidate_id: str,
-99:                      review_status: str, reviewer: str, review_notes: str = "",
-100:                      reviewed_at: str | None = None) -> dict:
-101:     """审核一个候选；verified只表示候选证据通过审核，不代表正式事实。"""
-102:     if target not in {"identity", "lifecycle"}:
-103:         raise ValueError("target 必须是 identity 或 lifecycle")
-104:     if review_status not in REVIEW_STATUSES:
-105:         raise ValueError("不支持的审核状态")
-106:     if not candidate_id.strip() or not reviewer.strip():
-107:         raise ValueError("candidate_id 和 reviewer 不能为空")
-
-================== trendradar\market_data\neeq_lifecycle_review.py ==================
-99:                      review_status: str, reviewer: str, review_notes: str = "",
-100:                      reviewed_at: str | None = None) -> dict:
-101:     """审核一个候选；verified只表示候选证据通过审核，不代表正式事实。"""
-102:     if target not in {"identity", "lifecycle"}:
-103:         raise ValueError("target 必须是 identity 或 lifecycle")
-104:     if review_status not in REVIEW_STATUSES:
-105:         raise ValueError("不支持的审核状态")
-106:     if not candidate_id.strip() or not reviewer.strip():
-107:         raise ValueError("candidate_id 和 reviewer 不能为空")
-108:     timestamp = reviewed_at or datetime.now().astimezone().isoformat(timespec="seconds")
-109:     if target == "identity":
-110:         existing = storage.list_neeq_issuer_identity_candidates(limit=5000)
-111:         if not any(row.get("identity_candidate_id") == candidate_id for row in existing):
-112:             raise ValueError(f"NEEQ身份候选不存在: {candidate_id}")
-
-================== trendradar\market_data\neeq_lifecycle_review.py ==================
-109:     if target == "identity":
-110:         existing = storage.list_neeq_issuer_identity_candidates(limit=5000)
-111:         if not any(row.get("identity_candidate_id") == candidate_id for row in existing):
-112:             raise ValueError(f"NEEQ身份候选不存在: {candidate_id}")
-113:         storage.review_neeq_issuer_identity_candidate(
-114:             candidate_id, review_status=review_status, reviewer=reviewer,
-115:             reviewed_at=timestamp, review_notes=review_notes,
-116:         )
-117:     else:
-118:         existing = storage.list_lifecycle_evidence_candidates(limit=5000)
-119:         if not any(row.get("candidate_id") == candidate_id and row.get("exchange") == "NEEQ"
-120:                    for row in existing):
-121:             raise ValueError(f"NEEQ生命周期候选不存在: {candidate_id}")
-122:         storage.review_lifecycle_evidence_candidate(
-
-================== trendradar\market_data\neeq_lifecycle_review.py ==================
-118:         existing = storage.list_lifecycle_evidence_candidates(limit=5000)
-119:         if not any(row.get("candidate_id") == candidate_id and row.get("exchange") == "NEEQ"
-120:                    for row in existing):
-121:             raise ValueError(f"NEEQ生命周期候选不存在: {candidate_id}")
-122:         storage.review_lifecycle_evidence_candidate(
-123:             candidate_id, review_status=review_status, reviewer=reviewer,
-124:             reviewed_at=timestamp, review_notes=review_notes,
-125:         )
-126:     return {
-127:         "target": target, "candidate_id": candidate_id,
-128:         "review_status": review_status, "reviewer": reviewer,
-129:         "reviewed_at": timestamp, "formal_master_writes": 0,
-130:         "formal_lifecycle_writes": 0,
-131:     }
-
-================== trendradar\market_data\neeq_lifecycle_review.py ==================
-123:             candidate_id, review_status=review_status, reviewer=reviewer,
-124:             reviewed_at=timestamp, review_notes=review_notes,
-125:         )
-126:     return {
-127:         "target": target, "candidate_id": candidate_id,
-128:         "review_status": review_status, "reviewer": reviewer,
-129:         "reviewed_at": timestamp, "formal_master_writes": 0,
-130:         "formal_lifecycle_writes": 0,
-131:     }
-132:
-133:
-134: def build_parser() -> argparse.ArgumentParser:
-135:     parser = argparse.ArgumentParser(
-136:         description="查看或审核NEEQ身份/生命周期候选；不会写入正式发行人主档或生命周期事实表。"
-
-================== trendradar\market_data\neeq_lifecycle_review.py ==================
-159:         if not 1 <= args.limit <= 5000:
-160:             raise SystemExit("--limit 必须在1到5000之间")
-161:         output = {
-162:             "database": str(storage.db_path),
-163:             **list_candidates(
-164:                 storage, target=args.target, review_status=args.status,
-165:                 company_code=args.company_code or None, limit=args.limit,
-166:             ),
-167:             "safety": {
-168:                 "formal_issuer_master_writes": 0,
-169:                 "formal_lifecycle_writes": 0,
-170:                 "read_only": True,
-171:             },
-172:         }
-
-================== trendradar\market_data\neeq_lifecycle_review.py ==================
-173:     else:
-174:         output = {
-175:             "database": str(storage.db_path),
-176:             "review": review_candidate(
-177:                 storage, target=args.target, candidate_id=args.candidate_id,
-178:                 review_status=args.status, reviewer=args.reviewer,
-179:                 review_notes=args.notes,
-180:             ),
-181:             "safety": {
-182:                 "formal_issuer_master_writes": 0,
-183:                 "formal_lifecycle_writes": 0,
-184:                 "candidate_review_only": True,
-185:             },
-186:         }
-
-================== trendradar\market_data\neeq_notice_coverage_audit.py ==================
-65:                 "short_name": notice.get("short_name"),
-66:                 "document_number": notice.get("document_number"),
-67:                 "identity_source": notice.get("identity_source"),
-68:                 "coverage_classification": category,
-69:                 "candidate_references": global_candidates.get(code, []) if code else [],
-70:                 "review_status": "pending_manual_review",
-71:                 "confirmed_legal_fact": False,
-72:                 "formal_lifecycle_write_allowed": False,
-73:             })
-74:
-75:         missing_candidates = []
-76:         for code in sorted(set(linked_by_code) - set(notice_code_counts)):
-77:             refs = [{
-78:                 "record_id": candidate.get("record_id"),
-
-================== trendradar\market_data\neeq_notice_coverage_audit.py ==================
-82:             } for candidate in linked_by_code[code]]
-83:             missing_candidates.append({
-84:                 "security_code": code,
-85:                 "candidate_occurrence_count": len(refs),
-86:                 "candidate_references": refs,
-87:                 "review_status": "pending_manual_review",
-88:                 "confirmed_legal_fact": False,
-89:                 "formal_lifecycle_write_allowed": False,
-90:             })
-91:
-92:         repeated_notice_codes = [{
-93:             "security_code": code,
-94:             "occurrence_count": count,
-95:         } for code, count in sorted(notice_code_counts.items()) if count > 1]
-
-================== trendradar\market_data\neeq_termination_batch_reconciliation.py ==================
-101:                     "company_name": notice.get("company_name"),
-102:                     "company_short_name": notice.get("short_name"),
-103:                     "document_number": number or None,
-104:                     "source_attachment_url": url or None,
-105:                     "identity_source": notice.get("identity_source"),
-106:                     "review_status": "pending_manual_review",
-107:                     "issue": "identity_unresolved",
-108:                     "confirmed_legal_fact": False,
-109:                     "formal_lifecycle_write_allowed": False,
-110:                 })
-111:                 continue
-112:             key = (code, number, url, "formal_decision_company")
-113:             if key in seen_memberships:
-114:                 continue
-
-================== trendradar\market_data\neeq_termination_batch_reconciliation.py ==================
-153:                 } for row in refs],
-154:                 "candidate_name_match": name_match,
-155:                 "candidate_name_match_type": name_match_type,
-156:                 "coverage_classification": classification or ("candidate_absent_from_manifest" if not refs else "not_classified"),
-157:                 "issues": sorted(set(issues)),
-158:                 "review_status": "pending_manual_review",
-159:                 "confirmed_legal_fact": False,
-160:                 "formal_lifecycle_write_allowed": False,
-161:             })
-162:
-163:         for identity in item.get("contextual_identities") or []:
-164:             code = _code(identity.get("security_code"))
-165:             if not code:
-166:                 unresolved.append({
-
-================== trendradar\market_data\neeq_termination_batch_reconciliation.py ==================
-167:                     "membership_type": "background_pending_company",
-168:                     "security_code": None,
-169:                     "company_short_name": identity.get("short_name"),
-170:                     "source_attachment_url": url or None,
-171:                     "identity_source": identity.get("identity_source"),
-172:                     "review_status": "pending_manual_review",
-173:                     "issue": "identity_unresolved",
-174:                     "confirmed_legal_fact": False,
-175:                     "formal_lifecycle_write_allowed": False,
-176:                 })
-177:                 continue
-178:             key = (code, "", url, "background_pending_company")
-179:             if key in seen_memberships:
-180:                 continue
-
-================== trendradar\market_data\neeq_termination_batch_reconciliation.py ==================
-209:                     "attachment_url": row.get("attachment_url"),
-210:                 } for row in refs],
-211:                 "candidate_name_match": name_match,
-212:                 "candidate_name_match_type": name_match_type if refs else "no_candidate_reference",
-213:                 "issues": ["background_membership_is_not_a_formal_decision"],
-214:                 "review_status": "pending_manual_review",
-215:                 "confirmed_legal_fact": False,
-216:                 "formal_lifecycle_write_allowed": False,
-217:             })
-218:
-219:     background_codes = {row["security_code"] for row in memberships if row["membership_type"] == "background_pending_company"}
-220:     formal_codes = {row["security_code"] for row in memberships if row["membership_type"] == "formal_decision_company"}
-221:     for row in memberships:
-222:         if row["membership_type"] == "formal_decision_company" and row["security_code"] in background_codes:
-
-================== trendradar\market_data\neeq_termination_batch_reconciliation.py ==================
-235:             "has_formal_decision_membership": "formal_decision_company" in types,
-236:             "has_background_membership": "background_pending_company" in types,
-237:             "batch_progression_type": "later_batch_decision_company" if code in background_codes and code in formal_codes else None,
-238:             "coverage_status": "matched_to_batch_notice" if code_memberships else "batch_coverage_not_exhaustive",
-239:             "parsed_batch_membership_found": bool(code_memberships),
-240:             "review_status": "pending_manual_review",
-241:             "confirmed_legal_fact": False,
-242:             "formal_lifecycle_write_allowed": False,
-243:         })
-244:
-245:     membership_counts = Counter(row["membership_type"] for row in memberships)
-246:     progression_count = sum(row.get("batch_progression_type") == "later_batch_decision_company" for row in memberships)
-247:     name_conflicts = [row for row in memberships if row.get("candidate_name_match_type") == "unresolved_name_conflict"]
-248:     display_name_differences = [row for row in memberships if row.get("candidate_name_match_type") in ("delisted_display_name", "delisted_display_name_variant_pending_review")]
-
-================== trendradar\market_data\neeq_termination_evidence.py ==================
-6: import json
-7: import re
-8:
-9:
-10: def _payload(candidate: dict) -> dict:
-11:     value = candidate.get("payload_json") or {}
-12:     if isinstance(value, str):
-13:         try:
-14:             value = json.loads(value)
-15:         except (TypeError, ValueError):
-16:             return {}
-17:     return value if isinstance(value, dict) else {}
-18:
-19:
-
-================== trendradar\market_data\neeq_termination_evidence.py ==================
-64:             "confirmed_legal_fact": False,
-65:             "formal_lifecycle_write_allowed": False,
-66:             "review_required": True,
-67:         }
-68:
-69:     parsed = payload.get("parsed_evidence") or {}
-70:     if not isinstance(parsed, dict):
-71:         parsed = {}
-72:     codes = {str(value) for value in parsed.get("security_codes", [])}
-73:     hint = payload.get("issuer_identity_hint") or {}
-74:     issuer_code = str(hint.get("issuer_code") or "")
-75:     if issuer_code and issuer_code in codes:
-76:         identity_status = "body_code_matches_official_metadata"
-77:     elif issuer_code and hint.get("match_method") == "exact_attachment_path":
-
-================== trendradar\market_data\neeq_termination_notice_parser.py ==================
-611:                 "announcement_date": notice.get("announcement_date"),
-612:                 "suspension_date": notice.get("suspension_date"),
-613:                 "follow_up_evidence_required": True,
-614:                 "notice_document_number": notice.get("document_number"),
-615:                 "issues": sorted(set(issues)),
-616:                 "review_status": "pending_manual_review",
-617:                 "confirmed_legal_fact": False,
-618:                 "formal_lifecycle_write_allowed": False,
-619:             })
-620:     missing_codes = sorted({str(item.get("company_code") or "") for item in linked
-621:                             if str(item.get("company_code") or "") not in matched_codes})
-622:     requested_url = (download_record or {}).get("requested_url")
-623:     url_match = requested_url == task.get("url") if requested_url else None
-624:     download_ok = bool(download_record and download_record.get("download_status") == "downloaded"
-
-================== trendradar\market_data\neeq_termination_promotion.py ==================
-51:             (lifecycle_candidate_id,),
-52:         ).fetchone()
-53:         if identity is None or lifecycle is None:
-54:             raise ValueError("身份候选或生命周期候选不存在")
-55:         identity, lifecycle = dict(identity), dict(lifecycle)
-56:         if identity["review_status"] != "verified" or lifecycle["review_status"] != "verified":
-57:             raise ValueError("身份候选和生命周期候选必须分别人工审核为 verified")
-58:         if lifecycle["exchange"] != "NEEQ":
-59:             raise ValueError("生命周期候选不是NEEQ来源")
-60:         code = identity["company_code"]
-61:         if lifecycle["security_code"] != code:
-62:             raise ValueError("生命周期候选证券代码与身份候选不一致；禁止仅凭元数据路 径晋升")
-63:         if not re.fullmatch(r"\d{6}", code or ""):
-64:             raise ValueError("NEEQ company_code 非法")
-
-================== trendradar\market_data\neeq_termination_promotion.py ==================
-60:         code = identity["company_code"]
-61:         if lifecycle["security_code"] != code:
-62:             raise ValueError("生命周期候选证券代码与身份候选不一致；禁止仅凭元数据路 径晋升")
-63:         if not re.fullmatch(r"\d{6}", code or ""):
-64:             raise ValueError("NEEQ company_code 非法")
-65:         payload = _json_object(lifecycle["payload_json"], "payload_json")
-66:         hint = payload.get("issuer_identity_hint") or {}
-67:         if hint.get("issuer_code") != code:
-68:             raise ValueError("生命周期候选的官方元数据身份代码不匹配")
-69:         if hint.get("attachment_url") != identity["attachment_url"]:
-70:             raise ValueError("身份候选附件URL与生命周期候选附件URL不一致")
-71:         if hint.get("metadata_response_sha256") != identity["metadata_response_sha256"]:
-72:             raise ValueError("身份候选与生命周期候选的元数据响应哈希不一致")
-73:
-
-================== trendradar\market_data\neeq_termination_result_pipeline.py ==================
-155:                 "source_url": notice_url,
-156:                 "source_published_at": roster["decision_date"],
-157:                 "retrieved_at": collected_at,
-158:                 "content_sha256": evidence_hash,
-159:                 "evidence_excerpt": match.get("notice_name_context", "")[:1200] or text[:1200],
-160:                 "payload_json": payload, "evidence_grade": "official",
-161:             }
-162:             storage.save_lifecycle_evidence_candidates([candidate])
-163:             result["processed_count"] += 1
-164:             result["candidate_count"] += 1
-165:             result["items"].append({
-166:                 "company_code": code, "company_name": name,
-167:                 "delisting_date": date_value, "document_sha256": document.content_sha256,
-168:                 "document_match": match, "candidate_id": candidate_id,
-
-================== trendradar\market_data\neeq_termination_result_pipeline.py ==================
-157:                 "retrieved_at": collected_at,
-158:                 "content_sha256": evidence_hash,
-159:                 "evidence_excerpt": match.get("notice_name_context", "")[:1200] or text[:1200],
-160:                 "payload_json": payload, "evidence_grade": "official",
-161:             }
-162:             storage.save_lifecycle_evidence_candidates([candidate])
-163:             result["processed_count"] += 1
-164:             result["candidate_count"] += 1
-165:             result["items"].append({
-166:                 "company_code": code, "company_name": name,
-167:                 "delisting_date": date_value, "document_sha256": document.content_sha256,
-168:                 "document_match": match, "candidate_id": candidate_id,
-169:                 "status": "saved_for_human_review",
-170:             })
-
-================== trendradar\market_data\neeq_termination_review.py ==================
-115:     for item in reviews:
-116:         timeline.append({
-117:             "timeline_type": "review",
-118:             "event_date": item["reviewed_at"],
-119:             "date_semantics": "manual_review",
-120:             "date_status": item["review_status"],
-121:             "reference_id": str(item["review_id"]),
-122:             "description": item["review_notes"],
-123:         })
-124:     timeline.sort(key=lambda item: (
-125:         item["event_date"] or "",
-126:         {"interface_result_date": 0, "evidence": 1, "procedure": 2, "review": 3}.get(
-127:             item["timeline_type"], 9
-128:         ),
-
-================== trendradar\market_data\neeq_termination_review.py ==================
-144: ) -> int:
-145:     """Append a manual review after verifying its case/evidence/procedure references."""
-146:     case_id = str(review.get("case_id") or "").strip()
-147:     reviewer = str(review.get("reviewer") or "").strip()
-148:     reviewed_at = str(review.get("reviewed_at") or "").strip()
-149:     status = str(review.get("review_status") or "pending").strip()
-150:     conclusion = str(review.get("conclusion_code") or "").strip()
-151:     evidence_id = str(review.get("evidence_id") or "").strip() or None
-152:     procedure_id = str(review.get("procedure_id") or "").strip() or None
-153:     notes = str(review.get("review_notes") or "")
-154:
-155:     if not case_id or not reviewer or not reviewed_at:
-156:         raise ValueError("复核必须提供case_id、reviewer和reviewed_at")
-157:     if status not in _REVIEW_STATUSES:
-
-================== trendradar\market_data\neeq_termination_review.py ==================
-153:     notes = str(review.get("review_notes") or "")
-154:
-155:     if not case_id or not reviewer or not reviewed_at:
-156:         raise ValueError("复核必须提供case_id、reviewer和reviewed_at")
-157:     if status not in _REVIEW_STATUSES:
-158:         raise ValueError(f"非法review_status: {status}")
-159:     if conclusion == "actual_termination_confirmed":
-160:         raise ValueError("该复核服务不允许确认正式实际终止挂牌事实")
-161:     try:
-162:         parsed_reviewed_at = datetime.fromisoformat(reviewed_at.replace("Z", "+00:00"))
-163:         if parsed_reviewed_at.tzinfo is None:
-164:             raise ValueError("missing timezone")
-165:     except ValueError as exc:
-166:         raise ValueError("reviewed_at必须是包含时区偏移的ISO 8601日期时间") from exc
-
-================== trendradar\market_data\neeq_termination_review.py ==================
-182:             (case_id, procedure_id),
-183:         ).fetchone():
-184:             raise ValueError("复核引用的程序节点不属于该案件")
-185:         cursor = connection.execute(
-186:             """INSERT INTO neeq_termination_review
-187:             (case_id,evidence_id,procedure_id,review_status,conclusion_code,
-188:              reviewer,reviewed_at,review_notes)
-189:             VALUES(?,?,?,?,?,?,?,?)""",
-190:             (case_id, evidence_id, procedure_id, status, conclusion,
-191:              reviewer, reviewed_at, notes),
-192:         )
-193:         review_id = int(cursor.lastrowid)
-194:         row = connection.execute(
-195:             """SELECT case_id,review_status FROM neeq_termination_review WHERE review_id=?""",
-
-================== trendradar\market_data\neeq_termination_review.py ==================
-190:             (case_id, evidence_id, procedure_id, status, conclusion,
-191:              reviewer, reviewed_at, notes),
-192:         )
-193:         review_id = int(cursor.lastrowid)
-194:         row = connection.execute(
-195:             """SELECT case_id,review_status FROM neeq_termination_review WHERE review_id=?""",
-196:             (review_id,),
-197:         ).fetchone()
-198:         if row is None or row["case_id"] != case_id or row["review_status"] != status:
-199:             raise RuntimeError("复核记录写入后回读校验失败")
-200:         return review_id
-201:
-202: def list_neeq_termination_review_queue(
-203:     storage: MarketStorage, *, limit: int = 100,
-
-================== trendradar\market_data\neeq_termination_review.py ==================
-193:         review_id = int(cursor.lastrowid)
-194:         row = connection.execute(
-195:             """SELECT case_id,review_status FROM neeq_termination_review WHERE review_id=?""",
-196:             (review_id,),
-197:         ).fetchone()
-198:         if row is None or row["case_id"] != case_id or row["review_status"] != status:
-199:             raise RuntimeError("复核记录写入后回读校验失败")
-200:         return review_id
-201:
-202: def list_neeq_termination_review_queue(
-203:     storage: MarketStorage, *, limit: int = 100,
-204: ) -> list[dict[str, Any]]:
-205:     """Build a prioritized, read-only review queue from recorded case/evidence/procedure facts."""
-206:     if not 1 <= limit <= 1000:
-
-================== trendradar\market_data\neeq_termination_review.py ==================
-248:                     )""",
-249:                     (case_id,),
-250:                 ).fetchall()
-251:             ]
-252:             latest_review = connection.execute(
-253:                 """SELECT review_id,review_status,conclusion_code,reviewer,reviewed_at,review_notes
-254:                 FROM neeq_termination_review WHERE case_id=?
-255:                 ORDER BY reviewed_at DESC,review_id DESC LIMIT 1""",
-256:                 (case_id,),
-257:             ).fetchone()
-258:
-259:             for item in evidence:
-260:                 item["metadata"] = json.loads(item.pop("metadata_json") or "{}")
-261:             evidence_kinds = {item["evidence_kind"] for item in evidence}
-
-================== trendradar\market_data\neeq_termination_review.py ==================
-305:             elif not has_final_notice:
-306:                 missing.append("final_termination_notice")
-307:                 next_actions.append("补充最终终止挂牌公告或官方摘牌结果记录")
-308:             if latest_review is None:
-309:                 next_actions.append("进行首次人工证据审阅并记录结论")
-310:             elif latest_review["review_status"] == "needs_more_evidence":
-311:                 next_actions.append("按上次复核意见补齐缺失材料后再次复核")
-312:             elif latest_review["review_status"] == "pending":
-313:                 next_actions.append("完成待处理的人工复核")
-314:             elif latest_review["review_status"] == "rejected":
-315:                 next_actions.append("复核被拒绝的原因并决定是否关闭案件或补充新证据")
-316:
-317:             for kind in missing:
-318:                 evidence_search_status.setdefault(kind, "not_searched")
-
-================== trendradar\market_data\neeq_termination_review.py ==================
-307:                 next_actions.append("补充最终终止挂牌公告或官方摘牌结果记录")
-308:             if latest_review is None:
-309:                 next_actions.append("进行首次人工证据审阅并记录结论")
-310:             elif latest_review["review_status"] == "needs_more_evidence":
-311:                 next_actions.append("按上次复核意见补齐缺失材料后再次复核")
-312:             elif latest_review["review_status"] == "pending":
-313:                 next_actions.append("完成待处理的人工复核")
-314:             elif latest_review["review_status"] == "rejected":
-315:                 next_actions.append("复核被拒绝的原因并决定是否关闭案件或补充新证据")
-316:
-317:             for kind in missing:
-318:                 evidence_search_status.setdefault(kind, "not_searched")
-319:
-320:             priority = 0 if mismatch_dates else (1 if not has_final_notice else 2)
-
-================== trendradar\market_data\neeq_termination_review.py ==================
-309:                 next_actions.append("进行首次人工证据审阅并记录结论")
-310:             elif latest_review["review_status"] == "needs_more_evidence":
-311:                 next_actions.append("按上次复核意见补齐缺失材料后再次复核")
-312:             elif latest_review["review_status"] == "pending":
-313:                 next_actions.append("完成待处理的人工复核")
-314:             elif latest_review["review_status"] == "rejected":
-315:                 next_actions.append("复核被拒绝的原因并决定是否关闭案件或补充新证据")
-316:
-317:             for kind in missing:
-318:                 evidence_search_status.setdefault(kind, "not_searched")
-319:
-320:             priority = 0 if mismatch_dates else (1 if not has_final_notice else 2)
-321:             queue.append({
-322:                 "case_id": case_id,
-
-================== trendradar\market_data\storage.py ==================
-2439:
-2440:         candidate = dict(row)
-2441:
-2442:
-2443:
-2444:         if candidate.get("review_status") != "verified":
-2445:
-2446:             raise ValueError("重新上市公司行为证据候选必须先审核为verified")
-2447:
-2448:
-2449:
-2450:         if candidate.get("candidate_kind") != "corporate_action":
-2451:
-2452:             raise ValueError("重新上市公司行为必须关联corporate_action类型证据候选")
-
-================== trendradar\market_data\storage.py ==================
-2505:
-2506:
-2507:
-2508:         try:
-2509:
-2510:             payload = json.loads(candidate.get("payload_json") or "{}")
-2511:
-2512:         except (TypeError, ValueError) as exc:
-2513:
-2514:             raise ValueError("重新上市公司行为证据候选payload_json无效") from exc
-2515:
-2516:
-2517:
-2518:         if not isinstance(payload, dict):
-
-================== trendradar\market_data\storage.py ==================
-2509:
-2510:             payload = json.loads(candidate.get("payload_json") or "{}")
-2511:
-2512:         except (TypeError, ValueError) as exc:
-2513:
-2514:             raise ValueError("重新上市公司行为证据候选payload_json无效") from exc
-2515:
-2516:
-2517:
-2518:         if not isinstance(payload, dict):
-2519:
-2520:             raise ValueError("重新上市公司行为证据候选payload_json必须是对象")
-2521:
-2522:
-
-================== trendradar\market_data\storage.py ==================
-2515:
-2516:
-2517:
-2518:         if not isinstance(payload, dict):
-2519:
-2520:             raise ValueError("重新上市公司行为证据候选payload_json必须是对象")
-2521:
-2522:
-2523:
-2524:         parsed_evidence = payload.get("parsed_evidence")
-2525:
-2526:         if not isinstance(parsed_evidence, dict):
-2527:
-2528:             raise ValueError("重新上市公司行为证据候选缺少parsed_evidence")
-
-================== trendradar\market_data\storage.py ==================
-2519:
-2520:             raise ValueError("重新上市公司行为证据候选payload_json必须是对象")
-2521:
-2522:
-2523:
-2524:         parsed_evidence = payload.get("parsed_evidence")
-2525:
-2526:         if not isinstance(parsed_evidence, dict):
-2527:
-2528:             raise ValueError("重新上市公司行为证据候选缺少parsed_evidence")
-2529:
-2530:
-2531:
-2532:         parsed_codes = parsed_evidence.get("security_codes")
-
-================== trendradar\market_data\storage.py ==================
-2521:
-2522:
-2523:
-2524:         parsed_evidence = payload.get("parsed_evidence")
-2525:
-2526:         if not isinstance(parsed_evidence, dict):
-2527:
-2528:             raise ValueError("重新上市公司行为证据候选缺少parsed_evidence")
-2529:
-2530:
-2531:
-2532:         parsed_codes = parsed_evidence.get("security_codes")
-2533:
-2534:         parsed_events = parsed_evidence.get("event_types")
-
-================== trendradar\market_data\storage.py ==================
-2523:
-2524:         parsed_evidence = payload.get("parsed_evidence")
-2525:
-2526:         if not isinstance(parsed_evidence, dict):
-2527:
-2528:             raise ValueError("重新上市公司行为证据候选缺少parsed_evidence")
-2529:
-2530:
-2531:
-2532:         parsed_codes = parsed_evidence.get("security_codes")
-2533:
-2534:         parsed_events = parsed_evidence.get("event_types")
-2535:
-2536:
-
-================== trendradar\market_data\storage.py ==================
-2527:
-2528:             raise ValueError("重新上市公司行为证据候选缺少parsed_evidence")
-2529:
-2530:
-2531:
-2532:         parsed_codes = parsed_evidence.get("security_codes")
-2533:
-2534:         parsed_events = parsed_evidence.get("event_types")
-2535:
-2536:
-2537:
-2538:         if not isinstance(parsed_codes, list) or security_code not in parsed_codes:
-2539:
-2540:             raise ValueError("重新上市公司行为parsed_evidence未包含目标security_code")
-
-================== trendradar\market_data\storage.py ==================
-2529:
-2530:
-2531:
-2532:         parsed_codes = parsed_evidence.get("security_codes")
-2533:
-2534:         parsed_events = parsed_evidence.get("event_types")
-2535:
-2536:
-2537:
-2538:         if not isinstance(parsed_codes, list) or security_code not in parsed_codes:
-2539:
-2540:             raise ValueError("重新上市公司行为parsed_evidence未包含目标security_code")
-2541:
-2542:
-
-================== trendradar\market_data\storage.py ==================
-2535:
-2536:
-2537:
-2538:         if not isinstance(parsed_codes, list) or security_code not in parsed_codes:
-2539:
-2540:             raise ValueError("重新上市公司行为parsed_evidence未包含目标security_code")
-2541:
-2542:
-2543:
-2544:         if not isinstance(parsed_events, list) or "relisting" not in parsed_events:
-2545:
-2546:             raise ValueError("重新上市公司行为parsed_evidence未包含relisting事件")
-2547:
-2548:
-
-================== trendradar\market_data\storage.py ==================
-2541:
-2542:
-2543:
-2544:         if not isinstance(parsed_events, list) or "relisting" not in parsed_events:
-2545:
-2546:             raise ValueError("重新上市公司行为parsed_evidence未包含relisting事件")
-2547:
-2548:
-2549:
-2550:         candidate_url = str(candidate.get("source_url") or "")
-2551:
-2552:         if not candidate_url.startswith("https://"):
-2553:
-2554:             raise ValueError("重新上市公司行为证据候选必须提供HTTPS官方来源URL")
-
-================== trendradar\market_data\storage.py ==================
-2925:
-2926:             raise ValueError(f"实际退市事件证据候选不存在: {candidate_id}")
-2927:
-2928:         candidate = dict(row)
-2929:
-2930:         if candidate.get("review_status") != "verified":
-2931:
-2932:             raise ValueError("实际退市事件证据候选必须先审核为verified")
-2933:
-2934:         if candidate.get("candidate_kind") != "event":
-2935:
-2936:             raise ValueError("实际退市事件必须关联event类型证据候选")
-2937:
-2938:         if candidate.get("event_type") != "delisting_effective":
-
-================== trendradar\market_data\storage.py ==================
-2957:
-2958:             raise ValueError("实际退市日期必须与已审核证据候选日期完全一致")
-2959:
-2960:         try:
-2961:
-2962:             payload = json.loads(candidate.get("payload_json") or "{}")
-2963:
-2964:         except (TypeError, ValueError) as exc:
-2965:
-2966:             raise ValueError("实际退市证据候选payload_json无效") from exc
-2967:
-2968:         metadata = payload.get("metadata") if isinstance(payload, dict) else {}
-2969:
-2970:         if not isinstance(metadata, dict):
-
-================== trendradar\market_data\storage.py ==================
-2961:
-2962:             payload = json.loads(candidate.get("payload_json") or "{}")
-2963:
-2964:         except (TypeError, ValueError) as exc:
-2965:
-2966:             raise ValueError("实际退市证据候选payload_json无效") from exc
-2967:
-2968:         metadata = payload.get("metadata") if isinstance(payload, dict) else {}
-2969:
-2970:         if not isinstance(metadata, dict):
-2971:
-2972:             metadata = {}
-2973:
-2974:         authority = str(metadata.get("source_authority") or "")
-
-================== trendradar\market_data\storage.py ==================
-3047:
-3048:             raise ValueError("正式实际退市事件source_url必须与已审核证据候选一致")
-3049:
-3050:
-3051:
-3052:     def _validate_trading_status_lifecycle_event(
-3053:         self, item: dict, security_code: str, *,
-3054:         connection: sqlite3.Connection | None = None,
-3055:     ) -> None:
-3056:         """停复牌正式事件必须绑定已审核且日期语义匹配的证据。"""
-3057:
-3058:         # 已关联正式事件的身份保护优先于新事件类型的证据校验。
-3059:         event_id = str(item.get("event_id") or "").strip()
-3060:         if event_id:
-
-================== trendradar\market_data\storage.py ==================
-3111:
-3112:         if row is None:
-3113:             raise ValueError("停复牌事件证据候选不存在")
-3114:
-3115:         candidate = dict(row)
-3116:         if candidate.get("review_status") != "verified":
-3117:             raise ValueError("停复牌事件证据候选必须先审核为verified")
-3118:         if candidate.get("candidate_kind") != "event":
-3119:             raise ValueError("停复牌事件必须关联event类型证据候选")
-3120:         if candidate.get("event_type") != candidate_type:
-3121:             raise ValueError("停复牌正式事件与证据候选事件类型不匹配")
-3122:         if candidate.get("security_code") != security_code:
-3123:             raise ValueError("停复牌正式事件证券代码与证据候选不一致")
-3124:
-
-================== trendradar\market_data\storage.py ==================
-3133:             raise ValueError("停复牌证据候选evidence_grade必须为official")
-3134:         if item.get("evidence_grade") != "official":
-3135:             raise ValueError("停复牌正式事件evidence_grade必须为official")
-3136:
-3137:         try:
-3138:             payload = json.loads(candidate.get("payload_json") or "{}")
-3139:         except (TypeError, ValueError) as exc:
-3140:             raise ValueError("停复牌证据候选payload_json无效") from exc
-3141:
-3142:         parsed = payload.get("parsed_evidence") if isinstance(payload, dict) else None
-3143:         if not isinstance(parsed, dict):
-3144:             raise ValueError("停复牌证据候选缺少parsed_evidence")
-3145:
-3146:         codes = parsed.get("security_codes")
-
-================== trendradar\market_data\storage.py ==================
-3135:             raise ValueError("停复牌正式事件evidence_grade必须为official")
-3136:
-3137:         try:
-3138:             payload = json.loads(candidate.get("payload_json") or "{}")
-3139:         except (TypeError, ValueError) as exc:
-3140:             raise ValueError("停复牌证据候选payload_json无效") from exc
-3141:
-3142:         parsed = payload.get("parsed_evidence") if isinstance(payload, dict) else None
-3143:         if not isinstance(parsed, dict):
-3144:             raise ValueError("停复牌证据候选缺少parsed_evidence")
-3145:
-3146:         codes = parsed.get("security_codes")
-3147:         event_types = parsed.get("event_types")
-3148:         date_evidence = parsed.get("date_evidence")
-
-================== trendradar\market_data\storage.py ==================
-3137:         try:
-3138:             payload = json.loads(candidate.get("payload_json") or "{}")
-3139:         except (TypeError, ValueError) as exc:
-3140:             raise ValueError("停复牌证据候选payload_json无效") from exc
-3141:
-3142:         parsed = payload.get("parsed_evidence") if isinstance(payload, dict) else None
-3143:         if not isinstance(parsed, dict):
-3144:             raise ValueError("停复牌证据候选缺少parsed_evidence")
-3145:
-3146:         codes = parsed.get("security_codes")
-3147:         event_types = parsed.get("event_types")
-3148:         date_evidence = parsed.get("date_evidence")
-3149:
-3150:         if not isinstance(codes, list) or security_code not in codes:
-
-================== trendradar\market_data\storage.py ==================
-3139:         except (TypeError, ValueError) as exc:
-3140:             raise ValueError("停复牌证据候选payload_json无效") from exc
-3141:
-3142:         parsed = payload.get("parsed_evidence") if isinstance(payload, dict) else None
-3143:         if not isinstance(parsed, dict):
-3144:             raise ValueError("停复牌证据候选缺少parsed_evidence")
-3145:
-3146:         codes = parsed.get("security_codes")
-3147:         event_types = parsed.get("event_types")
-3148:         date_evidence = parsed.get("date_evidence")
-3149:
-3150:         if not isinstance(codes, list) or security_code not in codes:
-3151:             raise ValueError("停复牌证据解析结果未包含目标证券代码")
-3152:         if not isinstance(event_types, list) or candidate_type not in event_types:
-
-================== trendradar\market_data\storage.py ==================
-3245:
-3246:
-3247:
-3248:         candidate = dict(row)
-3249:
-3250:         if candidate.get("review_status") != "verified":
-3251:
-3252:             raise ValueError("重新上市事件证据候选必须先审核为verified")
-3253:
-3254:         if candidate.get("candidate_kind") != "event":
-3255:
-3256:             raise ValueError("重新上市事件必须关联event类型证据候选")
-3257:
-3258:         if candidate.get("event_type") != "relisting":
-
-================== trendradar\market_data\storage.py ==================
-3295:
-3296:
-3297:
-3298:         try:
-3299:
-3300:             payload = json.loads(candidate.get("payload_json") or "{}")
-3301:
-3302:         except (TypeError, ValueError) as exc:
-3303:
-3304:             raise ValueError("重新上市证据候选payload_json无效") from exc
-3305:
-3306:
-3307:
-3308:         if not isinstance(payload, dict):
-
-================== trendradar\market_data\storage.py ==================
-3299:
-3300:             payload = json.loads(candidate.get("payload_json") or "{}")
-3301:
-3302:         except (TypeError, ValueError) as exc:
-3303:
-3304:             raise ValueError("重新上市证据候选payload_json无效") from exc
-3305:
-3306:
-3307:
-3308:         if not isinstance(payload, dict):
-3309:
-3310:             raise ValueError("重新上市证据候选payload_json必须是对象")
-3311:
-3312:
-
-================== trendradar\market_data\storage.py ==================
-3305:
-3306:
-3307:
-3308:         if not isinstance(payload, dict):
-3309:
-3310:             raise ValueError("重新上市证据候选payload_json必须是对象")
-3311:
-3312:
-3313:
-3314:         parsed_evidence = payload.get("parsed_evidence")
-3315:
-3316:         if not isinstance(parsed_evidence, dict):
-3317:
-3318:             raise ValueError("重新上市证据候选缺少parsed_evidence")
-
-================== trendradar\market_data\storage.py ==================
-3309:
-3310:             raise ValueError("重新上市证据候选payload_json必须是对象")
-3311:
-3312:
-3313:
-3314:         parsed_evidence = payload.get("parsed_evidence")
-3315:
-3316:         if not isinstance(parsed_evidence, dict):
-3317:
-3318:             raise ValueError("重新上市证据候选缺少parsed_evidence")
-3319:
-3320:
-3321:
-3322:         parsed_codes = parsed_evidence.get("security_codes")
-
-================== trendradar\market_data\storage.py ==================
-3311:
-3312:
-3313:
-3314:         parsed_evidence = payload.get("parsed_evidence")
-3315:
-3316:         if not isinstance(parsed_evidence, dict):
-3317:
-3318:             raise ValueError("重新上市证据候选缺少parsed_evidence")
-3319:
-3320:
-3321:
-3322:         parsed_codes = parsed_evidence.get("security_codes")
-3323:
-3324:         parsed_events = parsed_evidence.get("event_types")
-
-================== trendradar\market_data\storage.py ==================
-3313:
-3314:         parsed_evidence = payload.get("parsed_evidence")
-3315:
-3316:         if not isinstance(parsed_evidence, dict):
-3317:
-3318:             raise ValueError("重新上市证据候选缺少parsed_evidence")
-3319:
-3320:
-3321:
-3322:         parsed_codes = parsed_evidence.get("security_codes")
-3323:
-3324:         parsed_events = parsed_evidence.get("event_types")
-3325:
-3326:         if not isinstance(parsed_codes, list) or security_code not in parsed_codes:
-
-================== trendradar\market_data\storage.py ==================
-3317:
-3318:             raise ValueError("重新上市证据候选缺少parsed_evidence")
-3319:
-3320:
-3321:
-3322:         parsed_codes = parsed_evidence.get("security_codes")
-3323:
-3324:         parsed_events = parsed_evidence.get("event_types")
-3325:
-3326:         if not isinstance(parsed_codes, list) or security_code not in parsed_codes:
-3327:
-3328:             raise ValueError("重新上市证据正文解析结果未包含目标证券代码")
-3329:
-3330:         if not isinstance(parsed_events, list) or "relisting" not in parsed_events:
-
-================== trendradar\market_data\storage.py ==================
-3319:
-3320:
-3321:
-3322:         parsed_codes = parsed_evidence.get("security_codes")
-3323:
-3324:         parsed_events = parsed_evidence.get("event_types")
-3325:
-3326:         if not isinstance(parsed_codes, list) or security_code not in parsed_codes:
-3327:
-3328:             raise ValueError("重新上市证据正文解析结果未包含目标证券代码")
-3329:
-3330:         if not isinstance(parsed_events, list) or "relisting" not in parsed_events:
-3331:
-3332:             raise ValueError("重新上市证据正文解析结果未包含relisting事件")
-
-================== trendradar\market_data\storage.py ==================
-3648:             "candidate_id", "candidate_kind", "security_code",
-3649:             "related_security_code", "exchange", "event_type", "action_type",
-3650:             "relationship_type", "event_date", "date_status", "source_name",
-3651:             "source_title", "source_url", "source_published_at",
-3652:             "retrieved_at", "content_sha256", "evidence_excerpt",
-3653:             "payload_json", "evidence_grade", "review_status", "reviewer",
-3654:             "reviewed_at", "review_notes", "created_at", "updated_at",
-3655:         )
-3656:
-3657:         select_columns = [
-3658:             f'e."{column}" AS "event__{column}"'
-3659:             for column in event_columns
-3660:         ]
-3661:         select_columns.extend(
-
-================== trendradar\market_data\storage.py ==================
-3863:
-3864:         candidate = dict(row)
-3865:
-3866:
-3867:
-3868:         if candidate["review_status"] != "verified":
-3869:
-3870:             raise ValueError("正式关系证据候选必须先审核为verified")
-3871:
-3872:         if candidate["candidate_kind"] != "relationship":
-3873:
-3874:             raise ValueError("正式关系必须关联relationship类型候选")
-3875:
-3876:         if candidate["evidence_grade"] != "official" or item.get("evidence_grade") != "official":
-
-================== trendradar\market_data\storage.py ==================
-3909:
-3910:
-3911:
-3912:         try:
-3913:
-3914:             payload = json.loads(candidate["payload_json"] or "{}")
-3915:
-3916:         except (TypeError, ValueError) as exc:
-3917:
-3918:             raise ValueError("关系证据候选payload_json无效") from exc
-3919:
-3920:         if not isinstance(payload, dict):
-3921:
-3922:             raise ValueError("关系证据候选payload_json必须为对象")
-
-================== trendradar\market_data\storage.py ==================
-3913:
-3914:             payload = json.loads(candidate["payload_json"] or "{}")
-3915:
-3916:         except (TypeError, ValueError) as exc:
-3917:
-3918:             raise ValueError("关系证据候选payload_json无效") from exc
-3919:
-3920:         if not isinstance(payload, dict):
-3921:
-3922:             raise ValueError("关系证据候选payload_json必须为对象")
-3923:
-3924:
-3925:
-3926:         parsed = payload.get("parsed_evidence")
-
-================== trendradar\market_data\storage.py ==================
-3917:
-3918:             raise ValueError("关系证据候选payload_json无效") from exc
-3919:
-3920:         if not isinstance(payload, dict):
-3921:
-3922:             raise ValueError("关系证据候选payload_json必须为对象")
-3923:
-3924:
-3925:
-3926:         parsed = payload.get("parsed_evidence")
-3927:
-3928:         codes = parsed.get("security_codes") if isinstance(parsed, dict) else None
-3929:
-3930:         if not isinstance(codes, list) or source not in codes or target not in codes:
-
-================== trendradar\market_data\storage.py ==================
-3921:
-3922:             raise ValueError("关系证据候选payload_json必须为对象")
-3923:
-3924:
-3925:
-3926:         parsed = payload.get("parsed_evidence")
-3927:
-3928:         codes = parsed.get("security_codes") if isinstance(parsed, dict) else None
-3929:
-3930:         if not isinstance(codes, list) or source not in codes or target not in codes:
-3931:
-3932:             raise ValueError("证据解析结果必须同时包含关系双方证券代码")
-3933:
-3934:         if payload.get("relationship_direction_inferred") is not False:
-
-================== trendradar\market_data\storage.py ==================
-4375:
-4376:             return [dict(row) for row in rows]
-4377:
-4378:
-4379:
-4380:     def save_lifecycle_evidence_candidates(
-4381:
-4382:         self, candidates: Iterable[dict], *, connection: sqlite3.Connection | None = None,
-4383:
-4384:     ) -> int:
-4385:
-4386:         """保存待核验线索；采集行为绝不自动写入正式生命周期事实表。"""
-4387:
-4388:         kinds = {"event", "corporate_action", "relationship"}
-
-================== trendradar\market_data\storage.py ==================
-4419:
-4420:             self._validate_enum(item.get("date_status", "unknown"), date_statuses, "date_status")
-4421:
-4422:             self._validate_enum(item.get("evidence_grade", "unknown"), evidence_grades, "evidence_grade")
-4423:
-4424:             payload = item.get("payload_json", "{}")
-4425:
-4426:             if isinstance(payload, (dict, list)):
-4427:
-4428:                 payload = json.dumps(payload, ensure_ascii=False, sort_keys=True)
-4429:
-4430:             try:
-4431:
-4432:                 json.loads(payload)
-
-================== trendradar\market_data\storage.py ==================
-4431:
-4432:                 json.loads(payload)
-4433:
-4434:             except (TypeError, ValueError) as exc:
-4435:
-4436:                 raise ValueError("payload_json 必须是有效JSON") from exc
-4437:
-4438:             rows.append((
-4439:
-4440:                 candidate_id, item["candidate_kind"], item.get("security_code", ""),
-4441:
-4442:                 item.get("related_security_code", ""), item.get("exchange", ""),
-4443:
-4444:                 item.get("event_type", ""), item.get("action_type", ""),
-
-================== trendradar\market_data\storage.py ==================
-4463:
-4464:                 "event_type", "action_type", "relationship_type", "event_date", "date_status",
-4465:
-4466:                 "source_name", "source_title", "source_url", "source_published_at",
-4467:
-4468:                 "content_sha256", "evidence_excerpt", "payload_json", "evidence_grade",
-4469:
-4470:             )
-4471:
-4472:             for row in rows:
-4473:
-4474:                 candidate_id = row[0]
-4475:
-4476:                 existing = connection.execute(
-
-================== trendradar\market_data\storage.py ==================
-4529:
-4530:                  event_type,action_type,relationship_type,event_date,date_status,source_name,
-4531:
-4532:                  source_title,source_url,source_published_at,retrieved_at,content_sha256,
-4533:
-4534:                  evidence_excerpt,payload_json,evidence_grade)
-4535:
-4536:                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-4537:
-4538:                 ON CONFLICT(candidate_id) DO UPDATE SET
-4539:
-4540:                 candidate_kind=excluded.candidate_kind,security_code=excluded.security_code,
-4541:
-4542:                 related_security_code=excluded.related_security_code,exchange=excluded.exchange,
-
-================== trendradar\market_data\storage.py ==================
-4549:
-4550:                 source_title=excluded.source_title,source_url=excluded.source_url,
-4551:
-4552:                 source_published_at=excluded.source_published_at,retrieved_at=excluded.retrieved_at,
-4553:
-4554:                 evidence_excerpt=excluded.evidence_excerpt,payload_json=excluded.payload_json,
-4555:
-4556:                 evidence_grade=excluded.evidence_grade,
-4557:
-4558:                 review_status=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-4559:
-4560:                     OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-4561:
-4562:                     OR lifecycle_evidence_candidates.related_security_code IS NOT excluded.related_security_code
-
-================== trendradar\market_data\storage.py ==================
-4553:
-4554:                 evidence_excerpt=excluded.evidence_excerpt,payload_json=excluded.payload_json,
-4555:
-4556:                 evidence_grade=excluded.evidence_grade,
-4557:
-4558:                 review_status=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-4559:
-4560:                     OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-4561:
-4562:                     OR lifecycle_evidence_candidates.related_security_code IS NOT excluded.related_security_code
-4563:
-4564:                     OR lifecycle_evidence_candidates.exchange IS NOT excluded.exchange
-4565:
-4566:                     OR lifecycle_evidence_candidates.event_type IS NOT excluded.event_type
-
-================== trendradar\market_data\storage.py ==================
-4583:
-4584:                     OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
-4585:
-4586:                     OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
-4587:
-4588:                     OR lifecycle_evidence_candidates.payload_json IS NOT excluded.payload_json
-4589:
-4590:                     OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
-4591:
-4592:                     THEN 'pending' ELSE lifecycle_evidence_candidates.review_status END,
-4593:
-4594:                 reviewer=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-4595:
-4596:                     OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-
-================== trendradar\market_data\storage.py ==================
-4587:
-4588:                     OR lifecycle_evidence_candidates.payload_json IS NOT excluded.payload_json
-4589:
-4590:                     OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
-4591:
-4592:                     THEN 'pending' ELSE lifecycle_evidence_candidates.review_status END,
-4593:
-4594:                 reviewer=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-4595:
-4596:                     OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-4597:
-4598:                     OR lifecycle_evidence_candidates.related_security_code IS NOT excluded.related_security_code
-4599:
-4600:                     OR lifecycle_evidence_candidates.exchange IS NOT excluded.exchange
-
-================== trendradar\market_data\storage.py ==================
-4619:
-4620:                     OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
-4621:
-4622:                     OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
-4623:
-4624:                     OR lifecycle_evidence_candidates.payload_json IS NOT excluded.payload_json
-4625:
-4626:                     OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
-4627:
-4628:                     THEN '' ELSE lifecycle_evidence_candidates.reviewer END,
-4629:
-4630:                 reviewed_at=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-4631:
-4632:                     OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-
-================== trendradar\market_data\storage.py ==================
-4655:
-4656:                     OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
-4657:
-4658:                     OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
-4659:
-4660:                     OR lifecycle_evidence_candidates.payload_json IS NOT excluded.payload_json
-4661:
-4662:                     OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
-4663:
-4664:                     THEN '' ELSE lifecycle_evidence_candidates.reviewed_at END,
-4665:
-4666:                 review_notes=CASE WHEN (lifecycle_evidence_candidates.candidate_kind IS NOT excluded.candidate_kind
-4667:
-4668:                     OR lifecycle_evidence_candidates.security_code IS NOT excluded.security_code
-
-================== trendradar\market_data\storage.py ==================
-4691:
-4692:                     OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
-4693:
-4694:                     OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
-4695:
-4696:                     OR lifecycle_evidence_candidates.payload_json IS NOT excluded.payload_json
-4697:
-4698:                     OR lifecycle_evidence_candidates.evidence_grade IS NOT excluded.evidence_grade)
-4699:
-4700:                     THEN '' ELSE lifecycle_evidence_candidates.review_notes END,
-4701:
-4702:                 content_sha256=excluded.content_sha256,updated_at=CURRENT_TIMESTAMP""",
-4703:
-4704:                 rows,
-
-================== trendradar\market_data\storage.py ==================
-4726:             return dict(row) if row is not None else None
-4727:
-4728:
-4729:     def list_lifecycle_evidence_candidates(
-4730:
-4731:         self, *, review_status: str | None = None, candidate_kind: str | None = None,
-4732:
-4733:         security_code: str | None = None, evidence_grade: str | None = None,
-4734:
-4735:         limit: int = 500,
-4736:
-4737:     ) -> list[dict]:
-4738:
-4739:         """按审核状态、类型、证券代码筛选候选线索。"""
-
-================== trendradar\market_data\storage.py ==================
-4744:
-4745:         clauses, params = [], []
-4746:
-4747:         for field, value, allowed in (
-4748:
-4749:             ("review_status", review_status,
-4750:
-4751:              {"pending", "verified", "rejected", "needs_more_evidence"}),
-4752:
-4753:             ("candidate_kind", candidate_kind, {"event", "corporate_action", "relationship"}),
-4754:
-4755:             ("evidence_grade", evidence_grade,
-4756:
-4757:              {"official", "reliable_secondary", "unverified", "unknown"}),
-
-================== trendradar\market_data\storage.py ==================
-4778:
-4779:             rows = connection.execute(
-4780:
-4781:                 "SELECT * FROM lifecycle_evidence_candidates" + where +
-4782:
-4783:                 " ORDER BY CASE review_status WHEN 'pending' THEN 0 "
-4784:
-4785:                 "WHEN 'needs_more_evidence' THEN 1 ELSE 2 END, retrieved_at DESC, candidate_id LIMIT ?",
-4786:
-4787:                 (*params, limit),
-4788:
-4789:             ).fetchall()
-4790:
-4791:             return [dict(row) for row in rows]
-
-================== trendradar\market_data\storage.py ==================
-4790:
-4791:             return [dict(row) for row in rows]
-4792:
-4793:
-4794:
-4795:     def review_lifecycle_evidence_candidate(
-4796:
-4797:         self, candidate_id: str, *, review_status: str, reviewer: str,
-4798:
-4799:         reviewed_at: str, review_notes: str = "",
-4800:
-4801:     ) -> None:
-4802:
-4803:         """只更新候选线索审核结果；verified 不等于自动晋升为正式事实。"""
-
-================== trendradar\market_data\storage.py ==================
-4792:
-4793:
-4794:
-4795:     def review_lifecycle_evidence_candidate(
-4796:
-4797:         self, candidate_id: str, *, review_status: str, reviewer: str,
-4798:
-4799:         reviewed_at: str, review_notes: str = "",
-4800:
-4801:     ) -> None:
-4802:
-4803:         """只更新候选线索审核结果；verified 不等于自动晋升为正式事实。"""
-4804:
-4805:         self._validate_enum(
-
-================== trendradar\market_data\storage.py ==================
-4802:
-4803:         """只更新候选线索审核结果；verified 不等于自动晋升为正式事实。"""
-4804:
-4805:         self._validate_enum(
-4806:
-4807:             review_status, {"pending", "verified", "rejected", "needs_more_evidence"},
-4808:
-4809:             "review_status",
-4810:
-4811:         )
-4812:
-4813:         if not candidate_id or not reviewer.strip() or not reviewed_at.strip():
-4814:
-4815:             raise ValueError("candidate_id、审核人和审核时间不能为空")
-
-================== trendradar\market_data\storage.py ==================
-4804:
-4805:         self._validate_enum(
-4806:
-4807:             review_status, {"pending", "verified", "rejected", "needs_more_evidence"},
-4808:
-4809:             "review_status",
-4810:
-4811:         )
-4812:
-4813:         if not candidate_id or not reviewer.strip() or not reviewed_at.strip():
-4814:
-4815:             raise ValueError("candidate_id、审核人和审核时间不能为空")
-4816:
-4817:         with self.connect() as connection:
-
-================== trendradar\market_data\storage.py ==================
-4836:
-4837:                 (candidate_id, candidate_id, candidate_id),
-4838:
-4839:             ).fetchone()
-4840:
-4841:             if linked and review_status != "verified":
-4842:
-4843:                 raise ValueError("已被正式生命周期事件引用的证据候选不得降级或撤销verified状态")
-4844:
-4845:             cursor = connection.execute(
-4846:
-4847:                 """UPDATE lifecycle_evidence_candidates SET review_status=?,reviewer=?,
-4848:
-4849:                 reviewed_at=?,review_notes=?,updated_at=CURRENT_TIMESTAMP
-
-================== trendradar\market_data\storage.py ==================
-4842:
-4843:                 raise ValueError("已被正式生命周期事件引用的证据候选不得降级或撤销verified状态")
-4844:
-4845:             cursor = connection.execute(
-4846:
-4847:                 """UPDATE lifecycle_evidence_candidates SET review_status=?,reviewer=?,
-4848:
-4849:                 reviewed_at=?,review_notes=?,updated_at=CURRENT_TIMESTAMP
-4850:
-4851:                 WHERE candidate_id=?""",
-4852:
-4853:                 (review_status, reviewer.strip(), reviewed_at.strip(), review_notes, candidate_id),
-4854:
-4855:             )
-
-================== trendradar\market_data\storage.py ==================
-4848:
-4849:                 reviewed_at=?,review_notes=?,updated_at=CURRENT_TIMESTAMP
-4850:
-4851:                 WHERE candidate_id=?""",
-4852:
-4853:                 (review_status, reviewer.strip(), reviewed_at.strip(), review_notes, candidate_id),
-4854:
-4855:             )
-4856:
-4857:             if cursor.rowcount != 1:
-4858:
-4859:                 raise ValueError(f"生命周期证据候选不存在: {candidate_id}")
-4860:
-4861:
-
-================== trendradar\market_data\storage.py ==================
-4944:
-4945:                 metadata_response_sha256=excluded.metadata_response_sha256,
-4946:
-4947:                 retrieved_at=excluded.retrieved_at,raw_record_json=excluded.raw_record_json,
-4948:
-4949:                 review_status=CASE WHEN neeq_issuer_identity_candidates.metadata_response_sha256
-4950:
-4951:                     <> excluded.metadata_response_sha256 THEN 'pending'
-4952:
-4953:                     ELSE neeq_issuer_identity_candidates.review_status END,
-4954:
-4955:                 reviewer=CASE WHEN neeq_issuer_identity_candidates.metadata_response_sha256
-4956:
-4957:                     <> excluded.metadata_response_sha256 THEN '' ELSE neeq_issuer_identity_candidates.reviewer END,
-
-================== trendradar\market_data\storage.py ==================
-4948:
-4949:                 review_status=CASE WHEN neeq_issuer_identity_candidates.metadata_response_sha256
-4950:
-4951:                     <> excluded.metadata_response_sha256 THEN 'pending'
-4952:
-4953:                     ELSE neeq_issuer_identity_candidates.review_status END,
-4954:
-4955:                 reviewer=CASE WHEN neeq_issuer_identity_candidates.metadata_response_sha256
-4956:
-4957:                     <> excluded.metadata_response_sha256 THEN '' ELSE neeq_issuer_identity_candidates.reviewer END,
-4958:
-4959:                 reviewed_at=CASE WHEN neeq_issuer_identity_candidates.metadata_response_sha256
-4960:
-4961:                     <> excluded.metadata_response_sha256 THEN '' ELSE neeq_issuer_identity_candidates.reviewed_at END,
-
-================== trendradar\market_data\storage.py ==================
-5000:
-5001:                 identity_rows, connection=connection,
-5002:
-5003:             )
-5004:
-5005:             lifecycle_saved = self.save_lifecycle_evidence_candidates(
-5006:
-5007:                 lifecycle_rows, connection=connection,
-5008:
-5009:             )
-5010:
-5011:             for table, column, expected_ids in (
-5012:
-5013:                 ("neeq_issuer_identity_candidates", "identity_candidate_id", identity_ids),
-
-================== trendradar\market_data\storage.py ==================
-5088:
-5089:
-5090:
-5091:     def list_neeq_issuer_identity_candidates(
-5092:
-5093:         self, *, review_status: str | None = None, company_code: str | None = None,
-5094:
-5095:         limit: int = 500,
-5096:
-5097:     ) -> list[dict]:
-5098:
-5099:         if not 1 <= limit <= 5000:
-5100:
-5101:             raise ValueError("limit 必须在1到5000之间")
-
-================== trendradar\market_data\storage.py ==================
-5100:
-5101:             raise ValueError("limit 必须在1到5000之间")
-5102:
-5103:         clauses, params = [], []
-5104:
-5105:         if review_status is not None:
-5106:
-5107:             self._validate_enum(review_status, {"pending", "verified", "rejected", "needs_more_evidence"}, "review_status")
-5108:
-5109:             clauses.append("review_status=?")
-5110:
-5111:             params.append(review_status)
-5112:
-5113:         if company_code is not None:
-
-================== trendradar\market_data\storage.py ==================
-5102:
-5103:         clauses, params = [], []
-5104:
-5105:         if review_status is not None:
-5106:
-5107:             self._validate_enum(review_status, {"pending", "verified", "rejected", "needs_more_evidence"}, "review_status")
-5108:
-5109:             clauses.append("review_status=?")
-5110:
-5111:             params.append(review_status)
-5112:
-5113:         if company_code is not None:
-5114:
-5115:             if len(company_code) != 6 or not company_code.isdigit():
-
-================== trendradar\market_data\storage.py ==================
-5104:
-5105:         if review_status is not None:
-5106:
-5107:             self._validate_enum(review_status, {"pending", "verified", "rejected", "needs_more_evidence"}, "review_status")
-5108:
-5109:             clauses.append("review_status=?")
-5110:
-5111:             params.append(review_status)
-5112:
-5113:         if company_code is not None:
-5114:
-5115:             if len(company_code) != 6 or not company_code.isdigit():
-5116:
-5117:                 raise ValueError("company_code 必须是六位数字")
-
-================== trendradar\market_data\storage.py ==================
-5106:
-5107:             self._validate_enum(review_status, {"pending", "verified", "rejected", "needs_more_evidence"}, "review_status")
-5108:
-5109:             clauses.append("review_status=?")
-5110:
-5111:             params.append(review_status)
-5112:
-5113:         if company_code is not None:
-5114:
-5115:             if len(company_code) != 6 or not company_code.isdigit():
-5116:
-5117:                 raise ValueError("company_code 必须是六位数字")
-5118:
-5119:             clauses.append("company_code=?")
-
-================== trendradar\market_data\storage.py ==================
-5126:
-5127:             rows = connection.execute(
-5128:
-5129:                 "SELECT * FROM neeq_issuer_identity_candidates" + where +
-5130:
-5131:                 " ORDER BY CASE review_status WHEN 'pending' THEN 0 "
-5132:
-5133:                 "WHEN 'needs_more_evidence' THEN 1 ELSE 2 END,retrieved_at DESC LIMIT ?",
-5134:
-5135:                 (*params, limit),
-5136:
-5137:             ).fetchall()
-5138:
-5139:             result = [dict(row) for row in rows]
-
-================== trendradar\market_data\storage.py ==================
-5146:
-5147:
-5148:
-5149:     def review_neeq_issuer_identity_candidate(
-5150:
-5151:         self, identity_candidate_id: str, *, review_status: str,
-5152:
-5153:         reviewer: str, reviewed_at: str, review_notes: str = "",
-5154:
-5155:     ) -> None:
-5156:
-5157:         """审核身份候选；verified仅表示候选证据通过审核，不自动晋升主档。"""
-5158:
-5159:         self._validate_enum(
-
-================== trendradar\market_data\storage.py ==================
-5156:
-5157:         """审核身份候选；verified仅表示候选证据通过审核，不自动晋升主档。"""
-5158:
-5159:         self._validate_enum(
-5160:
-5161:             review_status, {"pending", "verified", "rejected", "needs_more_evidence"},
-5162:
-5163:             "review_status",
-5164:
-5165:         )
-5166:
-5167:         if not identity_candidate_id or not reviewer.strip() or not reviewed_at.strip():
-5168:
-5169:             raise ValueError("候选ID、审核人和审核时间不能为空")
-
-================== trendradar\market_data\storage.py ==================
-5158:
-5159:         self._validate_enum(
-5160:
-5161:             review_status, {"pending", "verified", "rejected", "needs_more_evidence"},
-5162:
-5163:             "review_status",
-5164:
-5165:         )
-5166:
-5167:         if not identity_candidate_id or not reviewer.strip() or not reviewed_at.strip():
-5168:
-5169:             raise ValueError("候选ID、审核人和审核时间不能为空")
-5170:
-5171:         with self.connect() as connection:
-
-================== trendradar\market_data\storage.py ==================
-5170:
-5171:         with self.connect() as connection:
-5172:
-5173:             cursor = connection.execute(
-5174:
-5175:                 """UPDATE neeq_issuer_identity_candidates SET review_status=?,reviewer=?,
-5176:
-5177:                 reviewed_at=?,review_notes=?,updated_at=CURRENT_TIMESTAMP
-5178:
-5179:                 WHERE identity_candidate_id=?""",
-5180:
-5181:                 (review_status, reviewer.strip(), reviewed_at.strip(), review_notes, identity_candidate_id),
-5182:
-5183:             )
-
-================== trendradar\market_data\storage.py ==================
-5176:
-5177:                 reviewed_at=?,review_notes=?,updated_at=CURRENT_TIMESTAMP
-5178:
-5179:                 WHERE identity_candidate_id=?""",
-5180:
-5181:                 (review_status, reviewer.strip(), reviewed_at.strip(), review_notes, identity_candidate_id),
-5182:
-5183:             )
-5184:
-5185:             if cursor.rowcount != 1:
-5186:
-5187:                 raise ValueError(f"NEEQ身份候选不存在: {identity_candidate_id}")
-5188:
-5189:
-
-================== trendradar\market_data\storage.py ==================
-5278:
-5279:                 raise ValueError("别名必须提供alias_id、六位company_code和alias_name")
-5280:
-5281:             self._validate_enum(alias_type, {"historical_name", "short_name", "full_name", "other"}, "alias_type")
-5282:
-5283:             self._validate_enum(item.get("review_status", "pending"), {"pending", "verified", "rejected"}, "review_status")
-5284:
-5285:             rows.append((alias_id, code, name, alias_type, str(item.get("valid_from") or ""),
-5286:
-5287:                 str(item.get("valid_to") or ""), item.get("review_status", "pending"),
-5288:
-5289:                 str(item.get("source_name") or ""), str(item.get("source_url") or ""),
-5290:
-5291:                 str(item.get("source_sha256") or ""), str(item.get("notes") or "")))
-
-================== trendradar\market_data\storage.py ==================
-5282:
-5283:             self._validate_enum(item.get("review_status", "pending"), {"pending", "verified", "rejected"}, "review_status")
-5284:
-5285:             rows.append((alias_id, code, name, alias_type, str(item.get("valid_from") or ""),
-5286:
-5287:                 str(item.get("valid_to") or ""), item.get("review_status", "pending"),
-5288:
-5289:                 str(item.get("source_name") or ""), str(item.get("source_url") or ""),
-5290:
-5291:                 str(item.get("source_sha256") or ""), str(item.get("notes") or "")))
-5292:
-5293:         with self.connect() as connection:
-5294:
-5295:             connection.executemany(
-
-================== trendradar\market_data\storage.py ==================
-5294:
-5295:             connection.executemany(
-5296:
-5297:                 """INSERT INTO neeq_issuer_aliases
-5298:
-5299:                 (alias_id,company_code,alias_name,alias_type,valid_from,valid_to,review_status,
-5300:
-5301:                  source_name,source_url,source_sha256,notes)
-5302:
-5303:                 VALUES(?,?,?,?,?,?,?,?,?,?,?)
-5304:
-5305:                 ON CONFLICT(alias_id) DO UPDATE SET
-5306:
-5307:                 alias_name=excluded.alias_name,alias_type=excluded.alias_type,
-
-================== trendradar\market_data\storage.py ==================
-5306:
-5307:                 alias_name=excluded.alias_name,alias_type=excluded.alias_type,
-5308:
-5309:                 valid_from=excluded.valid_from,valid_to=excluded.valid_to,
-5310:
-5311:                 review_status=excluded.review_status,source_name=excluded.source_name,
-5312:
-5313:                 source_url=excluded.source_url,source_sha256=excluded.source_sha256,
-5314:
-5315:                 notes=excluded.notes,updated_at=CURRENT_TIMESTAMP""", rows)
-5316:
-5317:         return len(rows)
-5318:
-5319:
-
-================== trendradar\market_data\storage.py ==================
-5320:
-5321:     def list_neeq_issuer_aliases(
-5322:
-5323:         self, *, company_code: str | None = None, alias_name: str | None = None,
-5324:
-5325:         review_status: str | None = None, limit: int = 1000,
-5326:
-5327:     ) -> list[dict]:
-5328:
-5329:         if not 1 <= limit <= 5000:
-5330:
-5331:             raise ValueError("limit 必须在1到5000之间")
-5332:
-5333:         clauses, params = [], []
-
-================== trendradar\market_data\storage.py ==================
-5342:
-5343:             clauses.append("alias_name=?")
-5344:
-5345:             params.append(alias_name)
-5346:
-5347:         if review_status is not None:
-5348:
-5349:             self._validate_enum(review_status, {"pending", "verified", "rejected"}, "review_status")
-5350:
-5351:             clauses.append("review_status=?")
-5352:
-5353:             params.append(review_status)
-5354:
-5355:         where = " WHERE " + " AND ".join(clauses) if clauses else ""
-
-================== trendradar\market_data\storage.py ==================
-5344:
-5345:             params.append(alias_name)
-5346:
-5347:         if review_status is not None:
-5348:
-5349:             self._validate_enum(review_status, {"pending", "verified", "rejected"}, "review_status")
-5350:
-5351:             clauses.append("review_status=?")
-5352:
-5353:             params.append(review_status)
-5354:
-5355:         where = " WHERE " + " AND ".join(clauses) if clauses else ""
-5356:
-5357:         with self.connect() as connection:
-
-================== trendradar\market_data\storage.py ==================
-5346:
-5347:         if review_status is not None:
-5348:
-5349:             self._validate_enum(review_status, {"pending", "verified", "rejected"}, "review_status")
-5350:
-5351:             clauses.append("review_status=?")
-5352:
-5353:             params.append(review_status)
-5354:
-5355:         where = " WHERE " + " AND ".join(clauses) if clauses else ""
-5356:
-5357:         with self.connect() as connection:
-5358:
-5359:             rows = connection.execute(
-
-================== trendradar\market_data\storage.py ==================
-5348:
-5349:             self._validate_enum(review_status, {"pending", "verified", "rejected"}, "review_status")
-5350:
-5351:             clauses.append("review_status=?")
-5352:
-5353:             params.append(review_status)
-5354:
-5355:         where = " WHERE " + " AND ".join(clauses) if clauses else ""
-5356:
-5357:         with self.connect() as connection:
-5358:
-5359:             rows = connection.execute(
-5360:
-5361:                 "SELECT * FROM neeq_issuer_aliases" + where +
-
-================== trendradar\market_data\storage.py ==================
-6014:
-6015:         if not case_id:
-6016:
-6017:             raise ValueError("审核记录必须提供case_id")
-6018:
-6019:         self._validate_enum(review.get("review_status", "pending"), {
-6020:
-6021:             "pending", "verified", "rejected", "needs_more_evidence",
-6022:
-6023:         }, "review_status")
-6024:
-6025:         if not str(review.get("reviewer") or "").strip() or not str(review.get("reviewed_at") or "").strip():
-6026:
-6027:             raise ValueError("审核记录必须提供审核人和审核时间")
-
-================== trendradar\market_data\storage.py ==================
-6018:
-6019:         self._validate_enum(review.get("review_status", "pending"), {
-6020:
-6021:             "pending", "verified", "rejected", "needs_more_evidence",
-6022:
-6023:         }, "review_status")
-6024:
-6025:         if not str(review.get("reviewer") or "").strip() or not str(review.get("reviewed_at") or "").strip():
-6026:
-6027:             raise ValueError("审核记录必须提供审核人和审核时间")
-6028:
-6029:         conclusion = str(review.get("conclusion_code") or "")
-6030:
-6031:         if conclusion == "actual_termination_confirmed":
-
-================== trendradar\market_data\storage.py ==================
-6036:
-6037:             cursor = connection.execute(
-6038:
-6039:                 """INSERT INTO neeq_termination_review
-6040:
-6041:                 (case_id,evidence_id,procedure_id,review_status,conclusion_code,
-6042:
-6043:                  reviewer,reviewed_at,review_notes)
-6044:
-6045:                 VALUES(?,?,?,?,?,?,?,?)""",
-6046:
-6047:                 (case_id, review.get("evidence_id"), review.get("procedure_id"),
-6048:
-6049:                  review.get("review_status", "pending"), conclusion,
-
-================== trendradar\market_data\storage.py ==================
-6044:
-6045:                 VALUES(?,?,?,?,?,?,?,?)""",
-6046:
-6047:                 (case_id, review.get("evidence_id"), review.get("procedure_id"),
-6048:
-6049:                  review.get("review_status", "pending"), conclusion,
-6050:
-6051:                  review["reviewer"].strip(), review["reviewed_at"].strip(),
-6052:
-6053:                  str(review.get("review_notes") or "")),
-6054:
-6055:             )
-6056:
-6057:             return int(cursor.lastrowid)
+278:     # 工作日使用三段式推送；周末使用增量自由模式
+279:     day_plans:
+280:       workday:
+281:         periods: ["morning_briefing", "noon_update", "closing_summary"]
+282:       weekend:
+283:         periods: ["weekend_free"]  # 周末：有新增就推，不打扰睡眠
+284:
+285:     week_map:
+286:       1: "workday"                 # 周一 → 工作日计划
+287:       2: "workday"
+288:       3: "workday"
+289:       4: "workday"
+290:       5: "workday"
+291:       6: "weekend"                 # 周六 → 周末计划
+292:       7: "weekend"                 # 周日 → 周末计划
+293:
+294:
+295:   # ───────────────────────────────────────────────────────────
+
+===== config\timeline.yaml lines 200-300 =====
+200:     # 周映射 ── 每天用哪个日计划（1=周一 ... 7=周日）
+201:     week_map:
+202:       1: "all_day"
+203:       2: "all_day"
+204:       3: "all_day"
+205:       4: "all_day"
+206:       5: "all_day"
+207:       6: "all_day"
+208:       7: "all_day"
+209:
+210:
+211:   # ───────────────────────────────────────────────────────────
+212:   # 3️⃣ office_hours - 办公时间推送
+213:   #
+214:   # 工作日三段式推送，周末增量自由推。
+215:   # 适合：上班族、企业用户
+216:   #
+217:   # 默认（静默期）：推送 ✗ | AI分析 ✗
+218:   # 到岗速览：推送 ✓ | AI分析 ✓ | 只推一次
+219:   # 午间热点：推送 ✓ | AI分析 ✗ | 只推一次
+220:   # 收工汇总：推送 ✓ | AI分析 ✓ | 只推一次
+221:   # 周末自由：推送 ✓ | AI分析 ✗ | 不限推送次数
+222:   # ───────────────────────────────────────────────────────────
+223:   office_hours:
+224:     name: "办公时间"
+225:     description: "工作日三段式推送（到岗→午间→收工），周末增量自由推送。"
+226:
+227:     default:
+228:       collect: true
+229:       analyze: false
+230:       ai_mode: "current"
+231:       push: false                  # 默认不推送
+232:       report_mode: "current"
+233:       once:
+234:         analyze: true              # 每个时段只分析一次
+235:         push: true                 # 每个时段只推送一次
+236:
+237:     periods:
+238:       morning_briefing:
+239:         name: "到岗速览"
+240:         start: "09:00"
+241:         end: "11:00"
+242:         analyze: true              # AI 分析当前热点
+243:         ai_mode: "current"         # AI 分析当前榜单
+244:         push: true                 # 到岗后看当前热点
+245:         report_mode: "current"     # 当前在榜的新闻
+246:         # once 继承 default（analyze: true, push: true）→ 只推/分析一次
+247:
+248:       noon_update:
+249:         name: "午间热点"
+250:         start: "13:00"
+251:         end: "15:00"
+252:         push: true                 # 午间推送当前在榜热点
+253:         report_mode: "current"     # 当前在榜的新闻
+254:         # analyze 继承 default: false → 午间不做 AI 分析，节省 API
+255:         # once 继承 default（push: true）→ 只推一次
+256:
+257:       closing_summary:
+258:         name: "收工汇总"
+259:         start: "17:00"
+260:         end: "19:00"
+261:         analyze: true              # AI 做全天汇总分析
+262:         ai_mode: "daily"           # AI 也分析全天内容
+263:         push: true                 # 下班前推送当日完整汇总
+264:         report_mode: "daily"       # 当日全部新闻汇总
+265:         # once 继承 default（analyze: true, push: true）→ 只推/分析一次
+266:
+267:       weekend_free:
+268:         name: "周末自由"
+269:         start: "08:00"
+270:         end: "23:00"
+271:         ai_mode: "current"         # AI 分析当前榜单
+272:         push: true                 # 有新增就推送
+273:         report_mode: "incremental" # 增量模式：有新增才推，没有就安静
+274:         once:
+275:           analyze: false           # 不限制分析次数
+276:           push: false              # 不限制推送次数
+277:
+278:     # 工作日使用三段式推送；周末使用增量自由模式
+279:     day_plans:
+280:       workday:
+281:         periods: ["morning_briefing", "noon_update", "closing_summary"]
+282:       weekend:
+283:         periods: ["weekend_free"]  # 周末：有新增就推，不打扰睡眠
+284:
+285:     week_map:
+286:       1: "workday"                 # 周一 → 工作日计划
+287:       2: "workday"
+288:       3: "workday"
+289:       4: "workday"
+290:       5: "workday"
+291:       6: "weekend"                 # 周六 → 周末计划
+292:       7: "weekend"                 # 周日 → 周末计划
+293:
+294:
+295:   # ───────────────────────────────────────────────────────────
+296:   # 4️⃣ night_owl - 夜猫子模式
+297:   #
+298:   # 白天安静，午后和深夜各推一次。
+299:   # 适合：夜间工作者、海外时差用户、自由职业者
+300:   #
+
+===== config\timeline.yaml lines 226-326 =====
+226:
+227:     default:
+228:       collect: true
+229:       analyze: false
+230:       ai_mode: "current"
+231:       push: false                  # 默认不推送
+232:       report_mode: "current"
+233:       once:
+234:         analyze: true              # 每个时段只分析一次
+235:         push: true                 # 每个时段只推送一次
+236:
+237:     periods:
+238:       morning_briefing:
+239:         name: "到岗速览"
+240:         start: "09:00"
+241:         end: "11:00"
+242:         analyze: true              # AI 分析当前热点
+243:         ai_mode: "current"         # AI 分析当前榜单
+244:         push: true                 # 到岗后看当前热点
+245:         report_mode: "current"     # 当前在榜的新闻
+246:         # once 继承 default（analyze: true, push: true）→ 只推/分析一次
+247:
+248:       noon_update:
+249:         name: "午间热点"
+250:         start: "13:00"
+251:         end: "15:00"
+252:         push: true                 # 午间推送当前在榜热点
+253:         report_mode: "current"     # 当前在榜的新闻
+254:         # analyze 继承 default: false → 午间不做 AI 分析，节省 API
+255:         # once 继承 default（push: true）→ 只推一次
+256:
+257:       closing_summary:
+258:         name: "收工汇总"
+259:         start: "17:00"
+260:         end: "19:00"
+261:         analyze: true              # AI 做全天汇总分析
+262:         ai_mode: "daily"           # AI 也分析全天内容
+263:         push: true                 # 下班前推送当日完整汇总
+264:         report_mode: "daily"       # 当日全部新闻汇总
+265:         # once 继承 default（analyze: true, push: true）→ 只推/分析一次
+266:
+267:       weekend_free:
+268:         name: "周末自由"
+269:         start: "08:00"
+270:         end: "23:00"
+271:         ai_mode: "current"         # AI 分析当前榜单
+272:         push: true                 # 有新增就推送
+273:         report_mode: "incremental" # 增量模式：有新增才推，没有就安静
+274:         once:
+275:           analyze: false           # 不限制分析次数
+276:           push: false              # 不限制推送次数
+277:
+278:     # 工作日使用三段式推送；周末使用增量自由模式
+279:     day_plans:
+280:       workday:
+281:         periods: ["morning_briefing", "noon_update", "closing_summary"]
+282:       weekend:
+283:         periods: ["weekend_free"]  # 周末：有新增就推，不打扰睡眠
+284:
+285:     week_map:
+286:       1: "workday"                 # 周一 → 工作日计划
+287:       2: "workday"
+288:       3: "workday"
+289:       4: "workday"
+290:       5: "workday"
+291:       6: "weekend"                 # 周六 → 周末计划
+292:       7: "weekend"                 # 周日 → 周末计划
+293:
+294:
+295:   # ───────────────────────────────────────────────────────────
+296:   # 4️⃣ night_owl - 夜猫子模式
+297:   #
+298:   # 白天安静，午后和深夜各推一次。
+299:   # 适合：夜间工作者、海外时差用户、自由职业者
+300:   #
+301:   # 默认（白天静默）：推送 ✗ | AI分析 ✗
+302:   # 午后速览：推送 ✓ | AI分析 ✓ | 只推一次
+303:   # 深夜汇总：推送 ✓ | AI分析 ✓ | 只推一次
+304:   # ───────────────────────────────────────────────────────────
+305:   night_owl:
+306:     name: "夜猫子模式"
+307:     description: "午后速览 + 深夜全天汇总。适合夜间工作者、海外时差用户。"
+308:
+309:     default:
+310:       collect: true
+311:       analyze: false
+312:       ai_mode: "current"
+313:       push: false
+314:       report_mode: "current"
+315:       once:
+316:         analyze: true              # 每个时段只分析一次
+317:         push: true                 # 每个时段只推送一次
+318:
+319:     periods:
+320:       afternoon_peek:
+321:         name: "午后速览"
+322:         start: "15:00"
+323:         end: "17:00"
+324:         analyze: true              # AI 分析当前热点
+325:         ai_mode: "current"         # AI 分析当前榜单
+326:         push: true                 # 午后看当前热点
+
+===== config\timeline.yaml lines 278-378 =====
+278:     # 工作日使用三段式推送；周末使用增量自由模式
+279:     day_plans:
+280:       workday:
+281:         periods: ["morning_briefing", "noon_update", "closing_summary"]
+282:       weekend:
+283:         periods: ["weekend_free"]  # 周末：有新增就推，不打扰睡眠
+284:
+285:     week_map:
+286:       1: "workday"                 # 周一 → 工作日计划
+287:       2: "workday"
+288:       3: "workday"
+289:       4: "workday"
+290:       5: "workday"
+291:       6: "weekend"                 # 周六 → 周末计划
+292:       7: "weekend"                 # 周日 → 周末计划
+293:
+294:
+295:   # ───────────────────────────────────────────────────────────
+296:   # 4️⃣ night_owl - 夜猫子模式
+297:   #
+298:   # 白天安静，午后和深夜各推一次。
+299:   # 适合：夜间工作者、海外时差用户、自由职业者
+300:   #
+301:   # 默认（白天静默）：推送 ✗ | AI分析 ✗
+302:   # 午后速览：推送 ✓ | AI分析 ✓ | 只推一次
+303:   # 深夜汇总：推送 ✓ | AI分析 ✓ | 只推一次
+304:   # ───────────────────────────────────────────────────────────
+305:   night_owl:
+306:     name: "夜猫子模式"
+307:     description: "午后速览 + 深夜全天汇总。适合夜间工作者、海外时差用户。"
+308:
+309:     default:
+310:       collect: true
+311:       analyze: false
+312:       ai_mode: "current"
+313:       push: false
+314:       report_mode: "current"
+315:       once:
+316:         analyze: true              # 每个时段只分析一次
+317:         push: true                 # 每个时段只推送一次
+318:
+319:     periods:
+320:       afternoon_peek:
+321:         name: "午后速览"
+322:         start: "15:00"
+323:         end: "17:00"
+324:         analyze: true              # AI 分析当前热点
+325:         ai_mode: "current"         # AI 分析当前榜单
+326:         push: true                 # 午后看当前热点
+327:         report_mode: "current"     # 当前在榜的新闻
+328:         # once 继承 default（analyze: true, push: true）→ 只推/分析一次
+329:
+330:       late_night:
+331:         name: "深夜汇总"
+332:         start: "22:00"
+333:         end: "01:00"               # start > end → 自动识别为跨日
+334:         analyze: true              # AI 做全天汇总分析
+335:         ai_mode: "daily"           # AI 也分析全天内容
+336:         push: true                 # 深夜推送当日完整汇总
+337:         report_mode: "daily"       # 当日全部新闻汇总
+338:         # once 继承 default（analyze: true, push: true）→ 只推/分析一次
+339:
+340:     day_plans:
+341:       all_day:
+342:         periods: ["afternoon_peek", "late_night"]
+343:     week_map:
+344:       1: "all_day"
+345:       2: "all_day"
+346:       3: "all_day"
+347:       4: "all_day"
+348:       5: "all_day"
+349:       6: "all_day"
+350:       7: "all_day"
+351:
+352:
+353: # ═══════════════════════════════════════════════════════════════
+354: #
+355: # 5️⃣ 自定义模式
+356: #
+357: # 当 config.yaml 中设置 schedule.preset: "custom" 时，
+358: # 系统会读取下面这段配置。
+359: #
+360: # 如果上面的预设模板无法满足你的需求，可以在这里自由定义。
+361: #
+362: # ═══════════════════════════════════════════════════════════════
+363: #
+364: # 自定义配置的思路很简单，就像搭积木：
+365: #
+366: #   第 1 步：定义「积木块」（periods）
+367: #            每块积木 = 一个时间段 + 这段时间要做什么
+368: #            例如：早间 08-10 推送、晚间 19-21 汇总
+369: #
+370: #   第 2 步：拼成「一天的安排」（day_plans）
+371: #            把积木块组合起来，形成一天的日程
+372: #            例如：工作日用 [早间, 晚间]，周末用 [晚间]
+373: #
+374: #   第 3 步：指定「每天用哪个安排」（week_map）
+375: #            周一到周日，分别对应哪个日计划
+376: #            例如：周一~周五用 workday，周六周日用 weekend
+377: #
+378: #   另外还有一个「默认配置」（default），
+
+===== config\timeline.yaml lines 284-384 =====
+284:
+285:     week_map:
+286:       1: "workday"                 # 周一 → 工作日计划
+287:       2: "workday"
+288:       3: "workday"
+289:       4: "workday"
+290:       5: "workday"
+291:       6: "weekend"                 # 周六 → 周末计划
+292:       7: "weekend"                 # 周日 → 周末计划
+293:
+294:
+295:   # ───────────────────────────────────────────────────────────
+296:   # 4️⃣ night_owl - 夜猫子模式
+297:   #
+298:   # 白天安静，午后和深夜各推一次。
+299:   # 适合：夜间工作者、海外时差用户、自由职业者
+300:   #
+301:   # 默认（白天静默）：推送 ✗ | AI分析 ✗
+302:   # 午后速览：推送 ✓ | AI分析 ✓ | 只推一次
+303:   # 深夜汇总：推送 ✓ | AI分析 ✓ | 只推一次
+304:   # ───────────────────────────────────────────────────────────
+305:   night_owl:
+306:     name: "夜猫子模式"
+307:     description: "午后速览 + 深夜全天汇总。适合夜间工作者、海外时差用户。"
+308:
+309:     default:
+310:       collect: true
+311:       analyze: false
+312:       ai_mode: "current"
+313:       push: false
+314:       report_mode: "current"
+315:       once:
+316:         analyze: true              # 每个时段只分析一次
+317:         push: true                 # 每个时段只推送一次
+318:
+319:     periods:
+320:       afternoon_peek:
+321:         name: "午后速览"
+322:         start: "15:00"
+323:         end: "17:00"
+324:         analyze: true              # AI 分析当前热点
+325:         ai_mode: "current"         # AI 分析当前榜单
+326:         push: true                 # 午后看当前热点
+327:         report_mode: "current"     # 当前在榜的新闻
+328:         # once 继承 default（analyze: true, push: true）→ 只推/分析一次
+329:
+330:       late_night:
+331:         name: "深夜汇总"
+332:         start: "22:00"
+333:         end: "01:00"               # start > end → 自动识别为跨日
+334:         analyze: true              # AI 做全天汇总分析
+335:         ai_mode: "daily"           # AI 也分析全天内容
+336:         push: true                 # 深夜推送当日完整汇总
+337:         report_mode: "daily"       # 当日全部新闻汇总
+338:         # once 继承 default（analyze: true, push: true）→ 只推/分析一次
+339:
+340:     day_plans:
+341:       all_day:
+342:         periods: ["afternoon_peek", "late_night"]
+343:     week_map:
+344:       1: "all_day"
+345:       2: "all_day"
+346:       3: "all_day"
+347:       4: "all_day"
+348:       5: "all_day"
+349:       6: "all_day"
+350:       7: "all_day"
+351:
+352:
+353: # ═══════════════════════════════════════════════════════════════
+354: #
+355: # 5️⃣ 自定义模式
+356: #
+357: # 当 config.yaml 中设置 schedule.preset: "custom" 时，
+358: # 系统会读取下面这段配置。
+359: #
+360: # 如果上面的预设模板无法满足你的需求，可以在这里自由定义。
+361: #
+362: # ═══════════════════════════════════════════════════════════════
+363: #
+364: # 自定义配置的思路很简单，就像搭积木：
+365: #
+366: #   第 1 步：定义「积木块」（periods）
+367: #            每块积木 = 一个时间段 + 这段时间要做什么
+368: #            例如：早间 08-10 推送、晚间 19-21 汇总
+369: #
+370: #   第 2 步：拼成「一天的安排」（day_plans）
+371: #            把积木块组合起来，形成一天的日程
+372: #            例如：工作日用 [早间, 晚间]，周末用 [晚间]
+373: #
+374: #   第 3 步：指定「每天用哪个安排」（week_map）
+375: #            周一到周日，分别对应哪个日计划
+376: #            例如：周一~周五用 workday，周六周日用 weekend
+377: #
+378: #   另外还有一个「默认配置」（default），
+379: #   当某个时刻不在任何积木块内时，就用默认配置。
+380: #   积木块里没写的字段，也会自动回退到默认配置。
+381: #
+382: #
+383: # 下面是一个完整的自定义示例，工作日和周末使用不同的时间段安排：
+384: #
+
+===== config\timeline.yaml lines 308-408 =====
+308:
+309:     default:
+310:       collect: true
+311:       analyze: false
+312:       ai_mode: "current"
+313:       push: false
+314:       report_mode: "current"
+315:       once:
+316:         analyze: true              # 每个时段只分析一次
+317:         push: true                 # 每个时段只推送一次
+318:
+319:     periods:
+320:       afternoon_peek:
+321:         name: "午后速览"
+322:         start: "15:00"
+323:         end: "17:00"
+324:         analyze: true              # AI 分析当前热点
+325:         ai_mode: "current"         # AI 分析当前榜单
+326:         push: true                 # 午后看当前热点
+327:         report_mode: "current"     # 当前在榜的新闻
+328:         # once 继承 default（analyze: true, push: true）→ 只推/分析一次
+329:
+330:       late_night:
+331:         name: "深夜汇总"
+332:         start: "22:00"
+333:         end: "01:00"               # start > end → 自动识别为跨日
+334:         analyze: true              # AI 做全天汇总分析
+335:         ai_mode: "daily"           # AI 也分析全天内容
+336:         push: true                 # 深夜推送当日完整汇总
+337:         report_mode: "daily"       # 当日全部新闻汇总
+338:         # once 继承 default（analyze: true, push: true）→ 只推/分析一次
+339:
+340:     day_plans:
+341:       all_day:
+342:         periods: ["afternoon_peek", "late_night"]
+343:     week_map:
+344:       1: "all_day"
+345:       2: "all_day"
+346:       3: "all_day"
+347:       4: "all_day"
+348:       5: "all_day"
+349:       6: "all_day"
+350:       7: "all_day"
+351:
+352:
+353: # ═══════════════════════════════════════════════════════════════
+354: #
+355: # 5️⃣ 自定义模式
+356: #
+357: # 当 config.yaml 中设置 schedule.preset: "custom" 时，
+358: # 系统会读取下面这段配置。
+359: #
+360: # 如果上面的预设模板无法满足你的需求，可以在这里自由定义。
+361: #
+362: # ═══════════════════════════════════════════════════════════════
+363: #
+364: # 自定义配置的思路很简单，就像搭积木：
+365: #
+366: #   第 1 步：定义「积木块」（periods）
+367: #            每块积木 = 一个时间段 + 这段时间要做什么
+368: #            例如：早间 08-10 推送、晚间 19-21 汇总
+369: #
+370: #   第 2 步：拼成「一天的安排」（day_plans）
+371: #            把积木块组合起来，形成一天的日程
+372: #            例如：工作日用 [早间, 晚间]，周末用 [晚间]
+373: #
+374: #   第 3 步：指定「每天用哪个安排」（week_map）
+375: #            周一到周日，分别对应哪个日计划
+376: #            例如：周一~周五用 workday，周六周日用 weekend
+377: #
+378: #   另外还有一个「默认配置」（default），
+379: #   当某个时刻不在任何积木块内时，就用默认配置。
+380: #   积木块里没写的字段，也会自动回退到默认配置。
+381: #
+382: #
+383: # 下面是一个完整的自定义示例，工作日和周末使用不同的时间段安排：
+384: #
+385: #   工作日时间段:
+386: #     深夜静默 23:00-06:00（跨日）：采集 ✓ | 分析 ✓ | 推送 ✗
+387: #     工作日早间 08:00-10:00：推送 ✓ | incremental
+388: #     晚间汇总 19:00-21:00：推送 ✓ | 分析 ✓ | daily
+389: #     其余时间走默认配置（静默采集）
+390: #
+391: #   周末时间段:
+392: #     深夜静默 23:00-06:00（跨日）：采集 ✓ | 分析 ✓ | 推送 ✗
+393: #     周末早间 10:00-12:00：推送 ✓ | daily
+394: #     晚间汇总 19:00-21:00：推送 ✓ | 分析 ✓ | daily
+395: #     其余时间走默认配置（静默采集）
+396:
+397: custom:
+398:   name: "自定义"
+399:   description: "完全自由定义时间段、日计划和周映射。"
+400:
+401:   # 默认配置：不在任何时间段内时使用（安静模式）
+402:   default:
+403:     collect: true                  # 是否采集数据（爬取热榜 + RSS）
+404:     analyze: false                 # 默认不跑 AI（只采集）
+405:     ai_mode: "incremental"         # AI 分析模式：增量分析
+406:                                    #   daily       → 全天汇总
+407:                                    #   current     → 当前榜单
+408:                                    #   incremental → 自上次分析/推送以来的新增
+
+===== config\timeline.yaml lines 339-439 =====
+339:
+340:     day_plans:
+341:       all_day:
+342:         periods: ["afternoon_peek", "late_night"]
+343:     week_map:
+344:       1: "all_day"
+345:       2: "all_day"
+346:       3: "all_day"
+347:       4: "all_day"
+348:       5: "all_day"
+349:       6: "all_day"
+350:       7: "all_day"
+351:
+352:
+353: # ═══════════════════════════════════════════════════════════════
+354: #
+355: # 5️⃣ 自定义模式
+356: #
+357: # 当 config.yaml 中设置 schedule.preset: "custom" 时，
+358: # 系统会读取下面这段配置。
+359: #
+360: # 如果上面的预设模板无法满足你的需求，可以在这里自由定义。
+361: #
+362: # ═══════════════════════════════════════════════════════════════
+363: #
+364: # 自定义配置的思路很简单，就像搭积木：
+365: #
+366: #   第 1 步：定义「积木块」（periods）
+367: #            每块积木 = 一个时间段 + 这段时间要做什么
+368: #            例如：早间 08-10 推送、晚间 19-21 汇总
+369: #
+370: #   第 2 步：拼成「一天的安排」（day_plans）
+371: #            把积木块组合起来，形成一天的日程
+372: #            例如：工作日用 [早间, 晚间]，周末用 [晚间]
+373: #
+374: #   第 3 步：指定「每天用哪个安排」（week_map）
+375: #            周一到周日，分别对应哪个日计划
+376: #            例如：周一~周五用 workday，周六周日用 weekend
+377: #
+378: #   另外还有一个「默认配置」（default），
+379: #   当某个时刻不在任何积木块内时，就用默认配置。
+380: #   积木块里没写的字段，也会自动回退到默认配置。
+381: #
+382: #
+383: # 下面是一个完整的自定义示例，工作日和周末使用不同的时间段安排：
+384: #
+385: #   工作日时间段:
+386: #     深夜静默 23:00-06:00（跨日）：采集 ✓ | 分析 ✓ | 推送 ✗
+387: #     工作日早间 08:00-10:00：推送 ✓ | incremental
+388: #     晚间汇总 19:00-21:00：推送 ✓ | 分析 ✓ | daily
+389: #     其余时间走默认配置（静默采集）
+390: #
+391: #   周末时间段:
+392: #     深夜静默 23:00-06:00（跨日）：采集 ✓ | 分析 ✓ | 推送 ✗
+393: #     周末早间 10:00-12:00：推送 ✓ | daily
+394: #     晚间汇总 19:00-21:00：推送 ✓ | 分析 ✓ | daily
+395: #     其余时间走默认配置（静默采集）
+396:
+397: custom:
+398:   name: "自定义"
+399:   description: "完全自由定义时间段、日计划和周映射。"
+400:
+401:   # 默认配置：不在任何时间段内时使用（安静模式）
+402:   default:
+403:     collect: true                  # 是否采集数据（爬取热榜 + RSS）
+404:     analyze: false                 # 默认不跑 AI（只采集）
+405:     ai_mode: "incremental"         # AI 分析模式：增量分析
+406:                                    #   daily       → 全天汇总
+407:                                    #   current     → 当前榜单
+408:                                    #   incremental → 自上次分析/推送以来的新增
+409:     push: false                    # 默认不推送
+410:     report_mode: "incremental"     # 报告模式：只推送新增内容
+411:     filter_method: "keyword"            # 默认用关键词筛选（决策窗口可单独覆盖）
+412:     once:
+413:       analyze: false               # 默认不限制（由各 period 单独控制）
+414:       push: false
+415:
+416:   # 第 1 步：定义时间段（积木块）
+417:   periods:
+418:
+419:     deep_quiet:
+420:       name: "深夜静默"
+421:       start: "23:00"
+422:       end: "05:00"
+423:       collect: true
+424:       analyze: false
+425:       push: false
+426:
+427:     morning_decision:
+428:       name: "工作日早间决策窗口"
+429:       start: "08:00"
+430:       end: "09:00"
+431:       collect: true
+432:       analyze: true
+433:       ai_mode: "incremental"
+434:       push: true
+435:       report_mode: "incremental"
+436:       filter_method: "ai"
+437:       once:
+438:         analyze: true
+439:         push: true
+
+===== config\timeline.yaml lines 342-442 =====
+342:         periods: ["afternoon_peek", "late_night"]
+343:     week_map:
+344:       1: "all_day"
+345:       2: "all_day"
+346:       3: "all_day"
+347:       4: "all_day"
+348:       5: "all_day"
+349:       6: "all_day"
+350:       7: "all_day"
+351:
+352:
+353: # ═══════════════════════════════════════════════════════════════
+354: #
+355: # 5️⃣ 自定义模式
+356: #
+357: # 当 config.yaml 中设置 schedule.preset: "custom" 时，
+358: # 系统会读取下面这段配置。
+359: #
+360: # 如果上面的预设模板无法满足你的需求，可以在这里自由定义。
+361: #
+362: # ═══════════════════════════════════════════════════════════════
+363: #
+364: # 自定义配置的思路很简单，就像搭积木：
+365: #
+366: #   第 1 步：定义「积木块」（periods）
+367: #            每块积木 = 一个时间段 + 这段时间要做什么
+368: #            例如：早间 08-10 推送、晚间 19-21 汇总
+369: #
+370: #   第 2 步：拼成「一天的安排」（day_plans）
+371: #            把积木块组合起来，形成一天的日程
+372: #            例如：工作日用 [早间, 晚间]，周末用 [晚间]
+373: #
+374: #   第 3 步：指定「每天用哪个安排」（week_map）
+375: #            周一到周日，分别对应哪个日计划
+376: #            例如：周一~周五用 workday，周六周日用 weekend
+377: #
+378: #   另外还有一个「默认配置」（default），
+379: #   当某个时刻不在任何积木块内时，就用默认配置。
+380: #   积木块里没写的字段，也会自动回退到默认配置。
+381: #
+382: #
+383: # 下面是一个完整的自定义示例，工作日和周末使用不同的时间段安排：
+384: #
+385: #   工作日时间段:
+386: #     深夜静默 23:00-06:00（跨日）：采集 ✓ | 分析 ✓ | 推送 ✗
+387: #     工作日早间 08:00-10:00：推送 ✓ | incremental
+388: #     晚间汇总 19:00-21:00：推送 ✓ | 分析 ✓ | daily
+389: #     其余时间走默认配置（静默采集）
+390: #
+391: #   周末时间段:
+392: #     深夜静默 23:00-06:00（跨日）：采集 ✓ | 分析 ✓ | 推送 ✗
+393: #     周末早间 10:00-12:00：推送 ✓ | daily
+394: #     晚间汇总 19:00-21:00：推送 ✓ | 分析 ✓ | daily
+395: #     其余时间走默认配置（静默采集）
+396:
+397: custom:
+398:   name: "自定义"
+399:   description: "完全自由定义时间段、日计划和周映射。"
+400:
+401:   # 默认配置：不在任何时间段内时使用（安静模式）
+402:   default:
+403:     collect: true                  # 是否采集数据（爬取热榜 + RSS）
+404:     analyze: false                 # 默认不跑 AI（只采集）
+405:     ai_mode: "incremental"         # AI 分析模式：增量分析
+406:                                    #   daily       → 全天汇总
+407:                                    #   current     → 当前榜单
+408:                                    #   incremental → 自上次分析/推送以来的新增
+409:     push: false                    # 默认不推送
+410:     report_mode: "incremental"     # 报告模式：只推送新增内容
+411:     filter_method: "keyword"            # 默认用关键词筛选（决策窗口可单独覆盖）
+412:     once:
+413:       analyze: false               # 默认不限制（由各 period 单独控制）
+414:       push: false
+415:
+416:   # 第 1 步：定义时间段（积木块）
+417:   periods:
+418:
+419:     deep_quiet:
+420:       name: "深夜静默"
+421:       start: "23:00"
+422:       end: "05:00"
+423:       collect: true
+424:       analyze: false
+425:       push: false
+426:
+427:     morning_decision:
+428:       name: "工作日早间决策窗口"
+429:       start: "08:00"
+430:       end: "09:00"
+431:       collect: true
+432:       analyze: true
+433:       ai_mode: "incremental"
+434:       push: true
+435:       report_mode: "incremental"
+436:       filter_method: "ai"
+437:       once:
+438:         analyze: true
+439:         push: true
+440:
+441:     afternoon_decision:
+442:       name: "工作日下午决策窗口"
+
+===== config\timeline.yaml lines 401-480 =====
+401:   # 默认配置：不在任何时间段内时使用（安静模式）
+402:   default:
+403:     collect: true                  # 是否采集数据（爬取热榜 + RSS）
+404:     analyze: false                 # 默认不跑 AI（只采集）
+405:     ai_mode: "incremental"         # AI 分析模式：增量分析
+406:                                    #   daily       → 全天汇总
+407:                                    #   current     → 当前榜单
+408:                                    #   incremental → 自上次分析/推送以来的新增
+409:     push: false                    # 默认不推送
+410:     report_mode: "incremental"     # 报告模式：只推送新增内容
+411:     filter_method: "keyword"            # 默认用关键词筛选（决策窗口可单独覆盖）
+412:     once:
+413:       analyze: false               # 默认不限制（由各 period 单独控制）
+414:       push: false
+415:
+416:   # 第 1 步：定义时间段（积木块）
+417:   periods:
+418:
+419:     deep_quiet:
+420:       name: "深夜静默"
+421:       start: "23:00"
+422:       end: "05:00"
+423:       collect: true
+424:       analyze: false
+425:       push: false
+426:
+427:     morning_decision:
+428:       name: "工作日早间决策窗口"
+429:       start: "08:00"
+430:       end: "09:00"
+431:       collect: true
+432:       analyze: true
+433:       ai_mode: "incremental"
+434:       push: true
+435:       report_mode: "incremental"
+436:       filter_method: "ai"
+437:       once:
+438:         analyze: true
+439:         push: true
+440:
+441:     afternoon_decision:
+442:       name: "工作日下午决策窗口"
+443:       start: "14:00"
+444:       end: "15:00"                 # 大约 14 点这一小时内
+445:       collect: true
+446:       analyze: true
+447:       ai_mode: "incremental"       # 只看自上午以来的新内容
+448:       push: true                   # 下午推送一次
+449:       report_mode: "incremental"   # 只推新增内容
+450:       filter_method: "keyword"     # 用关键词快速扫黑天鹅/公告/异动
+451:       once:
+452:         analyze: true              # 这个时间段内只分析一次
+453:         push: true                 # 只推送一次（避免刷屏）
+454:
+455:
+456:
+457:   # 第 2 步：把时间段拼成日计划：工作日使用两个决策窗口
+458:   day_plans:
+459:     workday:                       # 工作日计划
+460:       periods: ["deep_quiet", "morning_decision", "afternoon_decision"]
+461:
+462:       # 周六：只收集，不推送（不包含任何 push=true 的时段）
+463:     saturday:
+464:       periods: ["deep_quiet"]
+465:
+466:     # 周日：只收集，不推送
+467:     sunday:
+468:       periods: ["deep_quiet"]
+469:   # 第 3 步：指定每天用哪个日计划
+470:   week_map:
+471:     1: "workday"                   # 周一 → 工作日计划
+472:     2: "workday"                   # 周二
+473:     3: "workday"                   # 周三
+474:     4: "workday"                   # 周四
+475:     5: "workday"                   # 周五
+476:     6: "saturday"                  # 周六：只收集，不推送
+477:     7: "sunday"                    # 周日：只收集，不推送
+478:
+479:   overlap:
+480:     policy: "error_on_overlap"
+
+===== config\timeline.yaml lines 457-480 =====
+457:   # 第 2 步：把时间段拼成日计划：工作日使用两个决策窗口
+458:   day_plans:
+459:     workday:                       # 工作日计划
+460:       periods: ["deep_quiet", "morning_decision", "afternoon_decision"]
+461:
+462:       # 周六：只收集，不推送（不包含任何 push=true 的时段）
+463:     saturday:
+464:       periods: ["deep_quiet"]
+465:
+466:     # 周日：只收集，不推送
+467:     sunday:
+468:       periods: ["deep_quiet"]
+469:   # 第 3 步：指定每天用哪个日计划
+470:   week_map:
+471:     1: "workday"                   # 周一 → 工作日计划
+472:     2: "workday"                   # 周二
+473:     3: "workday"                   # 周三
+474:     4: "workday"                   # 周四
+475:     5: "workday"                   # 周五
+476:     6: "saturday"                  # 周六：只收集，不推送
+477:     7: "sunday"                    # 周日：只收集，不推送
+478:
+479:   overlap:
+480:     policy: "error_on_overlap"
+
+===== config\timeline.yaml lines 469-480 =====
+469:   # 第 3 步：指定每天用哪个日计划
+470:   week_map:
+471:     1: "workday"                   # 周一 → 工作日计划
+472:     2: "workday"                   # 周二
+473:     3: "workday"                   # 周三
+474:     4: "workday"                   # 周四
+475:     5: "workday"                   # 周五
+476:     6: "saturday"                  # 周六：只收集，不推送
+477:     7: "sunday"                    # 周日：只收集，不推送
+478:
+479:   overlap:
+480:     policy: "error_on_overlap"
 
 pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
 $
