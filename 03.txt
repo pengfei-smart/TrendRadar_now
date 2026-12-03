@@ -4,7 +4,6 @@ $ python - <<'PY'
 from pathlib import Path
 
 root = Path("trendradar/market_data")
-
 keywords = (
     "QuoteFetcher",
     "quote_fetcher",
@@ -23,6 +22,8 @@ for p in sorted(root.rglob("*.py")):
         if any(k.lower() in line.lower() for k in keywords)
     ]
     if not hits:
+        continue
+
 PY      shown.update(range(start, end))in range(start, end)
 
 ===== trendradar\market_data\__init__.py =====
