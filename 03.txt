@@ -3,1921 +3,1613 @@ pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-
 $ python - <<'PY'
 from pathlib import Path
 
-root = Path("trendradar/market_data")
-keywords = (
-    "QuoteFetcher",
-    "quote_fetcher",
-    "refresh_quotes",
-    "refresh_market",
-    "trading_status",
-    "TradingStatus",
-    "snapshot",
-    "market_status",
+roots = [Path("trendradar"), Path("tests")]
+terms = (
+    "published_at",
+    "published_parsed",
+    "updated_parsed",
+    "parsedate",
+    "feedparser",
 )
 
-for p in sorted(root.rglob("*.py")):
-    lines = p.read_text(encoding="utf-8").splitlines()
-    hits = [
-        i for i, line in enumerate(lines)
-        if any(k.lower() in line.lower() for k in keywords)
-    ]
-    if not hits:
-        continue
+for root in roots:
+    for path in root.rglob("*.py"):
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except (UnicodeDecodeError, OSError):
+            continue
 
-PY      shown.update(range(start, end))in range(start, end)
+        hits = [
+            i for i, line in enumerate(lines)
+            if any(term in line for term in terms)
+        ]
+        if not hits:
+PY          print()nt(f"{n+1}: {lines[n]}")e(start, end)):+ 5)
 
-===== trendradar\market_data\__init__.py =====
-4: from trendradar.market_data.models import (
-5:     MarketEvent,
-6:     Security,
-7:     QuoteSnapshot,
-8:     Candidate,
-9:     MappingEvidence,
-10: )
-11: from trendradar.market_data.opportunity_models import (
-18: __all__ = [
-19:     "MarketEvent",
-20:     "Security",
-21:     "QuoteSnapshot",
-22:     "Candidate",
-23:     "MappingEvidence",
-24:     "IndustryOpportunityInput",
-25:     "IndustryOpportunityScore",
+===== trendradar\context.py =====
+799:
+800:                 fresh_rss = []
+801:                 for n in all_rss:
+802:                     published_at = n.get("published_at", "")
+803:                     feed_id = n.get("source_id", "")
+804:                     max_days = feed_max_age_map.get(feed_id, default_max_age_days)
+805:                     if freshness_enabled and max_days > 0 and published_at:
+806:                         if not is_within_days(published_at, max_days, timezone):
 
-===== trendradar\market_data\database_backend.py =====
-7: import tempfile
-8: from pathlib import Path
-9: from typing import Any
-10: from trendradar.market_data.database_snapshot import (
-11:     MarketDatabaseValidationError,
-12:     validate_snapshot,
-13: )
-14:
-223:                 )
-224:
-225:             try:
-226:                 validation = validate_snapshot(
-227:                     temp_path,
-228:                     allowed_schema_versions=self.download_allowed_schema_versions,
-229:                 )
-230:             except MarketDatabaseValidationError as exc:
-246:             temp_path.unlink(missing_ok=True)
-247:
-248:
-249:     def upload_database(self, snapshot_path: str | Path) -> dict[str, Any]:
-250:         """Validate a SQLite snapshot before uploading it."""
-251:         snapshot_path = Path(snapshot_path)
-252:
-253:         if not snapshot_path.is_file():
-255:                 f"市场数据库快照不存在: {snapshot_path}"
-256:             )
-257:
-258:         if snapshot_path.stat().st_size == 0:
-259:             raise MarketDatabaseRemoteError(
-260:                 "市场数据库快照为空，拒绝上传。"
-261:             )
-262:
-272:
-273:         try:
-274:             self.client.upload_file(
-275:                 str(snapshot_path),
-276:                 self.bucket_name,
-277:                 self.object_key,
-278:             )
-279:         except Exception as exc:
-284:         return {
-285:             "status": "success",
-286:             "object_key": self.object_key,
-287:             "size_bytes": snapshot_path.stat().st_size,
-288:             "schema_version": validation["schema_version"],
-289:             "table_count": validation["table_count"],
-290:         }
 
-===== trendradar\market_data\database_lifecycle.py =====
-14:
-15: logger = logging.getLogger(__name__)
-16:
-17: from .database_snapshot import (
-18:     _cleanup_temporary_files,
-19:     create_snapshot,
-20:     restore_snapshot,
-21:     validate_snapshot,
-115:         self._lock_identity: tuple[int, int] | None = None
-116:         self._started = False
-117:         self._finished = False
-118:         self._snapshot_path: Path | None = None
-119:
-120:     def _lock_file_matches_identity(self) -> bool:
-121:         if self._lock_identity is None:
-122:             return False
-271:                 download_path
-272:             )
-273:
-274:             # Restore the remote snapshot to an isolated staging database.
-275:             # The production database remains untouched during migration.
-276:             staging_restore_result = restore_snapshot(
-277:                 download_path,
-278:                 staging_path,
-285:             staging_storage = MarketStorage(str(staging_path))
-286:             del staging_storage
-287:
-288:             staging_validation = validate_snapshot(
-289:                 staging_path,
-290:                 expected_schema_version=self.current_schema_version,
-291:             )
-292:
-293:             # Only a successfully migrated and validated database may
-294:             # replace the production database. restore_snapshot preserves
-295:             # the previous database in a unique backup file.
-296:             restore_result = restore_snapshot(
-297:                 staging_path,
-298:                 self.db_path,
-299:                 expected_schema_version=self.current_schema_version,
-300:             )
-356:             raise
-357:
-358:     def finish(self) -> dict[str, Any]:
-359:         """Create and validate a snapshot, then persist it remotely."""
-360:         if not self._started:
-361:             raise MarketDatabaseLifecycleError(
-362:                 "Cannot finish before start()"
-363:             )
-378:                     "db_path": str(self.db_path),
-379:                 }
-380:
-381:             snapshot_path = self.db_path.with_name(
-382:                 f".{self.db_path.name}.{self.run_id}.snapshot"
-383:             )
-384:             self._snapshot_path = snapshot_path
-385:
-389:                 expected_schema_version=self.current_schema_version,
-390:             )
-391:
-392:             upload_result = self.backend.upload_database(snapshot_path)
-393:
-394:             try:
-395:                 snapshot_path.unlink(missing_ok=True)
-396:                 cleanup_result = {
-405:             return {
-406:                 "status": "success",
-407:                 "persistence": "remote",
-408:                 "snapshot": snapshot_result,
-409:                 "upload": upload_result,
-410:                 "snapshot_cleanup": cleanup_result,
-411:             }
-412:
-428:         self._release_lock()
-429:
-430:     @property
-431:     def retained_snapshot_path(self) -> Path | None:
-432:         """Return the snapshot path if it still exists after a finish attempt.
-433:
-434:         A snapshot may remain because remote upload failed or because
-435:         cleanup failed after a successful upload.
+===== trendradar\__main__.py =====
+802:                     feed_items_map[feed_id]["items"].append({
+803:                         "title": item.get("title", ""),
+804:                         "url": item.get("url", ""),
+805:                         "published_at": item.get("published_at", ""),
+806:                         "author": item.get("author", ""),
+807:                     })
+808:
+809:             # 限制条数并添加到结果
 
-===== trendradar\market_data\database_snapshot.py =====
-1: """Safe SQLite snapshots and restore operations for the market database."""
-2:
-3: from __future__ import annotations
-4:
-5: import logging
-9: from pathlib import Path
-10: logger = logging.getLogger(__name__)
-11:
-12: class MarketDatabaseSnapshotError(RuntimeError):
-13:     """Base error for market database snapshot operations."""
-14:
-15:
-16: class MarketDatabaseValidationError(MarketDatabaseSnapshotError):
-17:     """Raised when a database snapshot is invalid or incompatible."""
-18:
-19:
-20: class MarketDatabaseRestoreError(MarketDatabaseSnapshotError):
-21:     """Raised when restoring a market database fails."""
-22:
-23:
-24: def _resolved(path: str | Path) -> Path:
-110:     }
-111:
-112:
-113: def validate_snapshot(
-114:     snapshot_path: str | Path,
-115:     *,
-116:     expected_schema_version: int | None = None,
-117:     allowed_schema_versions: tuple[int, ...] | None = None,
-120:     path = _resolved(snapshot_path)
-121:     if not path.is_file():
-122:         raise MarketDatabaseValidationError(
-123:             f"Snapshot file does not exist: {path}"
-124:         )
-125:
-126:     try:
-127:         connection = sqlite3.connect(
-141:         raise
-142:     except sqlite3.Error as exc:
-143:         raise MarketDatabaseValidationError(
-144:             f"Unable to read snapshot: {exc}"
-145:         ) from exc
-146:
-147:
-148:
-149:
-150: def create_snapshot(
-151:     source_db_path: str | Path,
-152:     snapshot_path: str | Path,
-153:     *,
-154:     expected_schema_version: int | None = None,
-155: ) -> dict:
-156:     """Create a consistent SQLite snapshot using SQLite's backup API."""
-158:     destination = _resolved(snapshot_path)
-159:
-160:     if not source.is_file():
-161:         raise MarketDatabaseSnapshotError(
-162:             f"Source market database does not exist: {source}"
-163:         )
-164:
-165:     if source == destination:
-178:     temporary = Path(temporary_name)
-179:
-180:     source_connection = None
-181:     snapshot_connection = None
-182:
-183:     try:
-184:         try:
-185:             source_connection = sqlite3.connect(str(source), timeout=20)
-188:                 timeout=20,
-189:             )
-190:
-191:             source_connection.backup(snapshot_connection)
-192:             snapshot_connection.commit()
-193:
-194:         finally:
-195:             try:
-201:
-202:         # Both SQLite connections must be closed before validation
-203:         # and atomic replacement, especially on Windows.
-204:         validation = validate_snapshot(
-205:             temporary,
-206:             expected_schema_version=expected_schema_version,
-207:         )
-208:
-211:         return {
-212:             **validation,
-213:             "status": "success",
-214:             "snapshot_path": str(destination),
-215:         }
-216:
-217:     except Exception as exc:
-218:         if isinstance(exc, MarketDatabaseSnapshotError):
-219:             raise
-220:
-221:         raise MarketDatabaseSnapshotError(
-222:             f"Unable to create market database snapshot: {exc}"
-223:         ) from exc
-224:
-225:     finally:
-226:         if temporary.exists():
-241:                 exc_info=True,
-242:             )
-243:
-244: def restore_snapshot(
-245:     snapshot_path: str | Path,
-246:     target_db_path: str | Path,
-247:     *,
-248:     expected_schema_version: int | None = None,
-249:     allowed_schema_versions: tuple[int, ...] | None = None,
-250: ) -> dict:
-251:     """Restore a validated snapshot while preserving the previous database."""
-252:     snapshot = _resolved(snapshot_path)
-253:     target = _resolved(target_db_path)
-254:
-255:     if not snapshot.is_file():
-256:         raise MarketDatabaseRestoreError(
-257:             f"Snapshot file does not exist: {snapshot}"
-258:         )
-259:
-260:     if snapshot == target:
-261:         raise MarketDatabaseRestoreError(
-262:             "Snapshot and target database paths must differ"
-263:         )
-264:
-268:             expected_schema_version=expected_schema_version,
-269:             allowed_schema_versions=allowed_schema_versions,
-270:         )
-271:     except MarketDatabaseSnapshotError as exc:
-272:         raise MarketDatabaseRestoreError(
-273:             f"Refusing to restore invalid snapshot: {exc}"
-274:         ) from exc
-275:
-302:
-303:         try:
-304:             source_connection = sqlite3.connect(
-305:                 f"file:{snapshot.as_posix()}?mode=ro",
-306:                 uri=True,
-307:                 timeout=20,
-308:             )
-309:             target_connection = sqlite3.connect(
-322:                 if source_connection is not None:
-323:                     source_connection.close()
-324:
-325:         validate_snapshot(
-326:             temporary,
-327:             expected_schema_version=expected_schema_version,
-328:             allowed_schema_versions=allowed_schema_versions,
-329:         )
-358:             # Validate the backup before publishing it.
-359:             # Do not enforce the current schema version here:
-360:             # the previous database may legitimately use an older schema.
-361:             validate_snapshot(backup_temporary)
-362:
-363:             # Publish the completed backup before replacing the database.
-364:             os.replace(backup_temporary, backup_path)
-365:             backup_temporary = None
+1203:
+1204:         except ImportError as e:
+1205:             print(f"[RSS] 缺少依赖: {e}")
+1206:             print("[RSS] 请安装 feedparser: pip install feedparser")
+1207:             return None, None, None, set()
+1208:         except Exception as e:
+1209:             print(f"[RSS] 抓取失败: {e}")
+1210:             return None, None, None, set()
+
+1421:             for item in items:
+1422:                 # 应用新鲜度过滤（仅在启用时）
+1423:                 if freshness_enabled and max_days > 0:
+1424:                     if item.published_at and not is_within_days(item.published_at, max_days, timezone):
+1425:                         filtered_count += 1
+1426:                         # 记录详细信息用于 DEBUG 模式
+1427:                         if debug_mode:
+1428:                             days_old = calculate_days_old(item.published_at, timezone)
+
+1440:                     "feed_id": feed_id,
+1441:                     "feed_name": id_to_name.get(feed_id, feed_id),
+1442:                     "url": item.url,
+1443:                     "published_at": item.published_at,
+1444:                     "summary": item.summary,
+1445:                     "author": item.author,
+1446:                 })
+1447:
+
+
+===== trendradar\ai\analyzer.py =====
+630:                     continue
+631:
+632:                 line = f"- {title}"
+633:                 published_at = item.get("published_at", "")
+634:                 if published_at:
+635:                     line += f" | {published_at}"
+636:
+637:                 lines.append(line)
+
+
+===== trendradar\core\analyzer.py =====
+510:             - feed_id: RSS 源 ID
+511:             - feed_name: RSS 源名称
+512:             - url: 文章链接
+513:             - published_at: 发布时间（ISO 格式）
+514:         word_groups: 词组配置列表
+515:         filter_words: 过滤词列表
+516:         global_filters: 全局过滤词（可选）
+517:         new_items: 新增条目列表（可选，用于标记 is_new）
+
+577:     # 按发布时间排序，最新的排在前面
+578:     sorted_items = sorted(
+579:         rss_items,
+580:         key=lambda x: x.get("published_at", ""),
+581:         reverse=True
+582:     )
+583:     url_to_rank = {item.get("url", ""): idx + 1 for idx, item in enumerate(sorted_items)}
+584:
+
+631:                 word_stats[group_key]["count"] += 1
+632:
+633:                 # 格式化时间显示
+634:                 published_at = item.get("published_at", "")
+635:                 time_display = format_iso_time_friendly(published_at, timezone, include_date=True) if published_at else ""
+636:
+637:                 # 判断是否为新增
+638:                 is_new = url in new_urls if url else False
+
+
+===== trendradar\market_data\event_chief_reviewer_agent.py =====
+95:             "source": item.source,
+96:             "source_url": item.source_url,
+97:             "evidence_kind": item.evidence_kind,
+98:             "published_at": item.published_at,
+99:             "captured_at": item.captured_at,
+100:             "excerpt": item.excerpt,
+101:             "supports_dimensions": list(item.supports_dimensions),
+102:         }
+
+
+===== trendradar\market_data\event_reviewer_agent.py =====
+132:             "source": item.source,
+133:             "source_url": item.source_url,
+134:             "evidence_kind": item.evidence_kind,
+135:             "published_at": item.published_at,
+136:             "captured_at": item.captured_at,
+137:             "excerpt": item.excerpt,
+138:             "supports_dimensions": list(item.supports_dimensions),
+139:         }
+
+
+===== trendradar\market_data\event_review_input_builder.py =====
+56:     normalized_id = event_id.strip()
+57:     with storage.connect() as connection:
+58:         row = connection.execute(
+59:             """SELECT event_id,source,title,published_at,event_type,direction,
+60:                       region,url,summary
+61:                FROM market_events WHERE event_id=?""",
+62:             (normalized_id,),
+63:         ).fetchone()
+
+65:         raise LookupError(f"market event not found: {normalized_id}")
+66:     event = MarketEvent(
+67:         event_id=row["event_id"], source=row["source"], title=row["title"],
+68:         published_at=row["published_at"], event_type=row["event_type"],
+69:         direction=row["direction"], region=row["region"], url=row["url"],
+70:         summary=row["summary"],
+71:     )
+72:
+
+92:             source_url=event.url,
+93:             excerpt=source_excerpt,
+94:             evidence_kind=event_evidence_kind,
+95:             published_at=event.published_at,
+96:             captured_at="",
+97:             supports_dimensions=(),
+98:         )
+99:     ]
+
+130:                     separators=(",", ":"),
+131:                 )[:max_excerpt_chars],
+132:                 evidence_kind="context",
+133:                 published_at="",
+134:                 captured_at="",
+135:                 supports_dimensions=(),
+136:             )
+137:         )
+
+142:         "source_url": event.url,
+143:         "title": event.title,
+144:         "summary": event.summary,
+145:         "published_at": event.published_at,
+146:         "event_type": event.event_type,
+147:         "stored_direction": event.direction,
+148:         "region": event.region,
+149:         "source_assessment": {
+
+161:             "candidate_categories": list(classification.candidate_categories),
+162:         },
+163:         "input_warnings": [
+164:             "published_at仅表示文章发布时间，不代表事件发生时间。",
+165:             "未提供独立的事件发生时间；不得据此计算surprise事前基准。",
+166:             "证券映射记录仅作为上下文，不代表已验证的因果传导。",
+167:         ],
+168:     }
+
+
+===== trendradar\market_data\event_review_models.py =====
+73:     source_url: str
+74:     excerpt: str
+75:     evidence_kind: str
+76:     published_at: str = ""
+77:     captured_at: str = ""
+78:     supports_dimensions: tuple[str, ...] = ()
+79:
+80:     def __post_init__(self):
+
 
 ===== trendradar\market_data\event_review_repository.py =====
-2:
-3: A review run and all of its evidence, assessments, adjudication and quality
-4: result are committed in one SQLite transaction. The v12/v13 audit tables are append-only:
-5: this repository writes only terminal snapshots and never updates prior runs.
-6: """
-7: from __future__ import annotations
-8:
-9: from dataclasses import dataclass
-74:
-75:
-76: class EventReviewRepository:
-77:     """Persist one immutable review-board execution snapshot atomically."""
-78:
-79:     def __init__(self, storage: MarketStorage):
-80:         if not isinstance(storage, MarketStorage):
-81:             raise TypeError("storage must be a MarketStorage instance")
+157:             connection.executemany(
+158:                 """INSERT INTO event_review_evidence (
+159:                     review_run_id,evidence_id,event_id,source,source_url,excerpt,
+160:                     evidence_kind,published_at,captured_at,supports_dimensions_json
+161:                 ) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+162:                 [
+163:                     (
+164:                         run_id, item.evidence_id, item.event_id, item.source,
+
+341:                 return None
+342:             evidence_rows = connection.execute(
+343:                 """SELECT * FROM event_review_evidence WHERE review_run_id=?
+344:                    ORDER BY published_at,evidence_id""", (run_id,)
+345:             ).fetchall()
+346:             assessment_rows = connection.execute(
+347:                 """SELECT * FROM event_reviewer_assessments WHERE review_run_id=?
+348:                    ORDER BY reviewer_role""", (run_id,)
+
+
+===== trendradar\market_data\event_review_temporal.py =====
+29: def is_pre_event_baseline(evidence, event_payload: dict) -> bool:
+30:     """True only when publication is timezone-aware and strictly before event time."""
+31:     occurred = event_timestamp(event_payload)
+32:     published = parse_aware_datetime(evidence.published_at)
+33:     if occurred is None or published is None:
+34:         return False
+35:     return published < occurred
+
+
+===== trendradar\market_data\lifecycle_candidate_builder.py =====
+50:     parsed: ParsedLifecycleEvidence,
+51:     *,
+52:     source_title: str,
+53:     source_published_at: str = "",
+54:     retrieved_at: str | None = None,
+55:     relationship_hints: Iterable[dict] = (),
+56:     announcement_metadata: dict | None = None,
+57:     source_text: str | None = None,
+
+176:             "source_name": source.name,
+177:             "source_title": source_title.strip(),
+178:             "source_url": document.final_url,
+179:             "source_published_at": source_published_at,
+180:             "retrieved_at": retrieved,
+181:             "content_sha256": document.content_sha256,
+182:             "evidence_excerpt": context[:1200] or decoded_text[:1200],
+183:             "payload_json": payload,
+
 
 ===== trendradar\market_data\lifecycle_trading_status_adapter.py =====
-8:     is_allowed_url,
-9:     list_sources,
-10: )
-11: from trendradar.market_data.trading_status import TradingStatusEvidence
-12:
-13:
-14: _EVENT_MAPPING = {
-15:     "trading_suspension": ("suspension", "suspension_date"),
-31:     return parsed
-32:
-33:
-34: class LifecycleTradingStatusAdapter:
-35:     """Build intraday evidence only from verified, linked official events."""
-36:
-37:     def __init__(self, storage):
-38:         self.storage = storage
-42:         *,
-43:         security_code: str,
-44:         evaluated_at: str,
-45:     ) -> list[TradingStatusEvidence]:
-46:         """兼容原有单证券接口，内部统一走批量读取。"""
-47:         if not isinstance(security_code, str) or not security_code.strip():
-48:             raise ValueError("security_code 不能为空")
-49:
-58:         security_codes,
-59:         evaluated_at: str,
-60:         batch_size: int = 400,
-61:     ) -> list[TradingStatusEvidence]:
-62:         """批量构建经过严格验证的停复牌交易状态证据。"""
-63:         if isinstance(security_codes, (str, bytes)):
-64:             raise ValueError("security_codes 必须是证券代码集合")
-65:
-81:         if evaluated is None:
-82:             raise ValueError("evaluated_at 必须是带时区的 ISO 8601 时间")
-83:
-84:         rows = self.storage.list_linked_trading_status_evidence(
-85:             normalized_codes,
-86:             batch_size=batch_size,
-87:         )
-88:
-212:             if len(matching_dates) != 1:
-213:                 continue
-214:
-215:             interval = payload.get("trading_status_interval")
-216:             if not isinstance(interval, dict):
-217:                 continue
-218:
-219:             evidence_level = interval.get("evidence_level")
-240:             raw_payload["lifecycle_event_type"] = event.get("event_type")
-241:
-242:             results.append(
-243:                 TradingStatusEvidence(
-244:                     security_code=security_code,
-245:                     source=matching_source.source_id,
-246:                     evidence_level=evidence_level,
-247:                     event_type=expected_type,
+169:                 continue
+170:
+171:             published = _aware_datetime(
+172:                 candidate.get("source_published_at")
+173:             )
+174:             retrieved = _aware_datetime(candidate.get("retrieved_at"))
+175:
+176:             if published is None or retrieved is None:
 
-===== trendradar\market_data\listing_status_provider.py =====
-32: EXCHANGE_LISTING_SOURCE_ID = "exchange_listing_status"
-33:
-34: @dataclass(frozen=True)
-35: class ListingStatusSnapshot:
-36:     """A validated positive-membership snapshot from one official exchange board."""
-37:
-38:     source_id: str
-39:     source_url: str
-113:         if self._owns_session:
-114:             self.session.close()
-115:
-116:     def fetch_snapshot(self) -> ListingStatusSnapshot:
-117:         params = {
-118:             "STOCK_TYPE": "1",
-119:             "REG_PROVINCE": "",
-120:             "CSRC_CODE": "",
-165:                 raise SecurityMasterSourceError(f"上交所主板名单出现非主板代码: {normalized}")
-166:             codes.append(normalized)
-167:         active_codes = _unique_codes(codes, minimum_count=self.minimum_count)
-168:         return ListingStatusSnapshot(
-169:             source_id=self.source_id, source_url=SSE_LIST_URL, exchange="SH",
-170:             board_scope=self.board_scope,
-171:             fetched_at=datetime.now(timezone.utc).isoformat(),
-172:             source_as_of="", active_codes=active_codes,
-201:         if self._owns_session:
-202:             self.session.close()
-203:
-204:     def fetch_snapshots(self) -> tuple[ListingStatusSnapshot, ListingStatusSnapshot]:
-205:         params = {"SHOWTYPE": "xlsx", "CATALOGID": "1110", "TABKEY": "tab1",
-206:                   "random": "0.6935816432433362"}
-207:         try:
-208:             response = _get_with_retries(
-260:             workbook.close()
-261:         fetched_at = datetime.now(timezone.utc).isoformat()
-262:         return (
-263:             ListingStatusSnapshot(self.source_id, SZSE_LIST_URL, "SZ", "main_board_a",
-264:                                   fetched_at, "", main),
-265:             ListingStatusSnapshot(self.source_id, SZSE_LIST_URL, "SZ", "chinext",
-266:                                   fetched_at, "", chinext),
-267:         )
-330:
-331:         try:
-332:             # Fetch and validate every required board before writing any of them.
-333:             snapshots = (
-334:                 self.sse_provider.fetch_snapshot(),
-335:                 *self.szse_provider.fetch_snapshots(),
-336:             )
-337:
-342:             }
-343:             expected = set(expected_sources)
-344:
-345:             if len(snapshots) != len(expected):
-346:                 raise SecurityMasterSourceError(
-347:                     "交易所上市名单快照数量异常，板块覆盖不完整"
-348:                 )
-349:
-352:                 for item in snapshots
-353:             }
-354:
-355:             if len(actual) != len(snapshots):
-356:                 raise SecurityMasterSourceError(
-357:                     "交易所上市名单包含重复板块"
-358:                 )
-359:
-362:                     "交易所上市名单板块覆盖不完整"
-363:                 )
-364:
-365:             for snapshot in snapshots:
-366:                 board_key = (
-367:                     snapshot.exchange,
-368:                     snapshot.board_scope,
-369:                 )
-374:                         f"交易所上市名单来源不匹配: {board_key}"
-375:                     )
-376:
-377:                 if not snapshot.active_codes:
-378:                     raise SecurityMasterSourceError(
-379:                         f"交易所上市名单为空: {board_key}"
-380:                     )
-381:
-395:
-396:             batch = [
-397:                 {
-398:                     "source_id": snapshot.source_id,
-399:                     "exchange": snapshot.exchange,
-400:                     "board_scope": snapshot.board_scope,
-401:                     "fetched_at": snapshot.fetched_at,
-402:                     "source_as_of": snapshot.source_as_of,
-404:                         code: "active"
-405:                         for code in snapshot.active_codes
-406:                     },
-407:                     "source_url": snapshot.source_url,
-408:                 }
-409:                 for snapshot in snapshots
-410:             ]
-411:
+248:                     effective_from=effective_from,
+249:                     effective_until=effective_until,
+250:                     event_status="active",
+251:                     source_published_at=candidate["source_published_at"],
+252:                     retrieved_at=candidate["retrieved_at"],
+253:                     raw_payload=raw_payload,
+254:                 )
+255:             )
 
-===== trendradar\market_data\market_radar.py =====
-11: from trendradar.market_data.cross_market_mapper import discover_sector_evidence, resolve_trusted_relations
-12: from trendradar.market_data.models import Candidate, MarketEvent, Security, MappingEvidence
-13: from trendradar.market_data.opportunity_ranker import rank_candidates, score_candidate
-14: from trendradar.market_data.quote_fetcher import QuoteFetcher
-15: from trendradar.market_data.relation_store import CrossMarketRelationStore
-16: from trendradar.market_data.result_store import RadarResultStore
-17: from trendradar.market_data.sector_mapper import expand_by_sectors
-18: from trendradar.market_data.security_master import validate_security_master
-24: class MarketRadar:
-25:     """Composable orchestration with optional persistent relation and result stores."""
-26:
-27:     def __init__(self, quote_fetcher: QuoteFetcher, max_candidates: int = 100,
-28:                  push_limit: int = 10, relation_store: CrossMarketRelationStore | None = None,
-29:                  result_store: RadarResultStore | None = None,
-30:                  max_quote_age_seconds: int = 900,
-31:                  clock: Callable[[], datetime] | None = None,
-37:         self.result_store = result_store
-38:         self.max_quote_age_seconds = max(1, max_quote_age_seconds)
-39:         self.clock = clock or (lambda: datetime.now(_SHANGHAI_TZ))
-40:         self.trading_status_service = trading_status_service
-41:
-42:     def _scan(self, events: Sequence[MarketEvent], securities: Mapping[str, Security],
-43:               trusted_relations: Mapping[str, Sequence[MappingEvidence]] | None = None,
-44:               direct_event_evidence: Mapping[str, Sequence[MappingEvidence]] | None = None,
-103:         if not codes:
-104:             return [], "empty_candidate_set", "", "success"
-105:
-106:         # Capture one immutable, timezone-aware snapshot time for both
-107:         # trading-status evaluation and subsequent quote freshness checks.
-108:         scan_time = None
-109:         if self.trading_status_service is not None:
-110:             scan_time = self.clock()
-118:                 )
-119:
-120:             status_results = (
-121:                 self.trading_status_service.evaluate_securities(
-122:                     [eligible_security_map[code] for code in codes],
-123:                     evaluated_at=scan_time,
-124:                 )
-125:             )
-140:             ]
-141:
-142:             if not codes:
-143:                 # A valid snapshot that excludes every candidate is a
-144:                 # successful empty scan, not a service failure.
-145:                 return [], "", "", "success"
-146:
-147:         fetched = self.quote_fetcher.fetch([
-148:             eligible_security_map[code]
-149:             for code in codes
-150:         ])
-151:         # QuoteFetcher facade returns (quotes, source); accept list-only providers
-152:         # as well for backward-compatible lightweight test doubles.
-153:         if isinstance(fetched, tuple) and len(fetched) == 2:
-154:             quote_items, quote_source = fetched
-155:         else:
-195:                 quote_age = (scan_time - quote_time).total_seconds()
-196:             except (TypeError, ValueError):
-197:                 continue
-198:             # Reject stale snapshots and timestamps implausibly in the future.
-199:             if quote_age > self.max_quote_age_seconds or quote_age < -120:
-200:                 continue
-201:             if quote.change_pct is None or quote.turnover is None or quote.turnover < 0:
-202:                 continue
-219:         securities: Mapping[str, Security],
-220:         *,
-221:         run_at: str | None = None,
-222:         run_type: str = "snapshot",
-223:         trusted_relations: Mapping[str, Sequence[MappingEvidence]] | None = None,
-224:         direct_event_evidence: Mapping[str, Sequence[MappingEvidence]] | None = None,
-225:         source_status: str = "",
-226:         quote_source: str = "",
-250:         securities: Mapping[str, Security],
-251:         *,
-252:         run_at: str | None = None,
-253:         run_type: str = "snapshot",
-254:         trusted_relations: Mapping[str, Sequence[MappingEvidence]] | None = None,
-255:         direct_event_evidence: Mapping[str, Sequence[MappingEvidence]] | None = None,
-256:         source_status: str = "",
-257:         quote_source: str = "",
+
+===== trendradar\market_data\macro_event_fetcher.py =====
+30:                 event_id=event.event_id,
+31:                 source=event.source,
+32:                 title=event.title,
+33:                 published_at=event.published_at,
+34:                 event_type="macro_policy",
+35:                 direction="neutral",
+36:                 region="US",
+37:                 url=event.url,
+
 
 ===== trendradar\market_data\market_radar_integration.py =====
-162:         _close_resource_safely(provider)
-163:
-164:
-165: def refresh_market_universe(
-166:     storage: object,
-167:     *,
-168:     refreshers: Mapping[str, Any] | None = None,
-169: ) -> dict[str, dict[str, Any]]:
-329:     id_to_name=None,
-330:     context_factory=None,
-331:     lifecycle_factory=None,
-332:     quote_fetcher_factory=None,
-333:     refresh_func=None,
-334:     collect_func=None,
-335:     run_once_func=None,
-336:     enable_calendar_maintenance=False,
-375:         lifecycle_factory = MarketDatabaseLifecycle
-376:
-377:     if refresh_func is None:
-378:         refresh_func = refresh_market_universe
-379:
-380:     if collect_func is None:
-381:         collect_func = collect_market_events
-382:
-396:
-397:     started = False
-398:     finish_attempted = False
-399:     quote_fetcher = None
-400:
-401:     try:
-402:         lifecycle.start()
-403:         started = True
-460:                 id_to_name=id_to_name,
-461:             )
-462:
-463:             if quote_fetcher_factory is None:
-464:                 from .quote_fetcher import (
-465:                     QuoteFetcher,
-466:                     EastmoneyBatchQuoteProvider,
-467:                 )
-469:                     [EastmoneyBatchQuoteProvider()]
-470:                 )
-471:
-472:             quote_fetcher = quote_fetcher_factory()
-473:             scan_result = run_once_func(
-474:                 db_path=str(context.db_path),
-475:                 events=events,
-476:                 quote_fetcher=quote_fetcher,
-480:                 storage=storage,
-481:             )
-482:
-483:             _close_resource_safely(quote_fetcher)
-484:             quote_fetcher = None
-485:
-486:         # finish() is terminal even when remote persistence fails.
-487:         finish_attempted = True
-570:         return result
-571:
-572:     except Exception:
-573:         if quote_fetcher is not None:
-574:             _close_resource_safely(quote_fetcher)
-575:         if started and not finish_attempted:
-576:             try:
-577:                 lifecycle.abort()
-585:     "convert_rss_items_to_events",
-586:     "convert_hot_results_to_events",
-587:     "deduplicate_events",
-588:     "refresh_market_universe",
-589:     "collect_market_events",
-590:     "run_market_radar_for_schedule",
-591: ]
+46:             event_id=_stable_event_id(source, identity),
+47:             source=source,
+48:             title=title,
+49:             published_at=_text(item.get("published_at")),
+50:             event_type="unknown",
+51:             direction="neutral",
+52:             region="CN",
+53:             url=url,
+
+91:                 event_id=_stable_event_id(platform_id, identity),
+92:                 source=platform,
+93:                 title=title_text,
+94:                 published_at="",
+95:                 event_type="unknown",
+96:                 direction="neutral",
+97:                 region="CN",
+98:                 url=url,
+
 
 ===== trendradar\market_data\models.py =====
-29:
-30:
-31: @dataclass(frozen=True)
-32: class QuoteSnapshot:
-33:     code: str
-34:     timestamp: str
-35:     price: Optional[float] = None
-36:     change_pct: Optional[float] = None
-65:     score: float = 0.0
-66:     reasons: list[str] = field(default_factory=list)
-67:     evidence: list[MappingEvidence] = field(default_factory=list)
-68:     quote: Optional[QuoteSnapshot] = None
-69:     causal_status: str = "unverified"
+10:     event_id: str
+11:     source: str
+12:     title: str
+13:     published_at: str
+14:     event_type: str = "unknown"
+15:     direction: str = "neutral"
+16:     region: str = "US"
+17:     url: str = ""
 
-===== trendradar\market_data\neeq_historical_evidence_register.py =====
-67:         "evidence_guidance": "必须有明确生效表述及足以确认法律效力的权威原始证据；公 告中的未来计划日期不得自动升级。",
-68:     },
-69:     "transfer_start_date": {
-70:         "category": "trading_status_event",
-71:         "description": "股票开始转让或恢复交易安排的起始日期，需结合具体语境。",
-72:         "evidence_guidance": "需要明确的交易场所或发行人公告；区分开始转让与恢复转让 。",
-73:     },
-74:     "transfer_suspension_date": {
-77:         "evidence_guidance": "需要明确暂停转让日期或交易场所状态记录；不能仅凭公告发 布日期推定。",
-78:     },
-79:     "transfer_resumption_date": {
-80:         "category": "trading_status_event",
-81:         "description": "股票实际恢复转让或复牌日期。",
-82:         "evidence_guidance": "需要明确写明恢复转让日期的发行人、主办券商或交易场所公 告/记录；不得仅由暂停一天或下一个交易日推断。",
-83:     },
-84:     "last_trading_date": {
 
-===== trendradar\market_data\neeq_termination_review.py =====
-321:             queue.append({
-322:                 "case_id": case_id,
-323:                 "company_code": case["company_code"],
-324:                 "company_name": case["company_name_snapshot"],
-325:                 "case_status": case["case_status"],
-326:                 "interface_result_date": case["interface_result_date"],
-327:                 "conditional_termination_dates": sorted(conditional_dates),
-328:                 "date_mismatch": bool(mismatch_dates),
+===== trendradar\market_data\neeq_lifecycle_event_aggregator.py =====
+95:         evidence = []
+96:         observed_dates = set()
+97:         for row in sorted(rows, key=lambda item: (
+98:             str(item.get("source_published_at") or ""),
+99:             str(item.get("source_url") or ""),
+100:             str(item.get("candidate_id") or ""),
+101:         )):
+102:             payload = _payload(row)
 
-===== trendradar\market_data\opportunity_data_adapter.py =====
-17:     IndustryOpportunityInput,
-18:     SecurityOpportunityInput,
-19: )
-20: from .opportunity_data_provider import OpportunityDataSnapshot
-21: from .opportunity_market_observations import calculate_industry_market_breadth
-22:
-23:
-24: @dataclass(frozen=True)
-133: def adapt_industry_observations(
-134:     observations: Iterable[IndustryOpportunityObservation],
-135:     *,
-136:     snapshot: OpportunityDataSnapshot | None = None,
-137: ) -> tuple[IndustryOpportunityInput, ...]:
-138:     """Adapt industry observations, optionally replacing breadth with snapshot data.
-139:
-140:     When a snapshot is supplied, its eligible-member breadth and quote coverage
-143:     """
-144:
-145:     values = tuple(observations)
-146:     if snapshot is None:
-147:         return tuple(adapt_industry_observation(item) for item in values)
-148:
-149:     breadth_by_code = {
-150:         item.industry_code: item
+109:                 "candidate_id": str(row.get("candidate_id") or ""),
+110:                 "source_title": str(row.get("source_title") or ""),
+111:                 "source_url": str(row.get("source_url") or ""),
+112:                 "source_published_at": str(row.get("source_published_at") or ""),
+113:                 "review_status": str(row.get("review_status") or "pending"),
+114:                 "notice_classification": payload.get("notice_classification") or row.get("notice_classification", {}),
+115:             })
+116:         output.append({
+
+147:                 "candidate_id": str(row.get("candidate_id") or ""),
+148:                 "source_title": str(row.get("source_title") or ""),
+149:                 "source_url": str(row.get("source_url") or ""),
+150:                 "source_published_at": str(row.get("source_published_at") or ""),
+151:                 "review_status": str(row.get("review_status") or "pending"),
+152:                 "notice_classification": payload.get("notice_classification") or row.get("notice_classification", {}),
+153:             }],
+154:             "date_evidence": [],
+
+
+===== trendradar\market_data\neeq_lifecycle_pipeline.py =====
+92:                 document,
+93:                 parsed,
+94:                 source_title=title,
+95:                 source_published_at=publish_date,
+96:                 retrieved_at=collected_at,
+97:                 source_text=text,
+98:                 announcement_metadata={
+99:                     "record": record,
+
+
+===== trendradar\market_data\neeq_lifecycle_review.py =====
+76:                 "date_status": row["date_status"],
+77:                 "source_title": row["source_title"],
+78:                 "source_url": row["source_url"],
+79:                 "source_published_at": row["source_published_at"],
+80:                 "evidence_excerpt": row["evidence_excerpt"],
+81:                 "evidence_grade": row["evidence_grade"],
+82:                 "review_status": row["review_status"],
+83:                 "reviewer": row["reviewer"],
+
+
+===== trendradar\market_data\neeq_termination_result_pipeline.py =====
+153:                 "source_name": "全国中小企业股份转让系统",
+154:                 "source_title": "强制终止挂牌结果记录及批量终止挂牌决定公告",
+155:                 "source_url": notice_url,
+156:                 "source_published_at": roster["decision_date"],
+157:                 "retrieved_at": collected_at,
+158:                 "content_sha256": evidence_hash,
+159:                 "evidence_excerpt": match.get("notice_name_context", "")[:1200] or text[:1200],
+160:                 "payload_json": payload, "evidence_grade": "official",
+
 
 ===== trendradar\market_data\opportunity_data_provider.py =====
-13:
-14: import pytz
-15:
-16: from .models import MarketEvent, QuoteSnapshot, Security
-17:
-18:
-19: _SHANGHAI = pytz.timezone("Asia/Shanghai")
-20:
-48:
-49:
-50: @dataclass(frozen=True)
-51: class OpportunityDataSnapshot:
-52:     """Immutable raw-data snapshot consumed by later opportunity transformations."""
-53:
-54:     generated_at: str
-55:     window_start: str
-57:     events: tuple[MarketEvent, ...]
-58:     mapping_evidence: tuple[EventMappingObservation, ...]
-59:     eligible_securities: tuple[Security, ...]
-60:     quotes: tuple[QuoteSnapshot, ...]
-61:     security_sector_codes: tuple[tuple[str, tuple[str, ...]], ...]
-62:     quote_freshness: tuple[QuoteFreshness, ...]
-63:     warnings: tuple[str, ...] = ()
-64:
-76:
-77:
-78: class OpportunityDataProvider:
-79:     """Assemble a best-effort snapshot from the MarketStorage read interfaces.
-80:
-81:     Each storage read is independent, so this is not an atomic SQLite snapshot.
-82:     The provider is intentionally read-only and never invokes scoring.
-83:     """
-130:
-131:     def _assess_quote(
-132:         self,
-133:         quote: QuoteSnapshot,
-134:         as_of: datetime,
-135:     ) -> QuoteFreshness:
-136:         if quote.timestamp_quality != "provider" or not quote.source_timestamp:
-137:             return QuoteFreshness(
-159:             quote.code, quote.source_timestamp, round(age, 3), status
-160:         )
-161:
-162:     def load_snapshot(
-163:         self,
-164:         *,
-165:         lookback_hours: float = 48.0,
-166:         as_of: datetime | None = None,
-167:         regions: Iterable[str] | None = None,
-168:         event_limit: int = 1000,
-169:         evidence_limit: int = 20000,
-170:     ) -> OpportunityDataSnapshot:
-171:         """Load recent events, associated evidence, eligible securities and quotes."""
-172:         if isinstance(lookback_hours, bool):
-173:             raise TypeError("lookback_hours必须是正数")
-174:         lookback_hours = float(lookback_hours)
-175:         if not isfinite(lookback_hours) or lookback_hours <= 0:
-176:             raise ValueError("lookback_hours必须是有限正数")
-177:
-178:         snapshot_time = self._normalize_as_of(as_of or self.clock())
-179:         window_start = snapshot_time - timedelta(hours=lookback_hours)
-180:         start_text = window_start.isoformat(timespec="seconds")
-181:         end_text = snapshot_time.isoformat(timespec="seconds")
-182:
-219:         )
-220:
-221:         freshness = tuple(
-222:             self._assess_quote(quote, snapshot_time) for quote in quotes
-223:         )
-224:         fresh_count = sum(item.status == "fresh" for item in freshness)
-225:         stale_count = sum(item.status == "stale" for item in freshness)
-226:         future_count = sum(item.status == "future" for item in freshness)
-245:         if quotes and fresh_count == 0:
-246:             warnings.append("no_fresh_quotes")
-247:
-248:         return OpportunityDataSnapshot(
-249:             generated_at=end_text,
-250:             window_start=start_text,
-251:             window_end=end_text,
-252:             events=events,
+187:             }))
+188:
+189:         events = tuple(self.storage.load_market_events(
+190:             start_published_at=start_text,
+191:             end_published_at=end_text,
+192:             regions=region_values,
+193:             limit=event_limit,
+194:         ))
+
 
 ===== trendradar\market_data\opportunity_event_aggregator.py =====
-10: from datetime import datetime
-11: from typing import Iterable
-12:
-13: from .opportunity_data_provider import OpportunityDataSnapshot
-14: from .models import MarketEvent
-15:
-16:
-17: @dataclass(frozen=True)
-66:
-67:
-68: def aggregate_industry_event_evidence(
-69:     snapshot: OpportunityDataSnapshot,
-70: ) -> tuple[IndustryEventAggregate, ...]:
-71:     """Group event evidence by SW2 industry, counting each event only once.
-72:
-73:     Evidence rows are deduplicated by their persisted identity fields. Multiple
-77:     Mapping confidence is exposed only as mapping confidence. It is never
-78:     converted into relevance_score or event_strength.
-79:     """
-80:     if not isinstance(snapshot, OpportunityDataSnapshot):
-81:         raise TypeError("snapshot must be an OpportunityDataSnapshot")
-82:
-83:     as_of = _parse_aware_datetime(snapshot.generated_at)
-84:     if as_of is None:
-88:     grouped: dict[str, dict[str, list[object]]] = {}
-89:     seen_rows: set[tuple[object, ...]] = set()
-90:
-91:     for row in snapshot.mapping_evidence:
-92:         target_code = str(row.target_code).strip().upper()
-93:         event_id = str(row.event_id).strip()
-94:         if not target_code.startswith("SW2:") or event_id not in events_by_id:
-95:             continue
-
-===== trendradar\market_data\opportunity_market_observations.py =====
-9: from dataclasses import dataclass
-10: from math import isfinite
-11:
-12: from .opportunity_data_provider import OpportunityDataSnapshot
-13:
-14:
-15: @dataclass(frozen=True)
-16: class IndustryMarketBreadth:
-33:
-34:
-35: def calculate_industry_market_breadth(
-36:     snapshot: OpportunityDataSnapshot,
-37: ) -> tuple[IndustryMarketBreadth, ...]:
-38:     """Calculate SW2 breadth from one OpportunityDataSnapshot.
-39:
-40:     Only securities in snapshot.eligible_securities contribute to the
-41:     denominator. Only quotes whose freshness status is exactly "fresh" and
-42:     whose change_pct is finite contribute to breadth and coverage.
-43:     """
-44:     eligible_codes = {item.code for item in snapshot.eligible_securities}
-45:     members_by_sector: dict[str, set[str]] = {}
-46:     for security_code, sector_codes in snapshot.security_sector_codes:
-47:         if security_code not in eligible_codes:
-48:             continue
-51:                 members_by_sector.setdefault(sector_code, set()).add(security_code)
-52:
-53:     freshness_by_code = {}
-54:     for item in snapshot.quote_freshness:
-55:         if item.security_code in freshness_by_code:
-56:             raise ValueError(f"重复行情新鲜度记录: {item.security_code}")
-57:         freshness_by_code[item.security_code] = item.status
-58:
-
-===== trendradar\market_data\opportunity_ranker.py =====
-3:
-4: from typing import Iterable, Optional
-5:
-6: from trendradar.market_data.models import Candidate, QuoteSnapshot, Security, MappingEvidence
-7:
-8:
-9: def score_candidate(
-10:     security: Security,
-
-===== trendradar\market_data\quote_fetcher.py =====
-14: import requests
-15: import pytz
-16:
-17: from trendradar.market_data.models import QuoteSnapshot, Security
-18: from trendradar.market_data.security_master import normalize_security_code
-19:
-20:
-21: EASTMONEY_ULIST_URL = "https://push2.eastmoney.com/api/qt/ulist.np/get"
-23:
-24:
-25: class QuoteSourceError(RuntimeError):
-26:     """Raised when a quote source cannot return a valid candidate snapshot."""
-27:
-28:
-29: class QuoteProvider(Protocol):
-30:     source_name: str
-151:             raise QuoteSourceError("东方财富批量行情响应结构异常")
-152:         return _diff_records(data.get("diff"))
-153:
-154:     def fetch_quotes(self, securities: Sequence[Security]) -> Sequence[QuoteSnapshot]:
-155:         by_code: dict[str, Security] = {}
-156:         for security in securities:
-157:             code = normalize_security_code(security.code)
-158:             if code in by_code:
-165:         secid_to_code = {eastmoney_secid(item): code for code, item in by_code.items()}
-166:         secids = list(secid_to_code)
-167:         collected_at = datetime.now(timezone.utc).astimezone(pytz.timezone("Asia/Shanghai")).isoformat(timespec="seconds")
-168:         output: list[QuoteSnapshot] = []
-169:         seen: set[str] = set()
-170:
-171:         batch_errors: list[QuoteSourceError] = []
-172:         for start in range(0, len(secids), self.batch_size):
-197:                     # provider anomaly. It is omitted; callers can flag missing.
-198:                     continue
-199:                 source_timestamp, timestamp_quality = _provider_timestamp(record.get("f124"))
-200:                 output.append(QuoteSnapshot(
-201:                     code=code,
-202:                     timestamp=source_timestamp or collected_at,
-203:                     source_timestamp=source_timestamp,
-204:                     collected_at=collected_at,
-218:         return output
-219:
-220:
-221: class QuoteFetcher:
-222:     """Primary/fallback orchestration; a source failure does not crash news collection."""
-223:
-224:     def __init__(self, providers: Iterable[QuoteProvider]):
-225:         self.providers = tuple(providers)
-228:         self._closed = False
-229:
-230:     def close(self) -> None:
-231:         """关闭当前 QuoteFetcher 持有的 Provider。"""
-232:         if self._closed:
-233:             return
-234:
-235:         self._closed = True
-249:                 f"{len(errors)} 个行情 Provider 关闭失败"
-250:             ) from errors[0]
-251:
-252:     def fetch(self, securities: Sequence[Security]) -> tuple[list[QuoteSnapshot], str]:
-253:         if not securities:
-254:             return [], "empty_candidate_set"
-255:
-256:         requested_by_code: dict[str, Security] = {}
-258:             code = normalize_security_code(security.code)
-259:             requested_by_code.setdefault(code, security)
-260:
-261:         collected: dict[str, QuoteSnapshot] = {}
-262:         successful_sources: list[str] = []
-263:         errors: list[str] = []
-264:
-265:         for provider in self.providers:
-272:                 if not quotes:
-273:                     raise QuoteSourceError("行情源返回零条候选报价")
-274:
-275:                 source_quotes: dict[str, QuoteSnapshot] = {}
-276:                 for quote in quotes:
-277:                     if not isinstance(quote, QuoteSnapshot):
-278:                         raise QuoteSourceError("行情源返回了非QuoteSnapshot记录")
-279:                     try:
-
-===== trendradar\market_data\result_store.py =====
-1: # 本文件持久化市场雷达每次运行的状态、全量排序候选、评分证据与推送标记，供历史复盘和质量评估使用。
-2:
-3: """SQLite persistence for radar runs and complete candidate snapshots."""
-4:
-5:
-6:
-7: import json
-42:
-43:                 run_at TEXT NOT NULL,
-44:
-45:                 run_type TEXT NOT NULL DEFAULT 'snapshot' CHECK(run_type IN ('snapshot','intraday','backfill','manual','scheduled')),
-46:
-47:                 status TEXT NOT NULL DEFAULT 'started' CHECK(status IN ('started','success','partial','failed')),
-48:
-49:                 candidate_count INTEGER NOT NULL DEFAULT 0,
-156:
-157:         run_at: str,
-158:
-159:         run_type: str = "snapshot",
-160:
-161:         notes: str = "",
-162:
-163:     ) -> int:
-164:
-165:         valid_run_types = {
-166:
-167:             "snapshot",
-168:
-169:             "intraday",
-170:
-171:             "backfill",
-
-===== trendradar\market_data\runner.py =====
-16:
-17: from trendradar.market_data.macro_event_fetcher import MacroEventFetcher
-18: from trendradar.market_data.market_radar import MarketRadar
-19: from trendradar.market_data.trading_status_service import build_trading_status_service
-20: from trendradar.market_data.models import MarketEvent
-21: from trendradar.market_data.quote_fetcher import EastmoneyBatchQuoteProvider, QuoteFetcher
-22: from trendradar.market_data.relation_store import CrossMarketRelationStore
-23: from trendradar.market_data.result_store import RadarResultStore
-45:     *,
-46:     db_path: str = "output/market/market.db",
-47:     events: Sequence[MarketEvent],
-48:     quote_fetcher: object,
-49:     run_type: str = "manual",
-50:     max_candidates: int = 100,
-51:     push_limit: int = 10,
-52:     storage: MarketStorage | None = None,
-63:                 "db_path must match the injected MarketStorage database path"
-64:             )
-65:
-66:     trading_status_service = build_trading_status_service(storage)
-67:
-68:     event_list = list(events)
-69:     storage.save_events(event_list)
-70:
-91:     result_store = RadarResultStore(db_path)
-92:     relation_store = CrossMarketRelationStore(db_path)
-93:     radar = MarketRadar(
-94:         quote_fetcher=quote_fetcher,
-95:         max_candidates=max_candidates,
-96:         push_limit=push_limit,
-97:         relation_store=relation_store,
-98:         result_store=result_store,
-254:     parser.add_argument(
-255:         "--refresh-universe",
-256:         action="store_true",
-257:         help="Refresh security master, SH/SZ listing snapshots, and Shenwan industries",
-258:     )
-259:     parser.add_argument(
-260:         "--refresh-sectors",
-261:         action="store_true",
-266:
-267:     lifecycle: MarketDatabaseLifecycle | None = None
-268:     lifecycle_started = False
-269:     quote_fetcher: QuoteFetcher | None = None
-270:
-271:     try:
-272:         # All Runner modes share the same database lock as the market workflow.
-273:         lifecycle = MarketDatabaseLifecycle(
-325:
-326:         # Event collection and radar execution remain inside the lock.
-327:         events = _collect_events(args.events_limit)
-328:         quote_fetcher = QuoteFetcher(
-329:             [EastmoneyBatchQuoteProvider()]
-330:         )
-331:
-332:         report = run_once(
-395:         return 1
-396:
-397:     finally:
-398:         # QuoteFetcher owns the Provider created for this runner invocation.
-399:         if quote_fetcher is not None:
-400:             _close_resource_safely(
-401:                 quote_fetcher,
-402:                 "QuoteFetcher",
-
-===== trendradar\market_data\sector_data_provider.py =====
-41:
-42:
-43: @dataclass(frozen=True)
-44: class SectorSnapshot:
-45:     provider: str
-46:     fetched_at: str
-47:     sectors: tuple[SectorRecord, ...]
-48:     memberships: tuple[SectorMembershipRecord, ...]
-49:
-50:
-51: class SectorDataProvider(Protocol):
-52:     def fetch_snapshot(self) -> SectorSnapshot: ...
-53:
-54:
-55: def _text(value: object) -> str:
-56:     if value is None:
-123:         self.minimum_memberships = minimum_memberships
-124:         self.minimum_unique_securities = minimum_unique_securities
-125:
-126:     def fetch_snapshot(self) -> SectorSnapshot:
-127:         try:
-128:             import akshare as ak
-129:         except ImportError as exc:
-130:             raise SecurityMasterSourceError(
-237:                 "申万行业成分覆盖异常: "
-238:                 f"memberships={len(memberships)}, securities={len(unique_members)}"
-239:             )
-240:         return SectorSnapshot(
-241:             provider=self.source_name, fetched_at=fetched_at,
-242:             sectors=tuple(sectors.values()), memberships=tuple(memberships.values()),
-243:         )
-244:
-258:
-259:     STAR Market: 688xxx/689xxx; Beijing Stock Exchange: 4xxxxx/8xxxxx/9xxxxx.
-260:     This is a candidate-scope filter only; it does not remove securities from
-261:     the upstream snapshot or weaken validation for other unmatched codes.
-262:     """
-263:     return code.startswith(("688", "689", "4", "8", "9"))
-264:
-265:
-281:         self.minimum_matched_securities = minimum_matched_securities
-282:
-283:     def update(self) -> SectorRefreshResult:
-284:         snapshot = self.provider.fetch_snapshot()
-285:         if not snapshot.sectors or len(snapshot.sectors) < self.minimum_sectors:
-286:             raise SecurityMasterSourceError("行业快照为空或数量不足，拒绝写库")
-287:         if not snapshot.memberships or len(snapshot.memberships) < self.minimum_memberships:
-288:             raise SecurityMasterSourceError("行业成员快照为空或数量不足，拒绝写库")
-290:         if len(set(sector_codes)) != len(sector_codes):
-291:             raise SecurityMasterSourceError("行业快照包含重复行业代码")
-292:         if any(not item.sector_code or not item.sector_name.strip()
-293:                or item.sector_type != "industry" for item in snapshot.sectors):
-294:             raise SecurityMasterSourceError("行业快照包含非法行业记录")
-295:         sector_by_code = {item.sector_code: item for item in snapshot.sectors}
-296:         for item in snapshot.sectors:
-297:             if item.sector_code.startswith("SW1:"):
-310:                     f"非申万行业不能使用申万父级字段: {item.sector_code}"
-311:                 )
-312:         membership_keys = set()
-313:         for item in snapshot.memberships:
-314:             key = (item.security_code, item.sector_code, item.valid_from)
-315:             if key in membership_keys:
-316:                 raise SecurityMasterSourceError(f"行业成员关系重复: {key}")
-317:             membership_keys.add(key)
-329:                     "SELECT code FROM security_master WHERE exchange IN ('SH','SZ')"
-330:                 )
-331:             }
-332:             incoming_codes = {item.security_code for item in snapshot.memberships}
-333:             excluded = {
-334:                 code for code in incoming_codes
-335:                 if _is_strategy_excluded_security(code)
-336:             }
-352:
-353:             # Only replace records owned by this provider. Other taxonomies survive.
-354:             connection.execute(
-355:                 "DELETE FROM sector_membership WHERE source=?", (snapshot.provider,)
-356:             )
-357:             connection.execute(
-358:                 "DELETE FROM sector_master WHERE provider=?", (snapshot.provider,)
-359:             )
-362:                 (sector_code,sector_name,sector_type,parent_sector_code,provider,source_url,source_updated_at)
-363:                 VALUES(?,?,?,?,?,?,?)""",
-364:                 [(item.sector_code, item.sector_name, item.sector_type, item.parent_sector_code,
-365:                   snapshot.provider, item.source_url, item.source_updated_at or snapshot.fetched_at)
-366:                  for item in snapshot.sectors],
-367:             )
-368:             connection.executemany(
-369:                 """INSERT INTO sector_membership
-371:                 VALUES(?,?,?,'',?,?,?)""",
-372:                 [(item.security_code, item.sector_code, item.valid_from, snapshot.provider,
-373:                   item.source_url, item.confidence)
-374:                  for item in snapshot.memberships if item.security_code in matched],
-375:             )
-376:
-377:         return SectorRefreshResult(
-378:             provider=snapshot.provider, sector_count=len(snapshot.sectors),
-
-===== trendradar\market_data\security_master_provider.py =====
-199:
-200:
-201: class SecurityMasterUpdater:
-202:     """Validate a complete provider snapshot before one guarded database UPSERT."""
-203:
-204:     def __init__(
-205:         self,
-206:         provider: SecurityMasterProvider,
-220:         self.max_count_drop_ratio = max_count_drop_ratio
-221:
-222:     @staticmethod
-223:     def _normalize_snapshot(items: Iterable[Security]) -> list[Security]:
-224:         normalized: list[Security] = []
-225:         seen: set[str] = set()
-226:         for item in items:
-227:             code = normalize_security_code(item.code)
-288:                     f"证券主数据数量异常({fetched_count}<{self.min_expected_count}) ，拒绝写库"
-289:                 )
-290:
-291:             normalized = self._normalize_snapshot(raw)
-292:
-293:             if len(normalized) != fetched_count:
-294:                 raise SecurityMasterSourceError(
-295:                     "规范化数量与源数据数量不一致，拒绝写库"
-
-===== trendradar\market_data\storage.py =====
-24:
-25:
-26:
-27: from trendradar.market_data.models import MarketEvent, MappingEvidence, QuoteSnapshot, Security
-28:
-29: from trendradar.market_data.security_master import is_risk_warning_name
-30:
-31:
-238:
-239:         if connection.execute(
-240:
-241:             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='market_snapshots'"
-242:
-243:         ).fetchone():
-244:
-245:             cls._add_missing_columns(connection, "market_snapshots", {
-268:
-269:             cls._add_missing_columns(connection, "radar_runs", {
-270:
-271:                 "run_type": "TEXT NOT NULL DEFAULT 'snapshot'", "status": "TEXT NOT NULL DEFAULT 'started'",
-272:
-273:                 "quote_source": "TEXT NOT NULL DEFAULT ''", "quote_data_at": "TEXT NOT NULL DEFAULT ''",
-274:
-275:                 "duration_ms": "INTEGER NOT NULL DEFAULT 0",
-280:
-281:     @classmethod
-282:
-283:     def _migrate_snapshot_uniqueness(cls, connection: sqlite3.Connection) -> None:
-284:
-285:         """Rebuild legacy snapshots to permit multiple quote sources per timestamp."""
-286:
-287:         row = connection.execute(
-294:
-295:             return
-296:
-297:         connection.execute("DROP INDEX IF EXISTS idx_market_snapshot_time")
-298:
-299:         connection.execute("DROP INDEX IF EXISTS idx_market_snapshot_code_time")
-300:
-301:         connection.execute("DROP INDEX IF EXISTS idx_market_snapshot_trading_date")
-302:
-303:         connection.execute("ALTER TABLE market_snapshots RENAME TO market_snapshots_legacy")
-304:
-305:         connection.execute("""CREATE TABLE market_snapshots (
-306:
-307:             snapshot_id INTEGER PRIMARY KEY AUTOINCREMENT,
-308:
-309:             code TEXT NOT NULL,
-338:
-339:         )""")
-340:
-341:         connection.execute("""INSERT INTO market_snapshots
-342:
-343:             (snapshot_id,code,timestamp,trading_date,price,change_pct,turnover,
-344:
-345:              volume_ratio,source,delayed,collected_at,source_timestamp,timestamp_quality)
-348:
-349:                    volume_ratio,source,delayed,collected_at,source_timestamp,timestamp_quality
-350:
-351:             FROM market_snapshots_legacy""")
-352:
-353:         connection.execute("DROP TABLE market_snapshots_legacy")
-354:
-355:         connection.execute("CREATE INDEX idx_market_snapshot_time ON market_snapshots(timestamp DESC)")
-356:
-357:         connection.execute("CREATE INDEX idx_market_snapshot_code_time ON market_snapshots(code, timestamp DESC)")
-358:
-359:         connection.execute("CREATE INDEX idx_market_snapshot_trading_date ON market_snapshots(trading_date, code)")
-360:
-361:
-362:
-363:     def _ensure_lifecycle_columns(self, connection: sqlite3.Connection) -> None:
-572:
-573:                 run_at TEXT NOT NULL,
-574:
-575:                 run_type TEXT NOT NULL DEFAULT 'snapshot'
-576:
-577:                     CHECK (run_type IN (
-578:
-579:                         'snapshot','intraday','backfill','manual','scheduled'
-646:
-647:     @staticmethod
-648:     def _migrate_trading_calendar_v21(connection: sqlite3.Connection) -> None:
-649:         """Add raw official response storage to existing v20 calendar snapshots."""
-650:         exists = connection.execute(
-651:             "SELECT 1 FROM sqlite_master "
-652:             "WHERE type='table' AND name='trading_calendar_snapshots'"
-653:         ).fetchone()
-657:         columns = {
-658:             row["name"]
-659:             for row in connection.execute(
-660:                 "PRAGMA table_info(trading_calendar_snapshots)"
-661:             ).fetchall()
-662:         }
-663:         if "raw_response" not in columns:
-664:             connection.execute(
-696:
-697:
-698:
-699:                 self._migrate_snapshot_uniqueness(connection)
-700:
-701:                 self._migrate_trading_calendar_v21(connection)
-702:
-703:                 self._execute_schema_script(connection, schema_script)
-1326:
-1327:
-1328:
-1329:     def apply_listing_status_snapshots(self, snapshots: list[dict]) -> dict[str, int]:
-1330:
-1331:         """Persist all validated exchange-board snapshots in one SQLite transaction."""
-1332:
-1333:         allowed = {"active", "suspended", "delisted", "pending", "unknown"}
-1338:
-1339:         keys: set[tuple[str, str, str]] = set()
-1340:
-1341:         for item in snapshots:
-1342:
-1343:             source_id = item.get("source_id", "")
-1344:
-1345:             exchange = item.get("exchange", "")
-1396:
-1397:         with self.connect() as connection:
-1398:
-1399:             for item in snapshots:
-1400:
-1401:                 source_id = item["source_id"]
-1402:
-1403:                 exchange = item["exchange"]
-1412:
-1413:                 latest = connection.execute(
-1414:
-1415:                     """SELECT fetched_at FROM listing_status_snapshots
-1416:
-1417:                     WHERE source_id=? AND exchange=? AND board_scope=?
-1418:
-1419:                     ORDER BY fetched_at DESC LIMIT 1""",
-1428:
-1429:                 cursor = connection.execute(
-1430:
-1431:                     """INSERT INTO listing_status_snapshots
-1432:
-1433:                     (source_id,exchange,board_scope,fetched_at,source_as_of,record_count,content_sha256)
-1434:
-1435:                     VALUES(?,?,?,?,?,?,?)""",
-1440:
-1441:                 )
-1442:
-1443:                 snapshot_id = cursor.lastrowid
-1444:
-1445:                 for code, status in statuses.items():
-1446:
-1447:                     existing = connection.execute(
-1476:
-1477:                         """INSERT INTO listing_status_evidence
-1478:
-1479:                         (snapshot_id,code,listing_status,source_url,source_as_of)
-1480:
-1481:                         VALUES(?,?,?,?,?)""",
-1482:
-1483:                         (snapshot_id, code, status, item.get("source_url", ""), source_as_of),
-1496:
-1497:                     )
-1498:
-1499:                 # A complete positive-membership snapshot can downgrade absent local records
-1500:
-1501:                 # to unknown, but absence is never sufficient evidence for delisting.
-1502:
-1503:                 known_rows = connection.execute(
-1540:
-1541:                             """INSERT INTO listing_status_evidence
-1542:
-1543:                             (snapshot_id,code,listing_status,source_url,source_as_of)
-1544:
-1545:                             VALUES(?,?,'unknown',?,?)""",
-1546:
-1547:                             (snapshot_id, code, item.get("source_url", ""), source_as_of),
-1566:
-1567:
-1568:
-1569:     def apply_listing_status_snapshot(
-1570:
-1571:         self, *, source_id: str, exchange: str, board_scope: str,
-1572:
-1573:         fetched_at: str, source_as_of: str, statuses: dict[str, str],
-1576:
-1577:     ) -> int:
-1578:
-1579:         """Compatibility wrapper for applying a single validated listing snapshot."""
-1580:
-1581:         result = self.apply_listing_status_snapshots([{
-1582:
-1583:             "source_id": source_id, "exchange": exchange, "board_scope": board_scope,
-1917:         return len(rows)
-1918:
-1919:
-1920:     def save_quotes(self, quotes: Iterable[QuoteSnapshot]) -> int:
-1921:
-1922:         quote_list = list(quotes)
-1923:
-1924:
-1997:
-1998:             connection.executemany(
-1999:
-2000:                 """INSERT INTO market_snapshots
-2001:
-2002:                 (code,timestamp,price,change_pct,turnover,volume_ratio,source,delayed,
-2003:
-2004:                  collected_at,source_timestamp,timestamp_quality)
-2013:
-2014:                     WHEN excluded.price IS NOT NULL AND excluded.price > 0
-2015:
-2016:                     THEN excluded.price ELSE market_snapshots.price
-2017:
-2018:                 END,
-2019:
-2020:                 change_pct=COALESCE(excluded.change_pct,market_snapshots.change_pct),
-2021:
-2022:                 turnover=COALESCE(excluded.turnover,market_snapshots.turnover),
-2023:
-2024:                 volume_ratio=COALESCE(excluded.volume_ratio,market_snapshots.volume_ratio),
-2025:
-2026:                 delayed=excluded.delayed,
-2027:
-2028:                 collected_at=excluded.collected_at,
-2035:
-2036:                     THEN excluded.source_timestamp
-2037:
-2038:                     WHEN market_snapshots.timestamp_quality='provider'
-2039:
-2040:                     THEN market_snapshots.source_timestamp
-2041:
-2042:                     ELSE COALESCE(
-2043:
-2044:                         NULLIF(excluded.source_timestamp,''),
-2045:
-2046:                         market_snapshots.source_timestamp
-2047:
-2048:                     )
-2049:
-2050:                 END,
-2051:
-2052:                 timestamp_quality=CASE
-2053:
-2054:                     WHEN market_snapshots.timestamp_quality='provider'
-2055:
-2056:                          AND excluded.timestamp_quality<>'provider'
-2057:
-2058:                     THEN market_snapshots.timestamp_quality
-2225:
-2226:         self, codes: Iterable[str] | None = None, *, limit: int = 10000,
-2227:
-2228:     ) -> list[QuoteSnapshot]:
-2229:
-2230:         """Load the latest quote per security, accepting provider timestamps only.
-2231:
-2232:
-2275:
-2276:                                PARTITION BY code
-2277:
-2278:                                ORDER BY source_timestamp DESC,collected_at DESC,snapshot_id DESC
-2279:
-2280:                            ) AS row_number
-2281:
-2282:                     FROM market_snapshots
-2293:
-2294:         return [
-2295:
-2296:             QuoteSnapshot(
-2297:
-2298:                 code=row["code"], timestamp=row["timestamp"], price=row["price"],
-2299:
-2300:                 change_pct=row["change_pct"], turnover=row["turnover"],
-3053:
-3054:
-3055:
-3056:     def _validate_trading_status_lifecycle_event(
-3057:         self, item: dict, security_code: str, *,
-3058:         connection: sqlite3.Connection | None = None,
-3059:     ) -> None:
-3060:         """停复牌正式事件必须绑定已审核且日期语义匹配的证据。"""
-3438:                 self._validate_actual_relisting_event(item, code)
-3439:
-3440:             elif event_type in {"trading_suspension", "trading_resumption"} and item.get("evidence_candidate_id"):
-3441:                 self._validate_trading_status_lifecycle_event(item, code)
-3442:
-3443:             self._validate_enum(item.get("date_status", "unknown"), date_statuses, "date_status")
-3444:
-3445:             self._validate_enum(item.get("evidence_grade", "unknown"), evidence_grades, "evidence_grade")
-3487:                     )
-3488:
-3489:                 elif event_type in {"trading_suspension", "trading_resumption"} and item.get("evidence_candidate_id"):
-3490:                     self._validate_trading_status_lifecycle_event(
-3491:                         item, item.get("security_code"), connection=connection,
-3492:                     )
-3493:
-3494:
-3607:
-3608:
-3609:
-3610:     def list_linked_trading_status_evidence(
-3611:         self,
-3612:         security_codes,
-3613:         *,
-3614:         batch_size: int = 400,
-5462:
-5463:             rows.append((
-5464:
-5465:                 case_id, code, str(item.get("company_name_snapshot") or ""),
-5466:
-5467:                 str(item.get("source_record_id") or ""), str(item.get("source_api") or ""),
-5468:
-5469:                 str(item.get("interface_result_date") or ""),
-5496:
-5497:                 """INSERT OR IGNORE INTO neeq_termination_case
-5498:
-5499:                 (case_id,company_code,company_name_snapshot,source_record_id,source_api,
-5500:
-5501:                  interface_result_date,interface_create_at,raw_record_json,raw_record_sha256,case_status)
-5502:
-5503:                 VALUES(?,?,?,?,?,?,?,?,?,?)""",
-
-===== trendradar\market_data\trading_calendar_maintenance.py =====
-3: from datetime import date, datetime, timedelta, timezone
-4:
-5:
-6: MAX_SNAPSHOT_AGE = timedelta(hours=24)
-7:
-8:
-9: PERIOD_KEY = "daily_maintenance"
-10: ACTION = "trading_calendar"
-20:     return [f"{year:04d}-{month:02d}", next_month]
-21:
-22:
-23: def _has_fresh_valid_snapshot(storage, month, now):
-24:     snapshots = storage.list_snapshots(
-25:         exchange="SZSE", calendar_month=month
-26:     )
-27:     if not snapshots:
-28:         return False
-29:
-30:     parsed = []
-31:     for item in snapshots:
-32:         try:
-33:             retrieved = datetime.fromisoformat(item["retrieved_at"])
-34:             if retrieved.tzinfo is None or retrieved.utcoffset() is None:
-35:                 return False
-42:         key=lambda pair: (
-43:             pair[0],
-44:             str(pair[1].get("created_at", "")),
-45:             str(pair[1].get("snapshot_id", "")),
-46:         ),
-47:     )
-48:     if latest.get("validation_status") != "valid":
-49:         return False
-51:     age = now.astimezone(timezone.utc) - max(parsed, key=lambda x: (
-52:         x[0],
-53:         str(x[1].get("created_at", "")),
-54:         str(x[1].get("snapshot_id", "")),
-55:     ))[0]
-56:     return timedelta(0) <= age <= MAX_SNAPSHOT_AGE
-57:
-58:
-73:     results = {}
-74:     months_to_collect = []
-75:     for month in _target_months(date_str):
-76:         if _has_fresh_valid_snapshot(storage, month, now):
-77:             results[month] = "fresh"
-78:         else:
-79:             months_to_collect.append(month)
-80:
-
-===== trendradar\market_data\trading_calendar_service.py =====
-21: class TradingCalendarServiceResult:
-22:     """Fetch, validation and persistence result for one monthly collection."""
-23:
-24:     snapshot_id: str
-25:     fetch_result: SZSETradingCalendarFetchResult
-26:     validation_result: TradingCalendarValidationResult
-27:
-28:
-40:             raise TypeError("provider必须提供fetch_month方法")
-41:         if not callable(getattr(validator, "validate_month", None)):
-42:             raise TypeError("validator必须提供validate_month方法")
-43:         if not callable(getattr(storage, "save_snapshot", None)):
-44:             raise TypeError("storage必须提供save_snapshot方法")
-45:
-46:         self.provider = provider
-47:         self.validator = validator
-113:         )
-114:         self._validate_validation_result(fetch_result, validation_result)
-115:
-116:         snapshot_id = self.storage.save_snapshot(
-117:             fetch_result,
-118:             validation_result,
-119:         )
-120:
-122:             raise RuntimeError("Storage未返回有效snapshot_id")
-123:
-124:         return TradingCalendarServiceResult(
-125:             snapshot_id=snapshot_id,
-126:             fetch_result=fetch_result,
-127:             validation_result=validation_result,
-128:         )
-
-===== trendradar\market_data\trading_calendar_storage.py =====
-1: """Append-only SQLite storage for exchange trading-calendar snapshots."""
-2:
-3: from __future__ import annotations
-4:
-5: import calendar
-17:
-18:
-19: class TradingCalendarStorage:
-20:     """Persist fetched and validated monthly calendars as immutable snapshots."""
-21:
-22:     SOURCE_NAME = "szse_trading_calendar"
-23:     VALIDATION_STATUSES = {"valid", "invalid", "unavailable"}
-24:
-238:                     f"valid月历未覆盖整月自然日，缺少日期={missing_dates}"
-239:                 )
-240:
-241:     def save_snapshot(self, fetch_result, validation_result) -> str:
-242:         """Atomically save one fetch response and its validation result."""
-243:         self._validate_pair(fetch_result, validation_result)
-244:
-245:         snapshot_id = uuid.uuid4().hex
-248:         with self.market_storage.connect() as connection:
-249:             connection.execute(
-250:                 """
-251:                 INSERT INTO trading_calendar_snapshots (
-252:                     snapshot_id,
-253:                     exchange,
-254:                     calendar_month,
-255:                     source_name,
-265:                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-266:                 """,
-267:                 (
-268:                     snapshot_id,
-269:                     fetch_result.exchange,
-270:                     fetch_result.calendar_month,
-271:                     self.SOURCE_NAME,
-272:                     fetch_result.source_url,
-285:                 connection.execute(
-286:                     """
-287:                     INSERT INTO trading_calendar_days (
-288:                         snapshot_id,
-289:                         trade_date,
-290:                         raw_flag,
-291:                         is_trading_day,
-292:                         mapping_rule_version
-293:                     ) VALUES (?, ?, ?, ?, ?)
-294:                     """,
-295:                     (
-296:                         snapshot_id,
-297:                         day.trade_date,
-298:                         day.raw_flag,
-299:                         (
-300:                             None
-305:                     ),
-306:                 )
-307:
-308:         return snapshot_id
-309:
-310:     def list_snapshots(
-311:         self,
-312:         *,
-313:         exchange: str,
-314:         calendar_month: str,
-315:     ) -> list[dict[str, Any]]:
-316:         """List immutable snapshots for one exchange and month."""
-317:         self._validate_month(exchange, calendar_month)
-318:
-319:         with self.market_storage.connect() as connection:
-320:             rows = connection.execute(
-322:                 SELECT *
-323:                 FROM trading_calendar_snapshots
-324:                 WHERE exchange = ? AND calendar_month = ?
-325:                 ORDER BY retrieved_at DESC, created_at DESC, snapshot_id DESC
-326:                 """,
-327:                 (exchange, calendar_month),
-328:             ).fetchall()
-329:
-330:         return [self._row_to_dict(row) for row in rows]
-331:
-332:     def list_days(self, snapshot_id: str) -> list[dict[str, Any]]:
-333:         """List daily records belonging to one snapshot."""
-334:         if not isinstance(snapshot_id, str) or not snapshot_id.strip():
-335:             raise ValueError("snapshot_id不能为空")
-336:
-337:         with self.market_storage.connect() as connection:
-339:                 """
-340:                 SELECT *
-341:                 FROM trading_calendar_days
-342:                 WHERE snapshot_id = ?
-343:                 ORDER BY trade_date
-344:                 """,
-345:                 (snapshot_id,),
-346:             ).fetchall()
-352:         exchange: str,
-353:         trade_date: str,
-354:     ) -> dict[str, Any]:
-355:         """Return one day's status from the latest monthly snapshot."""
-356:         self._validate_month(
-357:             exchange,
-358:             trade_date[:7] if isinstance(trade_date, str) else "",
-359:         )
-367:             raise ValueError("trade_date必须使用YYYY-MM-DD格式")
-368:
-369:         calendar_month = trade_date[:7]
-370:         snapshots = self.list_snapshots(
-371:             exchange=exchange,
-372:             calendar_month=calendar_month,
-373:         )
-374:
-375:         if not snapshots:
-376:             return {
-377:                 "status": "unknown",
-378:                 "reason": "snapshot_not_found",
-379:                 "exchange": exchange,
-380:                 "trade_date": trade_date,
-381:             }
-382:
-387:             return (
-388:                 retrieved_at.astimezone(timezone.utc),
-389:                 item.get("created_at", ""),
-390:                 item["snapshot_id"],
-391:             )
-392:
-393:         latest = max(snapshots, key=snapshot_order)
-394:
-396:             "status": "unknown",
-397:             "exchange": exchange,
-398:             "trade_date": trade_date,
-399:             "snapshot_id": latest["snapshot_id"],
-400:             "retrieved_at": latest["retrieved_at"],
-401:             "source_url": latest["source_url"],
-402:             "mapping_rule_version": latest["mapping_rule_version"],
-403:             "validation_status": latest["validation_status"],
-405:
-406:         if latest["validation_status"] != "valid":
-407:             result["reason"] = (
-408:                 "latest_snapshot_invalid"
-409:                 if latest["validation_status"] == "invalid"
-410:                 else "latest_snapshot_unavailable"
-411:             )
-412:             return result
-
-===== trendradar\market_data\trading_status.py =====
-10:
-11:
-12: @dataclass(frozen=True)
-13: class TradingStatusEvidence:
-14:     security_code: str
-15:     source: str
-16:     evidence_level: str
-17:     event_type: str
-24:
-25:
-26: @dataclass(frozen=True)
-27: class TradingStatusResult:
-28:     security_code: str
-29:     status: str
-30:     evaluated_at: str
-31:     exclusion_reason: str | None = None
-45:     return parsed
 46:
 47:
-48: class TradingStatusEvaluator:
-49:     """Evaluate a security's status at a timezone-aware point in time."""
-50:
-51:     def evaluate(
-52:         self,
-53:         *,
-54:         security_code: str,
-55:         evaluated_at: str,
-56:         evidences: list[TradingStatusEvidence],
-57:         listing_status: str = "active",
-58:     ) -> TradingStatusResult:
-59:         evaluated = _parse_aware_datetime(evaluated_at)
-60:         if evaluated is None:
-65:             raise TypeError("evidences 必须是列表或元组")
-66:
-67:         def result(status, reason=None, conflict=False, selected=()):
-68:             return TradingStatusResult(
-69:                 security_code=security_code,
-70:                 status=status,
-71:                 evaluated_at=evaluated_at,
-72:                 exclusion_reason=reason,
-80:             return result("delisted", "security_delisted")
-81:
-82:         if listing_status != "active":
-83:             return result("unknown", "trading_status_unknown")
-84:
-85:         eligible = []
-86:
-87:         for item in evidences:
-119:             eligible.append((item, event_result, published, start))
-120:
-121:         if not eligible:
-122:             return result("unknown", "trading_status_unknown")
-123:
-124:         best_level = min(
-125:             _ALLOWED_LEVELS[item.evidence_level]
-126:             for item, _, _, _ in eligible
-168:             if resolved_status is None:
-169:                 return result(
-170:                     "unknown",
-171:                     "trading_status_conflict",
-172:                     conflict=True,
-173:                     selected=selected,
-174:                 )
-175:
-177:         else:
-178:             status = next(iter(statuses))
-179:         reason = (
-180:             "trading_status_suspended"
-181:             if status == "suspended"
-182:             else None
-183:         )
-184:         return result(status, reason, selected=selected)
+48: def _event_age_hours(event: MarketEvent, as_of: datetime) -> float | None:
+49:     published = _parse_aware_datetime(event.published_at)
+50:     if published is None:
+51:         return None
+52:     age = (as_of - published.astimezone(as_of.tzinfo)).total_seconds() / 3600.0
+53:     if age < 0:
 
-===== trendradar\market_data\trading_status_service.py =====
-3: from datetime import datetime
-4: from typing import Sequence
-5:
-6: from trendradar.market_data.lifecycle_trading_status_adapter import (
-7:     LifecycleTradingStatusAdapter,
-8: )
-9: from trendradar.market_data.models import Security
-10: from trendradar.market_data.trading_status import (
-14: )
+
+===== trendradar\market_data\sec_edgar_fetcher.py =====
+136:                     event_id=f"sec_edgar:{ticker}:{accession}",
+137:                     source="sec_edgar",
+138:                     title=title,
+139:                     published_at=filing_date,
+140:                     event_type="sec_filing",
+141:                     direction="neutral",
+142:                     region="US",
+143:                     url=url,
+
+
+===== trendradar\market_data\storage.py =====
+1759:
+1760:     def save_events(self, events: Iterable[MarketEvent]) -> int:
+1761:
+1762:         rows = [(e.event_id, e.source, e.title, e.published_at, e.event_type,
+1763:
+1764:                  e.direction, e.region, e.url, e.summary) for e in events]
+1765:
+1766:         with self.connect() as connection:
+
+1769:
+1770:                 """INSERT INTO market_events
+1771:
+1772:                 (event_id,source,title,published_at,event_type,direction,region,url,summary)
+1773:
+1774:                 VALUES(?,?,?,?,?,?,?,?,?)
+1775:
+1776:                 ON CONFLICT(event_id) DO UPDATE SET
+
+1777:
+1778:                 title=excluded.title,
+1779:                 published_at=CASE
+1780:                     WHEN excluded.published_at <> ''
+1781:                     THEN excluded.published_at
+1782:                     ELSE market_events.published_at
+1783:                 END,
+1784:
+
+2095:
+2096:     def load_market_events(
+2097:
+2098:         self, *, start_published_at: str | None = None,
+2099:
+2100:         end_published_at: str | None = None, regions: Iterable[str] | None = None,
+2101:
+2102:         limit: int = 1000,
+
+2111:
+2112:         clauses, params = [], []
+2113:
+2114:         if start_published_at is not None:
+2115:
+2116:             clauses.append("published_at >= ?")
+2117:
+2118:             params.append(start_published_at)
+
+2119:
+2120:         if end_published_at is not None:
+2121:
+2122:             clauses.append("published_at <= ?")
+2123:
+2124:             params.append(end_published_at)
+2125:
+2126:         region_values = sorted({str(value).strip() for value in (regions or ()) if str(value).strip()})
+
+2137:
+2138:             rows = connection.execute(
+2139:
+2140:                 "SELECT event_id,source,title,published_at,event_type,direction,region,url,summary "
+2141:
+2142:                 "FROM market_events" + where
+2143:
+2144:                 + " ORDER BY published_at DESC,event_id DESC LIMIT ?",
+
+2153:
+2154:                 event_id=row["event_id"], source=row["source"], title=row["title"],
+2155:
+2156:                 published_at=row["published_at"], event_type=row["event_type"],
+2157:
+2158:                 direction=row["direction"], region=row["region"], url=row["url"],
+2159:
+2160:                 summary=row["summary"],
+
+3680:             "candidate_id", "candidate_kind", "security_code",
+3681:             "related_security_code", "exchange", "event_type", "action_type",
+3682:             "relationship_type", "event_date", "date_status", "source_name",
+3683:             "source_title", "source_url", "source_published_at",
+3684:             "retrieved_at", "content_sha256", "evidence_excerpt",
+3685:             "payload_json", "evidence_grade", "review_status", "reviewer",
+3686:             "reviewed_at", "review_notes", "created_at", "updated_at",
+3687:         )
+
+4479:
+4480:                 item.get("date_status", "unknown"), source_name, source_title, source_url,
+4481:
+4482:                 item.get("source_published_at", ""), retrieved_at, content_sha256,
+4483:
+4484:                 item.get("evidence_excerpt", ""), payload, item.get("evidence_grade", "unknown"),
+4485:
+4486:             ))
+
+4495:
+4496:                 "event_type", "action_type", "relationship_type", "event_date", "date_status",
+4497:
+4498:                 "source_name", "source_title", "source_url", "source_published_at",
+4499:
+4500:                 "content_sha256", "evidence_excerpt", "payload_json", "evidence_grade",
+4501:
+4502:             )
+
+4561:
+4562:                  event_type,action_type,relationship_type,event_date,date_status,source_name,
+4563:
+4564:                  source_title,source_url,source_published_at,retrieved_at,content_sha256,
+4565:
+4566:                  evidence_excerpt,payload_json,evidence_grade)
+4567:
+4568:                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+
+4581:
+4582:                 source_title=excluded.source_title,source_url=excluded.source_url,
+4583:
+4584:                 source_published_at=excluded.source_published_at,retrieved_at=excluded.retrieved_at,
+4585:
+4586:                 evidence_excerpt=excluded.evidence_excerpt,payload_json=excluded.payload_json,
+4587:
+4588:                 evidence_grade=excluded.evidence_grade,
+
+4611:
+4612:                     OR lifecycle_evidence_candidates.source_url IS NOT excluded.source_url
+4613:
+4614:                     OR lifecycle_evidence_candidates.source_published_at IS NOT excluded.source_published_at
+4615:
+4616:                     OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
+4617:
+4618:                     OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
+
+4647:
+4648:                     OR lifecycle_evidence_candidates.source_url IS NOT excluded.source_url
+4649:
+4650:                     OR lifecycle_evidence_candidates.source_published_at IS NOT excluded.source_published_at
+4651:
+4652:                     OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
+4653:
+4654:                     OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
+
+4683:
+4684:                     OR lifecycle_evidence_candidates.source_url IS NOT excluded.source_url
+4685:
+4686:                     OR lifecycle_evidence_candidates.source_published_at IS NOT excluded.source_published_at
+4687:
+4688:                     OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
+4689:
+4690:                     OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
+
+4719:
+4720:                     OR lifecycle_evidence_candidates.source_url IS NOT excluded.source_url
+4721:
+4722:                     OR lifecycle_evidence_candidates.source_published_at IS NOT excluded.source_published_at
+4723:
+4724:                     OR lifecycle_evidence_candidates.content_sha256 IS NOT excluded.content_sha256
+4725:
+4726:                     OR lifecycle_evidence_candidates.evidence_excerpt IS NOT excluded.evidence_excerpt
+
+
+===== trendradar\market_data\trading_status.py =====
+18:     effective_from: str
+19:     effective_until: str
+20:     event_status: str
+21:     source_published_at: str
+22:     retrieved_at: str
+23:     raw_payload: dict[str, Any]
+24:
+25:
+
+96:             if item.event_status != "active":
+97:                 continue
+98:
+99:             published = _parse_aware_datetime(item.source_published_at)
+100:             if published is None or published > evaluated:
+101:                 continue
+102:
+103:             retrieved = _parse_aware_datetime(item.retrieved_at)
+
+
+===== trendradar\market_data\us_event_fetcher.py =====
+4: from datetime import datetime, timezone
+5: from typing import Iterable
+6:
+7: import feedparser
+8: import requests
+9:
+10: from trendradar.market_data.models import MarketEvent
+11:
+
+33:                     headers={"User-Agent": "TrendRadar market event reader/1.0"},
+34:                 )
+35:                 response.raise_for_status()
+36:                 parsed = feedparser.parse(response.content)
+37:                 for entry in parsed.entries[:max(1, limit_per_feed)]:
+38:                     title = str(entry.get("title", "")).strip()
+39:                     if not title:
+40:                         continue
+
+45:                         event_id=event_id,
+46:                         source=source,
+47:                         title=title,
+48:                         published_at=str(published),
+49:                         region="US",
+50:                         url=link,
+51:                         summary=str(entry.get("summary", ""))[:4000],
+52:                     ))
+
+
+===== trendradar\notification\dispatcher.py =====
+782:                 - feed_id: RSS 源 ID
+783:                 - feed_name: RSS 源名称
+784:                 - url: 链接
+785:                 - published_at: 发布时间
+786:                 - summary: 摘要（可选）
+787:                 - author: 作者（可选）
+788:             feeds_info: RSS 源 ID 到名称的映射
+789:             proxy_url: 代理 URL（可选）
+
+
+===== trendradar\notification\renderer.py =====
+298:             - feed_id: RSS 源 ID
+299:             - feed_name: RSS 源名称
+300:             - url: 链接
+301:             - published_at: 发布时间
+302:             - summary: 摘要（可选）
+303:             - author: 作者（可选）
+304:         feeds_info: RSS 源 ID 到名称的映射
+305:         separator: 内容分隔符
+
+334:         for i, item in enumerate(items, 1):
+335:             title = item.get("title", "")
+336:             url = item.get("url", "")
+337:             published_at = item.get("published_at", "")
+338:
+339:             if url:
+340:                 text_content += f"  {i}. [{title}]({url})"
+341:             else:
+
+342:                 text_content += f"  {i}. {title}"
+343:
+344:             if published_at:
+345:                 text_content += f" <font color='grey'>- {published_at}</font>"
+346:
+347:             text_content += "\n"
+348:
+349:             if i < len(items):
+
+402:         for i, item in enumerate(items, 1):
+403:             title = item.get("title", "")
+404:             url = item.get("url", "")
+405:             published_at = item.get("published_at", "")
+406:
+407:             if url:
+408:                 text_content += f"  {i}. [{title}]({url})"
+409:             else:
+
+410:                 text_content += f"  {i}. {title}"
+411:
+412:             if published_at:
+413:                 text_content += f" - {published_at}"
+414:
+415:             text_content += "\n"
+416:
+417:             if i < len(items):
+
+464:         for i, item in enumerate(items, 1):
+465:             title = item.get("title", "")
+466:             url = item.get("url", "")
+467:             published_at = item.get("published_at", "")
+468:
+469:             if url:
+470:                 text_content += f"  {i}. [{title}]({url})"
+471:             else:
+
+472:                 text_content += f"  {i}. {title}"
+473:
+474:             if published_at:
+475:                 text_content += f" `{published_at}`"
+476:
+477:             text_content += "\n"
+478:
+479:         text_content += "\n"
+
+508:         for i, item in enumerate(items, 1):
+509:             title = item.get("title", "")
+510:             url = item.get("url", "")
+511:             published_at = item.get("published_at", "")
+512:
+513:             if url:
+514:                 text_content += f"  {i}. [{title}]({url})"
+515:             else:
+
+516:                 text_content += f"  {i}. {title}"
+517:
+518:             if published_at:
+519:                 text_content += f" <font color='grey'>- {published_at}</font>"
+520:
+521:             text_content += "\n"
+522:
+523:             if i < len(items):
+
+551:         for i, item in enumerate(items, 1):
+552:             title = item.get("title", "")
+553:             url = item.get("url", "")
+554:             published_at = item.get("published_at", "")
+555:
+556:             if url:
+557:                 text_content += f"  {i}. [{title}]({url})"
+558:             else:
+
+559:                 text_content += f"  {i}. {title}"
+560:
+561:             if published_at:
+562:                 text_content += f" `{published_at}`"
+563:
+564:             text_content += "\n"
+565:
+566:         text_content += "\n"
+
+
+===== trendradar\notification\splitter.py =====
+1252:     """
+1253:     title = item.get("title", "")
+1254:     url = item.get("url", "")
+1255:     published_at = item.get("published_at", "")
+1256:
+1257:     # 使用友好时间格式
+1258:     if published_at:
+1259:         friendly_time = format_iso_time_friendly(published_at, timezone, include_date=True)
+
+1611:     """格式化独立展示区的 RSS 条目
+1612:
+1613:     Args:
+1614:         item: RSS 条目，包含 title, url, published_at, author
+1615:         index: 序号
+1616:         format_type: 格式类型
+1617:         timezone: 时区名称
+1618:
+
+1621:     """
+1622:     title = item.get("title", "")
+1623:     url = item.get("url", "")
+1624:     published_at = item.get("published_at", "")
+1625:     author = item.get("author", "")
+1626:
+1627:     # 使用友好时间格式
+1628:     friendly_time = ""
+
+
+===== trendradar\report\html.py =====
+1117:                                 {
+1118:                                     "title": "标题",
+1119:                                     "url": "链接",
+1120:                                     "published_at": "2025-01-07T08:00:00",
+1121:                                     "author": "作者",
+1122:                                 }
+1123:                             ]
+1124:                         }
+
+1260:             for j, item in enumerate(items, 1):
+1261:                 title = item.get("title", "")
+1262:                 url = item.get("url", "")
+1263:                 published_at = item.get("published_at", "")
+1264:                 author = item.get("author", "")
+1265:
+1266:                 standalone_html += f"""
+1267:                         <div class="news-item">
+
+1270:                                 <div class="news-header">"""
+1271:
+1272:                 # 时间显示（格式化 ISO 时间）
+1273:                 if published_at:
+1274:                     try:
+1275:                         from datetime import datetime as dt
+1276:                         if "T" in published_at:
+1277:                             dt_obj = dt.fromisoformat(published_at.replace("Z", "+00:00"))
+
+1279:                         else:
+1280:                             time_display = published_at
+1281:                     except:
+1282:                         time_display = published_at
+1283:
+1284:                     standalone_html += f'<span class="time-info">{html_escape(time_display)}</span>'
+1285:
+1286:                 # 作者显示
+
+
+===== trendradar\report\rss_html.py =====
+26:             - feed_id: RSS 源 ID
+27:             - feed_name: RSS 源名称
+28:             - url: 链接
+29:             - published_at: 发布时间
+30:             - summary: 摘要（可选）
+31:             - author: 作者（可选）
+32:         total_count: 条目总数
+33:         feeds_info: RSS 源 ID 到名称的映射
+
+349:         for item in items:
+350:             escaped_title = html_escape(item.get("title", ""))
+351:             url = item.get("url", "")
+352:             published_at = item.get("published_at", "")
+353:             author = item.get("author", "")
+354:             summary = item.get("summary", "")
+355:
+356:             html += """
+
+357:                     <div class="rss-item">
+358:                         <div class="rss-meta">"""
+359:
+360:             if published_at:
+361:                 html += f'<span class="rss-time">{html_escape(published_at)}</span>'
+362:
+363:             if author:
+364:                 html += f'<span class="rss-author">by {html_escape(author)}</span>'
+
+
+===== trendradar\storage\base.py =====
+75:     feed_id: str                        # RSS 源 ID（如 "hacker-news"）
+76:     feed_name: str = ""                 # RSS 源名称（运行时使用）
+77:     url: str = ""                       # 文章链接
+78:     published_at: str = ""              # RSS 发布时间（ISO 格式）
+79:     summary: str = ""                   # 摘要/描述
+80:     author: str = ""                    # 作者
+81:     crawl_time: str = ""                # 抓取时间（HH:MM 格式）
+82:
+
+92:             "feed_id": self.feed_id,
+93:             "feed_name": self.feed_name,
+94:             "url": self.url,
+95:             "published_at": self.published_at,
+96:             "summary": self.summary,
+97:             "author": self.author,
+98:             "crawl_time": self.crawl_time,
+99:             "first_time": self.first_time,
+
+109:             feed_id=data.get("feed_id", ""),
+110:             feed_name=data.get("feed_name", ""),
+111:             url=data.get("url", ""),
+112:             published_at=data.get("published_at", ""),
+113:             summary=data.get("summary", ""),
+114:             author=data.get("author", ""),
+115:             crawl_time=data.get("crawl_time", ""),
+116:             first_time=data.get("first_time", ""),
+
+
+===== trendradar\storage\sqlite_mixin.py =====
+832:                                 cursor.execute("""
+833:                                     UPDATE rss_items SET
+834:                                         title = ?,
+835:                                         published_at = ?,
+836:                                         summary = ?,
+837:                                         author = ?,
+838:                                         last_crawl_time = ?,
+839:                                         crawl_count = crawl_count + 1,
+
+846:                                 # 不存在，插入新记录（使用 ON CONFLICT 兜底处理并发/竞争场景）
+847:                                 cursor.execute("""
+848:                                     INSERT INTO rss_items
+849:                                     (title, feed_id, url, published_at, summary, author,
+850:                                      first_crawl_time, last_crawl_time, crawl_count,
+851:                                      created_at, updated_at)
+852:                                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+853:                                     ON CONFLICT(url, feed_id) DO UPDATE SET
+
+858:                                         last_crawl_time = excluded.last_crawl_time,
+859:                                         crawl_count = crawl_count + 1,
+860:                                         updated_at = excluded.updated_at
+861:                                 """, (item.title, feed_id, item.url, item.published_at,
+862:                                       item.summary, item.author, data.crawl_time,
+863:                                       data.crawl_time, now_str, now_str))
+864:                                 new_count += 1
+865:                         else:
+
+867:                             try:
+868:                                 cursor.execute("""
+869:                                     INSERT INTO rss_items
+870:                                     (title, feed_id, url, published_at, summary, author,
+871:                                      first_crawl_time, last_crawl_time, crawl_count,
+872:                                      created_at, updated_at)
+873:                                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+874:                                 """, (item.title, feed_id, "", item.published_at,
+
+945:             # 获取所有 RSS 数据
+946:             cursor.execute("""
+947:                 SELECT i.id, i.title, i.feed_id, f.name as feed_name,
+948:                        i.url, i.published_at, i.summary, i.author,
+949:                        i.first_crawl_time, i.last_crawl_time, i.crawl_count
+950:                 FROM rss_items i
+951:                 LEFT JOIN rss_feeds f ON i.feed_id = f.id
+952:                 ORDER BY i.published_at DESC
+
+974:                     feed_id=feed_id,
+975:                     feed_name=feed_name,
+976:                     url=row[4] or "",
+977:                     published_at=row[5] or "",
+978:                     summary=row[6] or "",
+979:                     author=row[7] or "",
+980:                     crawl_time=row[9],
+981:                     first_time=row[8],
+
+1100:             # 获取该时间的 RSS 数据
+1101:             cursor.execute("""
+1102:                 SELECT i.id, i.title, i.feed_id, f.name as feed_name,
+1103:                        i.url, i.published_at, i.summary, i.author,
+1104:                        i.first_crawl_time, i.last_crawl_time, i.crawl_count
+1105:                 FROM rss_items i
+1106:                 LEFT JOIN rss_feeds f ON i.feed_id = f.id
+1107:                 WHERE i.last_crawl_time = ?
+
+1130:                     feed_id=feed_id,
+1131:                     feed_name=feed_name,
+1132:                     url=row[4] or "",
+1133:                     published_at=row[5] or "",
+1134:                     summary=row[6] or "",
+1135:                     author=row[7] or "",
+1136:                     crawl_time=row[9],
+1137:                     first_time=row[8],
+
+1630:                     placeholders = ",".join("?" * len(rss_ids))
+1631:                     rss_cursor.execute(f"""
+1632:                         SELECT i.id, i.title, i.feed_id, f.name as feed_name,
+1633:                                i.url, i.published_at
+1634:                         FROM rss_items i
+1635:                         LEFT JOIN rss_feeds f ON i.feed_id = f.id
+1636:                         WHERE i.id IN ({placeholders})
+1637:                     """, rss_ids)
+
+1700:             cursor = conn.cursor()
+1701:
+1702:             cursor.execute("""
+1703:                 SELECT i.id, i.title, i.feed_id, f.name as feed_name, i.published_at
+1704:                 FROM rss_items i
+1705:                 LEFT JOIN rss_feeds f ON i.feed_id = f.id
+1706:                 ORDER BY i.id
+1707:             """)
+
+1710:                 {
+1711:                     "id": row[0], "title": row[1],
+1712:                     "source_id": row[2], "source_name": row[3] or row[2],
+1713:                     "published_at": row[4] or "",
+1714:                 }
+1715:                 for row in cursor.fetchall()
+1716:             ]
+1717:         except Exception as e:
+
+
+===== trendradar\crawler\rss\fetcher.py =====
+124:         # 过滤逻辑：无发布时间的文章保留
+125:         filtered = []
+126:         for item in items:
+127:             if not item.published_at:
+128:                 # 无发布时间，保留
+129:                 filtered.append(item)
+130:             elif is_within_days(item.published_at, max_days, self.timezone):
+131:                 # 在指定天数内，保留
+
+166:                     feed_id=feed.id,
+167:                     feed_name=feed.name,
+168:                     url=parsed.url,
+169:                     published_at=parsed.published_at or "",
+170:                     summary=parsed.summary or "",
+171:                     author=parsed.author or "",
+172:                     crawl_time=crawl_time,
+173:                     first_time=crawl_time,
+
+
+===== trendradar\crawler\rss\parser.py =====
+11: from dataclasses import dataclass
+12: from datetime import datetime
+13: from typing import List, Optional, Dict, Any
+14: from email.utils import parsedate_to_datetime
 15:
-16:
-17: class TradingStatusService:
-18:     """Fetch one evidence snapshot and evaluate each security independently."""
-19:
-20:     def __init__(self, *, adapter, evaluator=None):
-21:         if not callable(getattr(adapter, "build_evidences_for_securities", None)):
-28:         securities: Sequence[Security],
-29:         *,
-30:         evaluated_at: datetime,
-31:     ) -> dict[str, TradingStatusResult]:
-32:         if not isinstance(evaluated_at, datetime):
-33:             raise TypeError("evaluated_at 必须是 datetime")
-34:         if evaluated_at.tzinfo is None or evaluated_at.utcoffset() is None:
-35:             raise ValueError("evaluated_at 必须是带时区的时间")
-67:
-68:         evidence_by_code = {code: [] for code in security_by_code}
-69:         for evidence in evidence_items:
-70:             if not isinstance(evidence, TradingStatusEvidence):
-71:                 raise TypeError("Adapter 返回了非 TradingStatusEvidence 项")
-72:             if evidence.security_code in evidence_by_code:
-73:                 evidence_by_code[evidence.security_code].append(evidence)
-74:
-84:         return results
-85:
-86:
-87: def build_trading_status_service(storage) -> TradingStatusService:
-88:     """Build the shared production service using the supplied MarketStorage."""
-89:     return TradingStatusService(
-90:         adapter=LifecycleTradingStatusAdapter(storage),
-91:         evaluator=TradingStatusEvaluator(),
+16: try:
+17:     import feedparser
+18:     HAS_FEEDPARSER = True
 
-===== trendradar\market_data\workflow.py =====
-15: from trendradar.market_data.event_review_repository import EventReviewRepository
-16: from trendradar.market_data.macro_event_fetcher import MacroEventFetcher
-17: from trendradar.market_data.market_radar import MarketRadar
-18: from trendradar.market_data.trading_status_service import build_trading_status_service
-19: from trendradar.market_data.models import MarketEvent
-20: from trendradar.market_data.quote_fetcher import (
-21:     EastmoneyBatchQuoteProvider,
-22:     QuoteFetcher,
-218:     context: MarketWorkflowContext,
-219:     us_fetcher: Any | None = None,
-220:     macro_fetcher: Any | None = None,
-221:     quote_fetcher: Any | None = None,
-222:     limit_per_feed: int = 40,
-223:     max_candidates: int = 100,
-224:     push_limit: int = 10,
-225:     run_type: str = "scheduled",
-240:
-241:     lifecycle: MarketDatabaseLifecycle | None = None
-242:     lifecycle_started = False
-243:     quote_fetcher_owned = quote_fetcher is None
-244:
-245:     try:
-246:         # Strictly validate remote mode. Never silently downgrade remote to local.
-247:         context.validate_storage_backend()
-273:         if storage is None:
-274:             raise RuntimeError("Database lifecycle did not provide MarketStorage")
-275:
-276:         trading_status_service = build_trading_status_service(storage)
-277:
-278:         report.database["start"] = start_result
-279:         _stage(
-280:             report,
-390:             ),
-391:         )
-392:
-393:         if quote_fetcher is None:
-394:             quote_fetcher = QuoteFetcher(
-395:                 [EastmoneyBatchQuoteProvider()]
-396:             )
-397:
-400:         relation_store = CrossMarketRelationStore(str(context.db_path))
-401:
-402:         radar = MarketRadar(
-403:             quote_fetcher=quote_fetcher,
-404:             max_candidates=max_candidates,
-405:             push_limit=push_limit,
-406:             relation_store=relation_store,
-407:             result_store=result_store,
-526:                 lifecycle_started = False
-527:
-528:     finally:
-529:         if quote_fetcher_owned and quote_fetcher is not None:
-530:             try:
-531:                 quote_fetcher.close()
-532:             except Exception:
-533:                 logger.exception(
+26:     """解析后的 RSS 条目"""
+27:     title: str
+28:     url: str
+29:     published_at: Optional[str] = None
+30:     summary: Optional[str] = None
+31:     author: Optional[str] = None
+32:     guid: Optional[str] = None
+33:
+
+43:             max_summary_length: 摘要最大长度
+44:         """
+45:         if not HAS_FEEDPARSER:
+46:             raise ImportError("RSS 解析需要安装 feedparser: pip install feedparser")
+47:
+48:         self.max_summary_length = max_summary_length
+49:
+50:     def parse(self, content: str, feed_url: str = "") -> List[ParsedRSSItem]:
+
+62:         if self._is_json_feed(content):
+63:             return self._parse_json_feed(content, feed_url)
+64:
+65:         # 使用 feedparser 解析 RSS/Atom
+66:         feed = feedparser.parse(content)
+67:
+68:         if feed.bozo and not feed.entries:
+69:             raise ValueError(f"RSS 解析失败 ({feed_url}): {feed.bozo_exception}")
+
+140:         url = item_data.get("url", "") or item_data.get("external_url", "")
+141:
+142:         # 发布时间（ISO 8601 格式）
+143:         published_at = None
+144:         date_str = item_data.get("date_published") or item_data.get("date_modified")
+145:         if date_str:
+146:             published_at = self._parse_iso_date(date_str)
+147:
+
+171:         return ParsedRSSItem(
+172:             title=title,
+173:             url=url,
+174:             published_at=published_at,
+175:             summary=summary or None,
+176:             author=author,
+177:             guid=guid,
+178:         )
+
+230:             if not url and links:
+231:                 url = links[0].get("href", "")
+232:
+233:         published_at = self._parse_date(entry)
+234:         summary = self._parse_summary(entry)
+235:         author = self._parse_author(entry)
+236:         guid = entry.get("id") or entry.get("guid", {}).get("value") or url
+237:
+
+238:         return ParsedRSSItem(
+239:             title=title,
+240:             url=url,
+241:             published_at=published_at,
+242:             summary=summary,
+243:             author=author,
+244:             guid=guid,
+245:         )
+
+262:
+263:     def _parse_date(self, entry: Any) -> Optional[str]:
+264:         """解析发布日期"""
+265:         # feedparser 会自动解析日期到 published_parsed
+266:         date_struct = entry.get("published_parsed") or entry.get("updated_parsed")
+267:
+268:         if date_struct:
+269:             try:
+
+276:         date_str = entry.get("published") or entry.get("updated")
+277:         if date_str:
+278:             try:
+279:                 dt = parsedate_to_datetime(date_str)
+280:                 return dt.isoformat()
+281:             except (ValueError, TypeError):
+282:                 pass
+283:
+
+
+===== tests\core\test_ai_filter_guard.py =====
+179:                 "id": 201,
+180:                 "title": "测试 RSS 新闻",
+181:                 "source_name": "测试 RSS",
+182:                 "published_at": "",
+183:                 "source_id": "feed-1",
+184:             }
+185:         ]
+186:
+
+
+===== tests\market_data\test_cross_market_mapper.py =====
+16:             event_id="evt-1",
+17:             source="SEC EDGAR",
+18:             title=title,
+19:             published_at="2026-11-09T20:00:00+08:00",
+20:             direction=direction,
+21:             region="US",
+22:             url="https://www.sec.gov/",
+23:             summary="",
+
+
+===== tests\market_data\test_event_classifier.py =====
+12:         event_id="event-1",
+13:         source="test",
+14:         title=title,
+15:         published_at="2026-11-18T09:00:00+08:00",
+16:         event_type=event_type,
+17:         direction=direction,
+18:         region="US",
+19:         summary=summary,
+
+
+===== tests\market_data\test_event_reviewer_agent.py =====
+203:             evidence_id="baseline-1", event_id="event-1",
+204:             source="Pre-event consensus", source_url="https://example.com/consensus",
+205:             excerpt="Consensus estimate published before the event.",
+206:             evidence_kind="secondary", published_at="2026-11-17T08:00:00+08:00",
+207:             supports_dimensions=("surprise",),
+208:         )
+209:         payload = json.loads(valid_payload())
+210:         payload["evidence_ids"] = ["ev-1", "baseline-1"]
+
+244:             evidence_id="baseline-1", event_id="event-1",
+245:             source="Late report", source_url="https://example.com/late",
+246:             excerpt="Published after the event.", evidence_kind="secondary",
+247:             published_at="2026-11-17T10:00:00+08:00",
+248:             supports_dimensions=("surprise",),
+249:         )
+250:         payload = json.loads(valid_payload())
+251:         payload["evidence_ids"] = ["ev-1", "baseline-1"]
+
+263:             evidence_id="baseline-1", event_id="event-1",
+264:             source="Consensus", source_url="https://example.com/consensus",
+265:             excerpt="Consensus.", evidence_kind="secondary",
+266:             published_at="2026-11-17T08:00:00+08:00",
+267:             supports_dimensions=("surprise",),
+268:         )
+269:         payload = json.loads(valid_payload())
+270:         payload["evidence_ids"] = ["ev-1", "baseline-1"]
+
+
+===== tests\market_data\test_event_review_input_builder.py =====
+23:             MarketEvent(
+24:                 event_id="event-input-1", source=source,
+25:                 title="Federal Reserve announces policy decision",
+26:                 published_at="2026-11-18T08:30:00-05:00",
+27:                 event_type="monetary_policy", direction="neutral",
+28:                 region="US", url="https://example.test/event",
+29:                 summary="Official statement summary",
+30:             )
+
+39:         self.assertEqual(result.event_id, "event-input-1")
+40:         self.assertEqual(len(result.evidence), 1)
+41:         self.assertEqual(result.evidence[0].evidence_kind, "primary")
+42:         self.assertEqual(result.evidence[0].published_at, "2026-11-18T08:30:00-05:00")
+43:         self.assertNotIn("event_time", result.event_payload)
+44:         self.assertEqual(result.event_payload["source_assessment"]["assessment_status"], "registered")
+45:         self.assertIn("仅表示文章发布时间", result.event_payload["input_warnings"][0])
+46:
+
+77:         self.assertEqual(mapping.evidence_kind, "context")
+78:         self.assertEqual(mapping.supports_dimensions, ())
+79:         self.assertIn("不证明证券受益或受损", mapping.excerpt)
+80:         self.assertEqual(mapping.published_at, "")
+81:
+82:     def test_missing_event_and_invalid_limits_are_rejected(self):
+83:         with self.assertRaises(LookupError):
+84:             build_event_review_input(storage=self.storage, event_id="missing")
+
+
+===== tests\market_data\test_event_review_models.py =====
+33:             source_url="https://example.invalid/release",
+34:             excerpt="正式发布的政策文本",
+35:             evidence_kind="primary",
+36:             published_at="2026-11-18T09:00:00+08:00",
+37:             supports_dimensions=("severity", "scope", "severity"),
+38:         )
+39:
+40:         self.assertEqual(evidence.evidence_kind, "primary")
+
+
+===== tests\market_data\test_event_review_pipeline.py =====
+90:             MarketEvent(
+91:                 event_id=self.event_id, source=self.source,
+92:                 title="Federal Reserve announces policy decision",
+93:                 published_at="2026-11-18T08:30:00-05:00",
+94:                 event_type="monetary_policy", direction="neutral",
+95:                 region="US", url=self.url,
+96:                 summary="Official policy statement for integration testing.",
+97:             )
+
+253:             storage.save_events([
+254:                 MarketEvent(
+255:                     event_id="provider-failure-event", source="unknown_feed",
+256:                     title="Test event", published_at="2026-11-18T08:00:00Z",
+257:                 )
+258:             ])
+259:             ticks = iter((
+260:                 datetime(2026, 11, 18, 8, 0, tzinfo=timezone.utc),
+
+
+===== tests\market_data\test_event_review_quality_gate.py =====
+156:             source="Consensus", source_url="https://example.com/consensus",
+157:             excerpt="Published consensus before the event.",
+158:             evidence_kind="secondary",
+159:             published_at="2026-11-17T08:00:00+08:00",
+160:             supports_dimensions=("surprise",),
+161:         )
+162:         assessments = list(self.assessments())
+163:         original = assessments[-1]
+
+192:             source="Late report", source_url="https://example.com/late",
+193:             excerpt="Published after the event.",
+194:             evidence_kind="secondary",
+195:             published_at="2026-11-17T10:00:00+08:00",
+196:             supports_dimensions=("surprise",),
+197:         )
+198:         board = self.board(
+199:             adjudication=self.adjudication(surprise=0.75),
+
+
+===== tests\market_data\test_event_review_repository.py =====
+39:             ReviewEvidence(
+40:                 evidence_id="ev-primary", event_id="event-1", source="官方公告",
+41:                 source_url="https://example.org/notice", excerpt="官方事件证据",
+42:                 evidence_kind="primary", published_at="2026-11-18T08:30:00+08:00",
+43:                 captured_at="2026-11-18T09:01:00+08:00",
+44:                 supports_dimensions=("severity", "scope", "duration"),
+45:             ),
+46:         )
+
+
+===== tests\market_data\test_event_review_service.py =====
+71:             ReviewEvidence(
+72:                 evidence_id="ev-other", event_id="another-event",
+73:                 source="source", source_url="", excerpt="excerpt",
+74:                 evidence_kind="context", published_at="2026-11-18T08:00:00Z",
+75:                 captured_at="2026-11-18T08:01:00Z",
+76:                 supports_dimensions=("scope",),
+77:             ),
+78:         )
+
+
+===== tests\market_data\test_lifecycle_candidate_integration.py =====
+44:             document,
+45:             parsed,
+46:             source_title="生命周期公告集成测试",
+47:             source_published_at="2026-11-12",
+48:             retrieved_at="2026-11-12T10:00:00+08:00",
+49:         )
+50:
+51:     def assert_formal_lifecycle_tables_empty(self):
+
+
+===== tests\market_data\test_lifecycle_trading_status_adapter.py =====
+37:         security_code=None,
+38:         source_name="上海证券交易所",
+39:         source_url="https://www.sse.com.cn/example.pdf",
+40:         source_published_at="2026-11-30T08:30:00+08:00",
+41:         retrieved_at="2026-11-30T08:35:00+08:00",
+42:     ):
+43:         code = security_code or self.SECURITY_CODE
+44:         payload = {
+
+65:             "source_name": source_name,
+66:             "source_title": "停复牌公告",
+67:             "source_url": source_url,
+68:             "source_published_at": source_published_at,
+69:             "retrieved_at": retrieved_at,
+70:             "content_sha256": hashlib.sha256(
+71:                 candidate_id.encode()
+72:             ).hexdigest(),
+
+260:     def test_future_published_evidence_is_excluded(self):
+261:         candidate_id = self._candidate(
+262:             interval=self._interval(),
+263:             source_published_at="2026-11-30T14:40:00+08:00",
+264:             retrieved_at="2026-11-30T14:41:00+08:00",
+265:         )
+266:         self._link_event(candidate_id)
+267:
+
+
+===== tests\market_data\test_macro_event_fetcher.py =====
+21:             event_id="bls_cpi:https://example.test/cpi",
+22:             source="bls_cpi",
+23:             title="Consumer Price Index",
+24:             published_at="2026-11-09T08:30:00-05:00",
+25:             region="US",
+26:             url="https://example.test/cpi",
+27:             summary="CPI release",
+28:         )
+
+
+===== tests\market_data\test_market_radar_integration.py =====
+44:             "feed_id": "feed_1",
+45:             "feed_name": "测试来源",
+46:             "url": "https://example.com/news/1",
+47:             "published_at": "2026-12-02T08:00:00+08:00",
+48:             "summary": "新闻摘要",
+49:         }])
+50:         self.assertEqual(len(events), 1)
+51:         self.assertEqual(events[0].region, "CN")
+
+86:         self.assertEqual(len(events), 2)
+87:         self.assertEqual(events[0].region, "CN")
+88:         self.assertEqual(events[0].source, "测试平台")
+89:         self.assertEqual(events[0].published_at, "")
+90:         self.assertEqual(events[0].url, "https://example.com/hot/1")
+91:         self.assertIn("榜单排名", events[0].summary)
+92:         self.assertEqual(events[1].url, "https://m.example.com/hot/2")
+93:
+
+263:             event_id="us:1",
+264:             source="nasdaq",
+265:             title="US market news",
+266:             published_at="2026-12-02T06:00:00Z",
+267:             region="US",
+268:         )
+269:         macro = MarketEvent(
+270:             event_id="macro:1",
+
+304:             event_id="macro:ok",
+305:             source="fed",
+306:             title="Macro event",
+307:             published_at="2026-12-02",
+308:             region="US",
+309:         )
+310:
+311:         events, statuses = collect_market_events(
+
+322:             event_id="us:ok",
+323:             source="nasdaq",
+324:             title="US event",
+325:             published_at="2026-12-02",
+326:             region="US",
+327:         )
+328:
+329:         events, statuses = collect_market_events(
+
+340:             event_id="shared:event",
+341:             source="us",
+342:             title="Shared event",
+343:             published_at="2026-12-02",
+344:             region="US",
+345:         )
+346:
+347:         events, statuses = collect_market_events(
+
+
+===== tests\market_data\test_market_storage.py =====
+37:                     event_id TEXT PRIMARY KEY,
+38:                     source TEXT NOT NULL,
+39:                     title TEXT NOT NULL,
+40:                     published_at TEXT NOT NULL,
+41:                     event_type TEXT NOT NULL DEFAULT 'unknown',
+42:                     direction TEXT NOT NULL DEFAULT 'neutral',
+43:                     region TEXT NOT NULL DEFAULT 'US',
+44:                     url TEXT NOT NULL DEFAULT '',
+
+47:             """)
+48:             connection.execute("""
+49:                 INSERT INTO market_events
+50:                 (event_id, source, title, published_at)
+51:                 VALUES ('legacy-1', 'legacy', '历史事件', '2026-01-01')
+52:             """)
+53:
+54:             MarketStorage._preflight_legacy_schema(connection)
+
+1034:             with storage.connect() as connection:
+1035:                 self.assertEqual(
+1036:                     connection.execute(
+1037:                         "SELECT published_at FROM market_events WHERE event_id='e1'"
+1038:                     ).fetchone()[0],
+1039:                     "2026-01-02",
+1040:                 )
+1041:
+
+1055:             with storage.connect() as connection:
+1056:                 self.assertEqual(
+1057:                     connection.execute(
+1058:                         "SELECT published_at FROM market_events WHERE event_id='e1'"
+1059:                     ).fetchone()[0],
+1060:                     "2026-01-03",
+1061:                 )
+1062:                 self.assertEqual(
+
+
+===== tests\market_data\test_market_storage_read_interfaces.py =====
+27:             MarketEvent("event-old", "wire", "旧消息", "2026-11-16T10:00:00+08:00", region="US"),
+28:         ])
+29:         rows = self.storage.load_market_events(
+30:             start_published_at="2026-11-18T00:00:00+08:00",
+31:             end_published_at="2026-11-18T23:59:59+08:00",
+32:             regions=["US"],
+33:         )
+34:         self.assertEqual([row.event_id for row in rows], ["event-us"])
+
+
+===== tests\market_data\test_neeq_lifecycle_event_aggregator.py =====
+18:         "event_type": event_type,
+19:         "source_title": "华搜股份风险提示公告",
+20:         "source_url": f"https://www.neeq.com.cn/disclosure/{candidate_id}.pdf",
+21:         "source_published_at": published,
+22:         "review_status": review_status,
+23:         "payload_json": {
+24:             "issuer_identity_hint": {
+25:                 "issuer_code": code,
+
+95:                 "event_type": "delisting",
+96:                 "source_title": "公告一",
+97:                 "source_url": "https://www.neeq.com.cn/a.pdf",
+98:                 "source_published_at": "2026-11-02",
+99:                 "review_status": "pending",
+100:                 "issuer_identity_hint": {"issuer_code": "870099", "issuer_name": "华搜股份"},
+101:                 "date_evidence": [{"value": "2026-09-29", "date_type": "decision_date"}],
+102:             },
+
+107:                 "event_type": "delisting",
+108:                 "source_title": "公告二",
+109:                 "source_url": "https://www.neeq.com.cn/b.pdf",
+110:                 "source_published_at": "2026-11-03",
+111:                 "review_status": "pending",
+112:                 "issuer_identity_hint": {"issuer_code": "870099", "issuer_name": "华搜股份"},
+113:                 "date_evidence": [{"value": "2026-09-29", "date_type": "decision_date"}],
+114:             },
+
+123:                 "candidate_id": "flat-1",
+124:                 "exchange": "NEEQ",
+125:                 "event_type": "delisting_decision",
+126:                 "source_published_at": "2026-11-02",
+127:                 "issuer_identity_hint": {"issuer_code": "870099", "issuer_name": "华搜股份"},
+128:                 "date_evidence": [{"value": "2026-09-29", "date_type": "decision_date"}],
+129:                 "payload_json": {"parsed_evidence": {"date_evidence": []}},
+130:             },
+
+132:                 "candidate_id": "flat-2",
+133:                 "exchange": "NEEQ",
+134:                 "event_type": "delisting_decision",
+135:                 "source_published_at": "2026-11-03",
+136:                 "issuer_identity_hint": {"issuer_code": "870099", "issuer_name": "华搜股份"},
+137:                 "date_evidence": [{"value": "2026-09-29", "date_type": "decision_date"}],
+138:                 "payload_json": {"parsed_evidence": {"date_evidence": []}},
+139:             },
+
+
+===== tests\market_data\test_opportunity_event_aggregator.py =====
+10: )
+11:
+12:
+13: def event(event_id, published_at="2026-11-18T09:00:00+08:00"):
+14:     return MarketEvent(
+15:         event_id=event_id,
+16:         source="test_source",
+17:         title=f"Event {event_id}",
+
+
+===== tests\market_data\test_trading_status.py =====
+32:             effective_from=effective_from,
+33:             effective_until=effective_until,
+34:             event_status=event_status,
+35:             source_published_at="2026-11-30T08:30:00+08:00",
+36:             retrieved_at="2026-11-30T14:30:00+08:00",
+37:             raw_payload={},
+38:         )
+39:
+
+314:                 effective_from="2026-11-30T09:00:00+08:00",
+315:                 effective_until="2026-11-30T15:00:00+08:00",
+316:             ),
+317:             source_published_at="2026-11-30T08:30:00+08:00",
+318:         )
+319:         resumption = replace(
+320:             self.evidence(
+321:                 level="P1",
+
+323:                 effective_from="2026-11-30T10:30:00+08:00",
+324:                 effective_until="2026-11-30T15:00:00+08:00",
+325:             ),
+326:             source_published_at="2026-11-30T10:25:00+08:00",
+327:         )
+328:
+329:         result = self.evaluate([suspension, resumption])
+330:
+
+345:                 effective_from="2026-11-30T14:45:00+08:00",
+346:                 effective_until="2026-11-30T15:00:00+08:00",
+347:             ),
+348:             source_published_at="2026-11-30T14:40:00+08:00",
+349:         )
+350:
+351:         result = self.evaluate([suspension, resumption])
+352:
+
+362:                 effective_from="2026-11-30T10:30:00+08:00",
+363:                 effective_until="2026-11-30T15:00:00+08:00",
+364:             ),
+365:             source_published_at="2026-11-30T14:34:00+08:00",
+366:         )
+367:
+368:         result = self.evaluate([resumption])
+369:
+
+412:                 effective_from="2026-11-30T10:30:00+08:00",
+413:                 effective_until="2026-11-30T15:00:00+08:00",
+414:             ),
+415:             source_published_at="2026-11-30T10:25:00+08:00",
+416:         )
+417:         new_suspension = replace(
+418:             self.evidence(
+419:                 level="P1",
+
+421:                 effective_from="2026-11-30T11:00:00+08:00",
+422:                 effective_until="2026-11-30T15:00:00+08:00",
+423:             ),
+424:             source_published_at="2026-11-30T10:55:00+08:00",
+425:         )
+426:
+427:         result = self.evaluate([resumption, new_suspension])
+428:
+
+438:                 event_type="suspension",
+439:                 effective_from="2026-11-30T10:30:00+08:00",
+440:             ),
+441:             source_published_at="2026-11-30T10:25:00+08:00",
+442:         )
+443:         resumption = replace(
+444:             self.evidence(
+445:                 level="P1",
+
+446:                 event_type="resumption",
+447:                 effective_from="2026-11-30T10:30:00+08:00",
+448:             ),
+449:             source_published_at="2026-11-30T10:25:00+08:00",
+450:         )
+451:
+452:         result = self.evaluate([suspension, resumption])
+453:
+
+467:                 event_type="resumption",
+468:                 effective_from="2026-11-30T10:30:00+08:00",
+469:             ),
+470:             source_published_at="2026-11-30T10:25:00+08:00",
+471:         )
+472:
+473:         result = self.evaluate([suspension, resumption])
+474:
+
+488:                 event_type="resumption",
+489:                 effective_from="2026-11-30T10:30:00+08:00",
+490:             ),
+491:             source_published_at="2026-11-30T10:25:00+08:00",
+492:             retrieved_at="2026-11-30T15:05:00+08:00",
+493:         )
+494:
+495:         result = self.evaluate([suspension, resumption])
+
+507:                 source="sse",
+508:                 effective_from="2026-11-30T10:30:00+08:00",
+509:             ),
+510:             source_published_at="2026-11-30T10:25:00+08:00",
+511:         )
+512:         resumption = replace(
+513:             self.evidence(
+514:                 level="P1",
+
+516:                 source="company_announcement",
+517:                 effective_from="2026-11-30T10:30:00+08:00",
+518:             ),
+519:             source_published_at="2026-11-30T10:25:00+08:00",
+520:         )
+521:
+522:         result = self.evaluate([suspension, resumption])
+523:
+
+
+===== tests\market_data\test_us_event_fetcher.py =====
+14:             "trendradar.market_data.us_event_fetcher.requests.get",
+15:             return_value=response,
+16:         ), patch(
+17:             "trendradar.market_data.us_event_fetcher.feedparser.parse",
+18:             return_value=SimpleNamespace(entries=[entry]),
+19:         ):
+20:             return USEventFetcher(
+21:                 feeds=(("test_source", "https://example.test/rss"),)
+
+29:         })
+30:         self.assertEqual(len(events), 1)
+31:         self.assertEqual(
+32:             events[0].published_at,
+33:             "Mon, 09 Nov 2026 08:30:00 -0500",
+34:         )
+35:
+36:     def test_uses_updated_when_published_is_missing(self):
+
+41:         })
+42:         self.assertEqual(len(events), 1)
+43:         self.assertEqual(
+44:             events[0].published_at,
+45:             "Mon, 09 Nov 2026 09:00:00 -0500",
+46:         )
+47:
+48:     def test_keeps_published_at_empty_when_both_timestamps_missing(self):
+
+51:             "link": "https://example.test/3",
+52:         })
+53:         self.assertEqual(len(events), 1)
+54:         self.assertEqual(events[0].published_at, "")
+55:
+56:
+57: if __name__ == "__main__":
+58:     unittest.main()
+
+
+===== tests\market_data\test_workflow.py =====
+85:             event_id="event-001",
+86:             source="test",
+87:             title="Test market event",
+88:             published_at="2026-11-23T10:00:00+08:00",
+89:         )
+90:
+91:     def tearDown(self):
+92:         self.temp_dir.cleanup()
+
 
 pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
 $
