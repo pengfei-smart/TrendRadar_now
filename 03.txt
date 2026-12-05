@@ -71,8 +71,7 @@ PATCHES = {
         ("def test_v20_database_migrates_to_v21_with_raw_response(self):",
          "def test_v20_database_migrates_to_v22_with_raw_response(self):", 1),
         ("# 再次初始化应执行 v20 -> v21 迁移。",
-         "# 再次初始化后，数据库应保持当前 v22 schema。",
-         1),
+         "# 再次初始化后，数据库应保持当前 v22 schema。", 1),
         ('self.assertEqual(version, "21")',
          'self.assertEqual(version, "22")', 1),
     ],
@@ -96,7 +95,7 @@ def main() -> int:
             return 2
 
         raw = path.read_bytes()
-        bom = b"\\xef\\xbb\\xbf" if raw.startswith(b"\\xef\\xbb\\xbf") else b""
+        bom = b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b""
         try:
             text = raw[len(bom):].decode("utf-8")
         except UnicodeDecodeError as exc:
@@ -107,9 +106,9 @@ def main() -> int:
             actual_count = text.count(old)
             if actual_count != expected_count:
                 print(
-                    f"预检查失败：{filename}\\n"
-                    f"  目标片段：{old!r}\\n"
-                    f"  预期数量：{expected_count}，实际数量：{actual_count}\\n"
+                    f"预检查失败：{filename}\n"
+                    f"  目标片段：{old!r}\n"
+                    f"  预期数量：{expected_count}，实际数量：{actual_count}\n"
                     "尚未修改任何文件，也未创建备份。"
                 )
                 return 3
@@ -142,7 +141,7 @@ def main() -> int:
             if actual != expected:
                 raise OSError(f"写入后校验不一致：{path}")
             ast.parse(
-                actual.removeprefix(b"\\xef\\xbb\\xbf").decode("utf-8"),
+                actual.removeprefix(b"\xef\xbb\xbf").decode("utf-8"),
                 filename=str(path),
             )
 
