@@ -170,7 +170,7 @@ END;
                     ) VALUES ('event-neeq', 'identity-1')
                 """)
 '''
-                identity_addition = identity_marker + """                with self.assertRaises(sqlite3.IntegrityError):
+                identity_addition = identity_marker + '''                with self.assertRaises(sqlite3.IntegrityError):
                     connection.execute("""
                         INSERT INTO security_lifecycle_evidence_corrections (
                             correction_id, event_id, evidence_type, relation_type,
@@ -182,7 +182,7 @@ END;
                             'self replacement must fail', 'tester'
                         )
                     """)
-"""
+'''
                 text = replace_once(text, identity_marker, identity_addition, "NEEQ 自我纠错测试插入点")
 
                 # Extend the existing lifecycle correction test to prove A -> B -> C remains valid,
@@ -209,7 +209,7 @@ END;
                     VALUES ('v22-correction-event', 'v22-correction-b')
                 """)
 '''
-                correction_addition = """                with self.assertRaises(sqlite3.IntegrityError):
+                correction_addition = '''                with self.assertRaises(sqlite3.IntegrityError):
                     connection.execute("""
                         INSERT INTO security_lifecycle_evidence_corrections (
                             correction_id, event_id, evidence_type, relation_type,
@@ -221,7 +221,7 @@ END;
                             'self replacement must fail', 'tester'
                         )
                     """)
-""" + correction_marker
+''' + correction_marker
                 text = replace_once(text, correction_marker, correction_addition, "生命周期自我纠错测试插入点")
 
                 chain_marker = '''                with self.assertRaises(sqlite3.IntegrityError):
@@ -230,7 +230,7 @@ END;
                         WHERE correction_id='correction-1'
                     """)
 '''
-                chain_addition = """                connection.execute("""
+                chain_addition = '''                connection.execute("""
                     INSERT INTO security_lifecycle_event_evidence (event_id, candidate_id)
                     VALUES ('v22-correction-event', 'v22-correction-c')
                 """)
@@ -250,7 +250,7 @@ END;
                         DELETE FROM security_lifecycle_evidence_corrections
                         WHERE correction_id='correction-1'
                     """)
-"""
+'''
                 text = replace_once(text, chain_marker, chain_addition, "A-B-C 纠错链测试插入点")
 
                 ast.parse(text, filename=str(ROOT / rel))
