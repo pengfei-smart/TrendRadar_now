@@ -1,171 +1,121 @@
 from __future__ import annotations
-import hashlib, shutil
+import ast
+import hashlib
+import os
+import shutil
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
 ROOT = Path.cwd()
-EXPECTED = {
-    Path("trendradar/market_data/neeq_termination_promotion.py"): "5b96cc2c1a01c9f6c566c8e076f52884199b2a0df4e2ce82dc25dfc0a35818fc",
-    Path("tests/market_data/test_neeq_termination_promotion.py"): "fd54c943df5f9883d0e82eb2886b007f6dbf351c35b69800a17305f883daf687",
-}
-def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
-def sub1(s, old, new, label):
-    n=s.count(old)
-    if n != 1: raise RuntimeError(f"{label}: expected 1 anchor, found {n}")
-    return s.replace(old,new,1)
+TARGET = Path("tests/market_data/test_neeq_termination_promotion.py")
+PRODUCTION = Path("trendradar/market_data/neeq_termination_promotion.py")
+EXPECTED_TEST = "00d5588532084874f249a9131170d605286298f0d61ef56702370f182110c71d"
+EXPECTED_PRODUCTION = "4f0367c2c764e520c3310179043ba20aa06c9dde684e28ffdca33d9702f5748b"
+MARKER = '\n\nif ( __name__ == "__main__"):'
 
-def main():
-    paths={r:ROOT/r for r in EXPECTED}
-    for rel,p in paths.items():
-        if not p.is_file() or digest(p)!=EXPECTED[rel]:
-            raise RuntimeError(f"Missing file or source hash mismatch: {rel}")
-    stamp=datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    backups={}; original={p:p.read_bytes() for p in paths.values()}
-    for p in paths.values():
-        b=p.with_name(p.name+f".bak_neeq_v22_{stamp}")
-        if b.exists(): raise RuntimeError(f"Backup exists: {b}")
-        shutil.copy2(p,b); backups[p]=b
-    try:
-        mp=paths[Path("trendradar/market_data/neeq_termination_promotion.py")]
-        m=mp.read_text(encoding="utf-8")
-        m=sub1(m,'''            issuer = connection.execute(
-                "SELECT company_code FROM neeq_issuer_master WHERE company_code=?", (code,)
-            ).fetchone()
-            return {
-                "status": "already_promoted" if issuer else "inconsistent_existing_event",
-                "company_code": code, "event_id": event_id,
-                "formal_issuer_master_writes": 0, "formal_lifecycle_event_writes": 0,
-            }
-''','''            issuer = connection.execute(
-                "SELECT company_code FROM neeq_issuer_master WHERE company_code=?", (code,)
-            ).fetchone()
-            lifecycle_link = connection.execute(
-                """SELECT 1 FROM security_lifecycle_event_evidence
-                WHERE event_id=? AND candidate_id=? AND relation_type='supports_procedure'""",
-                (event_id, lifecycle_candidate_id),
-            ).fetchone()
-            identity_link = connection.execute(
-                """SELECT 1 FROM neeq_issuer_identity_event_evidence
-                WHERE event_id=? AND identity_candidate_id=? AND relation_type='supports_identity'""",
-                (event_id, identity_candidate_id),
-            ).fetchone()
-            complete = bool(issuer and lifecycle_link and identity_link)
-            return {
-                "status": "already_promoted" if complete else "inconsistent_existing_event",
-                "company_code": code, "event_id": event_id,
-                "formal_issuer_master_writes": 0, "formal_lifecycle_event_writes": 0,
-                "formal_lifecycle_evidence_links": 0, "formal_identity_evidence_links": 0,
-            }
-''',"existing event integrity")
-        m=sub1(m,'''            (event_id, code, effective_date, effective_date, lifecycle["source_title"],
-             lifecycle["source_url"], promotion_notes),
-        )
-''','''            (event_id, code, effective_date, effective_date, lifecycle["source_title"],
-             lifecycle["source_url"], promotion_notes),
-        )
-        connection.execute(
-            """INSERT INTO security_lifecycle_event_evidence
-            (event_id, candidate_id, relation_type)
-            VALUES (?, ?, 'supports_procedure')""",
-            (event_id, lifecycle_candidate_id),
-        )
-        connection.execute(
-            """INSERT INTO neeq_issuer_identity_event_evidence
-            (event_id, identity_candidate_id, relation_type)
-            VALUES (?, ?, 'supports_identity')""",
-            (event_id, identity_candidate_id),
-        )
-''',"formal evidence links")
-        m=sub1(m,'''        "formal_issuer_master_writes": 1, "formal_lifecycle_event_writes": 1,
-        "reviewer": reviewer.strip(), "legal_basis": legal_basis.strip(),
-''','''        "formal_issuer_master_writes": 1, "formal_lifecycle_event_writes": 1,
-        "formal_lifecycle_evidence_links": 1, "formal_identity_evidence_links": 1,
-        "reviewer": reviewer.strip(), "legal_basis": legal_basis.strip(),
-''',"result counts")
+def sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
-        tp=paths[Path("tests/market_data/test_neeq_termination_promotion.py")]
-        t=tp.read_text(encoding="utf-8")
-        t=sub1(t,'''        self.assertEqual(result["formal_lifecycle_event_writes"], 1)
-        self.assertEqual(self.storage.get_neeq_issuer(self.code)["issuer_status"], "terminated")
+def main() -> None:
+    if not TARGET.is_file() or not PRODUCTION.is_file():
+        raise SystemExit("ABORT: expected target files are missing")
+    if sha(TARGET) != EXPECTED_TEST:
+        raise SystemExit("ABORT: test file SHA256 mismatch; no changes made")
+    if sha(PRODUCTION) != EXPECTED_PRODUCTION:
+        raise SystemExit("ABORT: production file SHA256 mismatch; no changes made")
+
+    original = TARGET.read_bytes()
+    text = original.decode("utf-8-sig")
+    if MARKER not in text:
+        raise SystemExit("ABORT: insertion marker not found")
+    if "test_existing_event_missing_both_links_is_inconsistent" in text:
+        raise SystemExit("ABORT: new tests already appear to exist")
+
+    addition = '''
+
+    def _remove_formal_link_for_legacy_fixture(self, connection, table):
+        # Simulate a pre-v22/incomplete historical row only inside this temporary test DB.
+        triggers = connection.execute(
+            """SELECT name FROM sqlite_master
+            WHERE type='trigger' AND tbl_name=? AND upper(sql) LIKE '%BEFORE DELETE%'""",
+            (table,),
+        ).fetchall()
+        for trigger in triggers:
+            quoted = '"' + str(trigger["name"]).replace('"', '""') + '"'
+            connection.execute(f"DROP TRIGGER {quoted}")
+        connection.execute(f"DELETE FROM {table} WHERE event_id=?", (self._legacy_event_id,))
+
+    def _assert_incomplete_existing_event_is_not_idempotent(self, missing_links):
+        first = self.promote()
+        self.assertEqual(first["status"], "promoted")
+        self._legacy_event_id = first["event_id"]
+
+        table_by_link = {
+            "lifecycle": "security_lifecycle_event_evidence",
+            "identity": "neeq_issuer_identity_event_evidence",
+        }
         with self.storage.connect() as connection:
-            row = connection.execute(
-                "SELECT event_type,event_date,date_status,evidence_grade FROM security_lifecycle_events WHERE event_id=?",
-                (result["event_id"],),
-            ).fetchone()
-        self.assertEqual(tuple(row), ("delisting_effective", "2026-11-04", "confirmed", "official"))
-''','''        self.assertEqual(result["formal_lifecycle_event_writes"], 1)
-        self.assertEqual(result["formal_lifecycle_evidence_links"], 1)
-        self.assertEqual(result["formal_identity_evidence_links"], 1)
-        self.assertEqual(self.storage.get_neeq_issuer(self.code)["issuer_status"], "terminated")
-        with self.storage.connect() as connection:
-            row = connection.execute(
-                "SELECT event_type,event_date,date_status,evidence_grade FROM security_lifecycle_events WHERE event_id=?",
-                (result["event_id"],),
-            ).fetchone()
-            lifecycle_link = connection.execute(
-                """SELECT candidate_id,relation_type FROM security_lifecycle_event_evidence
-                WHERE event_id=?""", (result["event_id"],)
-            ).fetchone()
-            identity_link = connection.execute(
-                """SELECT identity_candidate_id,relation_type FROM neeq_issuer_identity_event_evidence
-                WHERE event_id=?""", (result["event_id"],)
-            ).fetchone()
-        self.assertEqual(tuple(row), ("delisting_effective", "2026-11-04", "confirmed", "official"))
-        self.assertEqual(tuple(lifecycle_link), (self.lifecycle_id, "supports_procedure"))
-        self.assertEqual(tuple(identity_link), (self.identity_id, "supports_identity"))
-''',"formal link assertions")
-        t=sub1(t,'''        self.assertEqual(second["formal_lifecycle_event_writes"], 0)
+            for link in missing_links:
+                self._remove_formal_link_for_legacy_fixture(
+                    connection, table_by_link[link]
+                )
 
-''','''        self.assertEqual(second["formal_lifecycle_event_writes"], 0)
+        second = self.promote()
+        self.assertEqual(second["status"], "inconsistent_existing_event")
+        self.assertEqual(second["event_id"], first["event_id"])
+        self.assertEqual(second["formal_lifecycle_event_writes"], 0)
         self.assertEqual(second["formal_lifecycle_evidence_links"], 0)
         self.assertEqual(second["formal_identity_evidence_links"], 0)
+
         with self.storage.connect() as connection:
-            lc = connection.execute(
+            lifecycle_count = connection.execute(
                 "SELECT COUNT(*) FROM security_lifecycle_event_evidence WHERE event_id=?",
                 (first["event_id"],),
             ).fetchone()[0]
-            ic = connection.execute(
+            identity_count = connection.execute(
                 "SELECT COUNT(*) FROM neeq_issuer_identity_event_evidence WHERE event_id=?",
                 (first["event_id"],),
             ).fetchone()[0]
-        self.assertEqual(lc, 1)
-        self.assertEqual(ic, 1)
+            event_count = connection.execute(
+                """SELECT COUNT(*) FROM security_lifecycle_events
+                WHERE event_id=?""", (first["event_id"],)
+            ).fetchone()[0]
+        self.assertEqual(event_count, 1)
+        self.assertEqual(lifecycle_count, 0 if "lifecycle" in missing_links else 1)
+        self.assertEqual(identity_count, 0 if "identity" in missing_links else 1)
 
-    def test_association_failure_rolls_back_all_formal_writes(self):
-        with self.storage.connect() as connection:
-            connection.execute("""CREATE TRIGGER reject_identity_link
-                BEFORE INSERT ON neeq_issuer_identity_event_evidence
-                BEGIN SELECT RAISE(ABORT, 'injected identity-link failure'); END""")
-        try:
-            with self.assertRaisesRegex(Exception, "injected identity-link failure"):
-                self.promote()
-        finally:
-            with self.storage.connect() as connection:
-                connection.execute("DROP TRIGGER IF EXISTS reject_identity_link")
-        with self.storage.connect() as connection:
-            self.assertEqual(connection.execute(
-                "SELECT COUNT(*) FROM neeq_issuer_master WHERE company_code=?", (self.code,)
-            ).fetchone()[0], 0)
-            self.assertEqual(connection.execute(
-                "SELECT COUNT(*) FROM security_lifecycle_events WHERE security_code=? AND event_type='delisting_effective'",
-                (self.code,),
-            ).fetchone()[0], 0)
-            self.assertEqual(connection.execute(
-                "SELECT COUNT(*) FROM security_lifecycle_event_evidence"
-            ).fetchone()[0], 0)
-            self.assertEqual(connection.execute(
-                "SELECT COUNT(*) FROM neeq_issuer_identity_event_evidence"
-            ).fetchone()[0], 0)
+    def test_existing_event_missing_both_links_is_inconsistent(self):
+        self._assert_incomplete_existing_event_is_not_idempotent(
+            {"lifecycle", "identity"}
+        )
 
-''',"idempotency and rollback tests")
-        compile(m,str(mp),"exec"); compile(t,str(tp),"exec")
-        mp.write_text(m,encoding="utf-8",newline="\n")
-        tp.write_text(t,encoding="utf-8",newline="\n")
+    def test_existing_event_missing_lifecycle_link_is_inconsistent(self):
+        self._assert_incomplete_existing_event_is_not_idempotent({"lifecycle"})
+
+    def test_existing_event_missing_identity_link_is_inconsistent(self):
+        self._assert_incomplete_existing_event_is_not_idempotent({"identity"})
+'''
+    updated = text.replace(MARKER, addition + MARKER, 1)
+    ast.parse(updated, filename=str(TARGET))
+
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    backup = TARGET.with_name(TARGET.name + ".bak_legacy_links_" + stamp)
+    shutil.copy2(TARGET, backup)
+    tmp = TARGET.with_name(TARGET.name + ".tmp_patch")
+    try:
+        tmp.write_text(updated, encoding="utf-8", newline="\n")
+        os.replace(tmp, TARGET)
+        ast.parse(TARGET.read_text(encoding="utf-8-sig"), filename=str(TARGET))
         print("PATCH_APPLIED")
-        for p,b in backups.items(): print("BACKUP",b); print("SHA256",p,digest(p))
+        print("BACKUP", backup.resolve())
+        print("SHA256", TARGET, sha(TARGET))
+        print("PRODUCTION_UNCHANGED", PRODUCTION, sha(PRODUCTION))
     except Exception:
-        for p,data in original.items(): p.write_bytes(data)
-        print("PATCH_FAILED: both target files restored from in-memory snapshots")
+        if tmp.exists():
+            tmp.unlink()
+        TARGET.write_bytes(original)
         raise
 
-if __name__=="__main__": main()
+if __name__ == "__main__":
+    main()
