@@ -135,12 +135,12 @@ PATCH = r'''
                     candidate_id, review_status="verified", reviewer="tester",
                     reviewed_at="2026-11-20T10:01:00+08:00",
                 )
-            storage.save_security_lifecycle_events([{
-                "event_id": "api-identity-event", "security_code": "430001",
-                "exchange": "NEEQ", "event_type": "delisting_effective",
-                "event_date": "2026-11-20", "date_status": "confirmed",
-                "evidence_grade": "official",
-            }])
+            with storage.connect() as connection:
+                connection.execute("""
+                    INSERT INTO security_lifecycle_events
+                    (event_id, security_code, event_type, event_date)
+                    VALUES ('api-identity-event', '430001', 'delisting_effective', '2026-11-20')
+                """)
             with storage.connect() as connection:
                 connection.execute("""
                     INSERT INTO neeq_issuer_identity_event_evidence
