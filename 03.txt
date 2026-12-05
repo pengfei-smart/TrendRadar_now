@@ -46,7 +46,7 @@ def main() -> int:
             return 2
 
         raw = path.read_bytes()
-        bom = b"\\xef\\xbb\\xbf" if raw.startswith(b"\\xef\\xbb\\xbf") else b""
+        bom = b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b""
         try:
             text = raw[len(bom):].decode("utf-8")
         except UnicodeDecodeError as exc:
@@ -94,7 +94,7 @@ def main() -> int:
             if actual != expected:
                 raise OSError(f"写入后校验不一致：{path}")
             ast.parse(
-                actual.removeprefix(b"\\xef\\xbb\\xbf").decode("utf-8"),
+                actual.removeprefix(b"\xef\xbb\xbf").decode("utf-8"),
                 filename=str(path),
             )
 
