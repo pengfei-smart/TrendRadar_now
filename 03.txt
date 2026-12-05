@@ -35,9 +35,7 @@ PATCHES = {
     ],
     "test_database_lifecycle.py": [
         ("allowed_schema_versions=(18, 19, 20, 21),",
-         "allowed_schema_versions=(18, 19, 20, 21, 22),", 1),
-        ("download_allowed_schema_versions=(18, 19, 20, 21),",
-         "download_allowed_schema_versions=(18, 19, 20, 21, 22),", 5),
+         "allowed_schema_versions=(18, 19, 20, 21, 22),", 6),
         ("expected_schema_version=21,",
          "expected_schema_version=22,", 5),
         ("current_schema_version=21,",
