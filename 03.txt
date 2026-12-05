@@ -6,262 +6,340 @@ import os
 import shutil
 import tempfile
 from datetime import datetime
+from pathlib import Path
 
-TARGET = "trendradar/market_data/storage.py"
-EXPECTED_SHA256 = "f9f944a685deb87045829e47a1c904dcead7cfbb30dfd6a606d084ce2e138276"
-ANCHOR = "    def save_radar_run("
-METHODS = r'''
-    def _correct_formal_lifecycle_evidence(
-        self, *, event_id: str, evidence_type: str,
-        original_candidate_id: str, replacement_candidate_id: str,
-        correction_reason: str, reviewer: str, correction_id: str | None = None,
-    ) -> dict:
-        """在单一事务内建立替代正式关联并追加不可变纠错记录。"""
-        import uuid
+TARGET = Path("tests/market_data/test_market_storage.py")
+EXPECTED_SHA256 = "7cdceb9e02303b4678bf044de3dfb9d66f031ea98cd247c0050659ed0d6a9606"
+MARKER = '\n\nif __name__ == "__main__":\n'
+PATCH = r'''
 
-        event_id = str(event_id or "").strip()
-        original_candidate_id = str(original_candidate_id or "").strip()
-        replacement_candidate_id = str(replacement_candidate_id or "").strip()
-        correction_reason = str(correction_reason or "").strip()
-        reviewer = str(reviewer or "").strip()
-        correction_id = str(correction_id or uuid.uuid4().hex).strip()
-        if not all((event_id, original_candidate_id, replacement_candidate_id,
-                    correction_reason, reviewer, correction_id)):
-            raise ValueError("事件ID、原候选ID、替代候选ID、纠错原因、审核人和纠错ID均不能为空")
-        if original_candidate_id == replacement_candidate_id:
-            raise ValueError("原证据候选与替代证据候选不能相同")
-        if evidence_type not in {"lifecycle", "neeq_identity"}:
-            raise ValueError("evidence_type 仅支持 lifecycle 或 neeq_identity")
-
-        if evidence_type == "lifecycle":
-            link_table = "security_lifecycle_event_evidence"
-            candidate_table = "lifecycle_evidence_candidates"
-            candidate_pk = "candidate_id"
-            candidate_code = "security_code"
-            original_column = "original_lifecycle_candidate_id"
-            replacement_column = "replacement_lifecycle_candidate_id"
-            relation_type = "supports_procedure"
-            candidate_code_value = "security_code"
-        else:
-            link_table = "neeq_issuer_identity_event_evidence"
-            candidate_table = "neeq_issuer_identity_candidates"
-            candidate_pk = "identity_candidate_id"
-            candidate_code = "company_code"
-            original_column = "original_identity_candidate_id"
-            replacement_column = "replacement_identity_candidate_id"
-            relation_type = "supports_identity"
-            candidate_code_value = "security_code"
-
-        with self.connect() as connection:
-            event = connection.execute(
-                "SELECT event_id, security_code FROM security_lifecycle_events WHERE event_id=?",
-                (event_id,),
-            ).fetchone()
-            if event is None:
-                raise ValueError(f"正式生命周期事件不存在: {event_id}")
-
-            original = connection.execute(
-                f"SELECT 1 FROM {link_table} WHERE event_id=? AND {candidate_pk if evidence_type == 'lifecycle' else 'identity_candidate_id'}=?",
-                (event_id, original_candidate_id),
-            ).fetchone()
-            if original is None:
-                raise ValueError("原正式证据关联不存在，不能执行纠错")
-
-            replacement = connection.execute(
-                f"SELECT {candidate_pk}, {candidate_code}, review_status FROM {candidate_table} WHERE {candidate_pk}=?",
-                (replacement_candidate_id,),
-            ).fetchone()
-            if replacement is None:
-                raise ValueError("替代证据候选不存在")
-            if replacement["review_status"] != "verified":
-                raise ValueError("替代证据候选必须先审核为verified")
-            if str(replacement[candidate_code] or "") != str(event["security_code"] or ""):
-                raise ValueError("替代证据候选证券代码与正式事件不匹配")
-
-            prior = connection.execute(
-                f"SELECT correction_id FROM security_lifecycle_evidence_corrections WHERE event_id=? AND evidence_type=? AND {original_column}=?",
-                (event_id, evidence_type, original_candidate_id),
-            ).fetchone()
-            if prior is not None:
-                raise ValueError("该原正式证据关联已经纠错，不能重复纠错")
-
-            existing_replacement_link = connection.execute(
-                f"SELECT 1 FROM {link_table} WHERE event_id=? AND {candidate_pk if evidence_type == 'lifecycle' else 'identity_candidate_id'}=?",
-                (event_id, replacement_candidate_id),
-            ).fetchone()
-            replacement_link_created = existing_replacement_link is None
-            if evidence_type == "lifecycle":
-                if replacement_link_created:
-                    connection.execute(
-                        """INSERT INTO security_lifecycle_event_evidence
-                           (event_id,candidate_id,relation_type)
-                           VALUES(?,?,'supports_procedure')""",
-                        (event_id, replacement_candidate_id),
-                    )
-                connection.execute(
-                    """INSERT INTO security_lifecycle_evidence_corrections
-                       (correction_id,event_id,evidence_type,relation_type,
-                        original_lifecycle_candidate_id,replacement_lifecycle_candidate_id,
-                        correction_reason,reviewer)
-                       VALUES(?,?,'lifecycle','supports_procedure',?,?,?,?)""",
-                    (correction_id, event_id, original_candidate_id,
-                     replacement_candidate_id, correction_reason, reviewer),
+    def test_v22_lifecycle_correction_api_and_audit_chain(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = MarketStorage(str(Path(tmp) / "market.db"))
+            base = {
+                "candidate_kind": "event", "security_code": "000765",
+                "exchange": "SZ", "event_type": "trading_suspension",
+                "event_date": "2026-11-20", "date_status": "confirmed",
+                "source_name": "test", "source_title": "correction evidence",
+                "source_url": "https://example.org/evidence",
+                "retrieved_at": "2026-11-20T10:00:00+08:00",
+                "evidence_excerpt": "verified evidence", "payload_json": {},
+                "evidence_grade": "official",
+            }
+            storage.save_lifecycle_evidence_candidates([
+                dict(base, candidate_id="api-life-a", content_sha256="1" * 64),
+                dict(base, candidate_id="api-life-b", content_sha256="2" * 64),
+                dict(base, candidate_id="api-life-c", content_sha256="3" * 64),
+            ])
+            for candidate_id in ("api-life-a", "api-life-b", "api-life-c"):
+                storage.review_lifecycle_evidence_candidate(
+                    candidate_id, review_status="verified", reviewer="tester",
+                    reviewed_at="2026-11-20T10:01:00+08:00",
                 )
-            else:
-                if replacement_link_created:
-                    connection.execute(
-                        """INSERT INTO neeq_issuer_identity_event_evidence
-                           (event_id,identity_candidate_id,relation_type)
-                           VALUES(?,?,'supports_identity')""",
-                        (event_id, replacement_candidate_id),
-                    )
-                connection.execute(
-                    """INSERT INTO security_lifecycle_evidence_corrections
-                       (correction_id,event_id,evidence_type,relation_type,
-                        original_identity_candidate_id,replacement_identity_candidate_id,
-                        correction_reason,reviewer)
-                       VALUES(?,?,'neeq_identity','supports_identity',?,?,?,?)""",
-                    (correction_id, event_id, original_candidate_id,
-                     replacement_candidate_id, correction_reason, reviewer),
+            storage.save_security_lifecycle_events([{
+                "event_id": "api-life-event", "security_code": "000765",
+                "exchange": "SZ", "event_type": "trading_suspension",
+                "event_date": "2026-11-20", "date_status": "confirmed",
+                "evidence_grade": "official",
+            }])
+            with storage.connect() as connection:
+                connection.execute("""
+                    INSERT INTO security_lifecycle_event_evidence
+                    (event_id, candidate_id, relation_type)
+                    VALUES ('api-life-event', 'api-life-a', 'supports_procedure')
+                """)
+                connection.execute("""
+                    INSERT INTO security_lifecycle_event_evidence
+                    (event_id, candidate_id, relation_type)
+                    VALUES ('api-life-event', 'api-life-b', 'supports_procedure')
+                """)
+
+            first = storage.correct_security_lifecycle_event_evidence(
+                event_id="api-life-event", original_candidate_id="api-life-a",
+                replacement_candidate_id="api-life-b",
+                correction_reason="原证据对应材料不完整", reviewer="tester",
+                correction_id="api-life-correction-ab",
+            )
+            self.assertFalse(first["replacement_link_created"])
+            self.assertEqual(first["original_lifecycle_candidate_id"], "api-life-a")
+            self.assertEqual(first["replacement_lifecycle_candidate_id"], "api-life-b")
+            self.assertEqual(first["correction_reason"], "原证据对应材料不完整")
+            self.assertEqual(first["reviewer"], "tester")
+
+            second = storage.correct_security_lifecycle_event_evidence(
+                event_id="api-life-event", original_candidate_id="api-life-b",
+                replacement_candidate_id="api-life-c",
+                correction_reason="后续发现更直接的官方材料", reviewer="reviewer-2",
+                correction_id="api-life-correction-bc",
+            )
+            self.assertTrue(second["replacement_link_created"])
+            with storage.connect() as connection:
+                links = connection.execute("""
+                    SELECT candidate_id FROM security_lifecycle_event_evidence
+                    WHERE event_id='api-life-event' ORDER BY candidate_id
+                """).fetchall()
+                self.assertEqual([row["candidate_id"] for row in links],
+                                 ["api-life-a", "api-life-b", "api-life-c"])
+
+            audit = storage.list_security_lifecycle_evidence_corrections(
+                event_id="api-life-event", evidence_type="lifecycle"
+            )
+            self.assertEqual(len(audit), 2)
+            self.assertEqual(
+                storage.get_security_lifecycle_evidence_correction_for_original(
+                    event_id="api-life-event", evidence_type="lifecycle",
+                    original_candidate_id="api-life-a",
+                )["correction_id"], "api-life-correction-ab",
+            )
+            self.assertEqual(
+                storage.list_security_lifecycle_evidence_corrections(
+                    event_id="api-life-event", evidence_type="neeq_identity"
+                ), [],
+            )
+            with self.assertRaises(ValueError):
+                storage.correct_security_lifecycle_event_evidence(
+                    event_id="api-life-event", original_candidate_id="api-life-a",
+                    replacement_candidate_id="api-life-c",
+                    correction_reason="重复纠错应被拒绝", reviewer="tester",
                 )
 
-            row = connection.execute(
-                "SELECT * FROM security_lifecycle_evidence_corrections WHERE correction_id=?",
-                (correction_id,),
-            ).fetchone()
-            result = dict(row)
-            result["replacement_link_created"] = replacement_link_created
-            return result
+    def test_v22_neeq_identity_correction_api_and_candidate_guards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = MarketStorage(str(Path(tmp) / "market.db"))
+            identity_candidates = []
+            for index, (candidate_id, company_code) in enumerate((
+                ("api-identity-a", "430001"),
+                ("api-identity-b", "430001"),
+                ("api-identity-c", "430001"),
+                ("api-identity-pending", "430001"),
+                ("api-identity-mismatch", "430002"),
+            ), start=1):
+                identity_candidates.append({
+                    "identity_candidate_id": candidate_id,
+                    "company_code": company_code,
+                    "company_name": "测试挂牌公司",
+                    "disclosure_title": "终止挂牌公告",
+                    "publish_date": "2026-11-20",
+                    "attachment_url": f"https://example.org/{candidate_id}.pdf",
+                    "metadata_source_url": "https://example.org/disclosures",
+                    "metadata_response_sha256": format(index, "064x"),
+                    "retrieved_at": "2026-11-20T10:00:00+08:00",
+                    "raw_record": {"candidate": candidate_id},
+                })
+            storage.save_neeq_issuer_identity_candidates(identity_candidates)
+            for candidate_id in (
+                "api-identity-a", "api-identity-b", "api-identity-c",
+                "api-identity-mismatch",
+            ):
+                storage.review_neeq_issuer_identity_candidate(
+                    candidate_id, review_status="verified", reviewer="tester",
+                    reviewed_at="2026-11-20T10:01:00+08:00",
+                )
+            storage.save_security_lifecycle_events([{
+                "event_id": "api-identity-event", "security_code": "430001",
+                "exchange": "NEEQ", "event_type": "delisting_effective",
+                "event_date": "2026-11-20", "date_status": "confirmed",
+                "evidence_grade": "official",
+            }])
+            with storage.connect() as connection:
+                connection.execute("""
+                    INSERT INTO neeq_issuer_identity_event_evidence
+                    (event_id, identity_candidate_id, relation_type)
+                    VALUES ('api-identity-event', 'api-identity-a', 'supports_identity')
+                """)
 
-    def correct_security_lifecycle_event_evidence(
-        self, *, event_id: str, original_candidate_id: str,
-        replacement_candidate_id: str, correction_reason: str, reviewer: str,
-        correction_id: str | None = None,
-    ) -> dict:
-        """纠正正式生命周期事件的程序性证据关联，保留原关联。"""
-        return self._correct_formal_lifecycle_evidence(
-            event_id=event_id, evidence_type="lifecycle",
-            original_candidate_id=original_candidate_id,
-            replacement_candidate_id=replacement_candidate_id,
-            correction_reason=correction_reason, reviewer=reviewer,
-            correction_id=correction_id,
-        )
+            first = storage.correct_neeq_issuer_identity_event_evidence(
+                event_id="api-identity-event",
+                original_identity_candidate_id="api-identity-a",
+                replacement_identity_candidate_id="api-identity-b",
+                correction_reason="更正发行人身份依据", reviewer="tester",
+                correction_id="api-identity-correction-ab",
+            )
+            self.assertTrue(first["replacement_link_created"])
+            self.assertEqual(first["evidence_type"], "neeq_identity")
+            self.assertEqual(first["relation_type"], "supports_identity")
+            second = storage.correct_neeq_issuer_identity_event_evidence(
+                event_id="api-identity-event",
+                original_identity_candidate_id="api-identity-b",
+                replacement_identity_candidate_id="api-identity-c",
+                correction_reason="后续身份材料更新", reviewer="reviewer-2",
+                correction_id="api-identity-correction-bc",
+            )
+            self.assertTrue(second["replacement_link_created"])
 
-    def correct_neeq_issuer_identity_event_evidence(
-        self, *, event_id: str, original_identity_candidate_id: str,
-        replacement_identity_candidate_id: str, correction_reason: str,
-        reviewer: str, correction_id: str | None = None,
-    ) -> dict:
-        """纠正NEEQ正式身份证据关联，保留原关联。"""
-        return self._correct_formal_lifecycle_evidence(
-            event_id=event_id, evidence_type="neeq_identity",
-            original_candidate_id=original_identity_candidate_id,
-            replacement_candidate_id=replacement_identity_candidate_id,
-            correction_reason=correction_reason, reviewer=reviewer,
-            correction_id=correction_id,
-        )
+            with storage.connect() as connection:
+                links = connection.execute("""
+                    SELECT identity_candidate_id
+                    FROM neeq_issuer_identity_event_evidence
+                    WHERE event_id='api-identity-event'
+                    ORDER BY identity_candidate_id
+                """).fetchall()
+                self.assertEqual(
+                    [row["identity_candidate_id"] for row in links],
+                    ["api-identity-a", "api-identity-b", "api-identity-c"],
+                )
 
-    def list_security_lifecycle_evidence_corrections(
-        self, *, event_id: str | None = None,
-        evidence_type: str | None = None, limit: int = 500,
-    ) -> list[dict]:
-        """按事件/证据类型查询追加式纠错审计记录。"""
-        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 5000:
-            raise ValueError("limit 必须是1到5000之间的整数")
-        clauses, params = [], []
-        if event_id is not None:
-            event_id = str(event_id).strip()
-            if not event_id:
-                raise ValueError("event_id 不能为空字符串")
-            clauses.append("event_id=?")
-            params.append(event_id)
-        if evidence_type is not None:
-            if evidence_type not in {"lifecycle", "neeq_identity"}:
-                raise ValueError("evidence_type 仅支持 lifecycle 或 neeq_identity")
-            clauses.append("evidence_type=?")
-            params.append(evidence_type)
-        where = " WHERE " + " AND ".join(clauses) if clauses else ""
-        with self.connect() as connection:
-            rows = connection.execute(
-                "SELECT * FROM security_lifecycle_evidence_corrections" + where +
-                " ORDER BY corrected_at,correction_id LIMIT ?",
-                (*params, limit),
-            ).fetchall()
-            return [dict(row) for row in rows]
+            with self.assertRaises(ValueError):
+                storage.correct_neeq_issuer_identity_event_evidence(
+                    event_id="api-identity-event",
+                    original_identity_candidate_id="api-identity-a",
+                    replacement_identity_candidate_id="api-identity-pending",
+                    correction_reason="未审核候选不能替代", reviewer="tester",
+                )
+            with self.assertRaises(ValueError):
+                storage.correct_neeq_issuer_identity_event_evidence(
+                    event_id="api-identity-event",
+                    original_identity_candidate_id="api-identity-c",
+                    replacement_identity_candidate_id="api-identity-mismatch",
+                    correction_reason="代码不匹配候选不能替代", reviewer="tester",
+                )
+            audit = storage.list_security_lifecycle_evidence_corrections(
+                event_id="api-identity-event", evidence_type="neeq_identity"
+            )
+            self.assertEqual(len(audit), 2)
+            self.assertEqual(
+                storage.get_security_lifecycle_evidence_correction_for_original(
+                    event_id="api-identity-event", evidence_type="neeq_identity",
+                    original_candidate_id="api-identity-a",
+                )["correction_id"], "api-identity-correction-ab",
+            )
 
-    def get_security_lifecycle_evidence_correction_for_original(
-        self, *, event_id: str, evidence_type: str,
-        original_candidate_id: str,
-    ) -> dict | None:
-        """按事件、证据类型和原候选ID查询对应的纠错审计记录。"""
-        event_id = str(event_id or "").strip()
-        original_candidate_id = str(original_candidate_id or "").strip()
-        if not event_id or not original_candidate_id:
-            raise ValueError("event_id和original_candidate_id不能为空")
-        if evidence_type == "lifecycle":
-            column = "original_lifecycle_candidate_id"
-        elif evidence_type == "neeq_identity":
-            column = "original_identity_candidate_id"
-        else:
-            raise ValueError("evidence_type 仅支持 lifecycle 或 neeq_identity")
-        with self.connect() as connection:
-            row = connection.execute(
-                f"""SELECT * FROM security_lifecycle_evidence_corrections
-                    WHERE event_id=? AND evidence_type=? AND {column}=?""",
-                (event_id, evidence_type, original_candidate_id),
-            ).fetchone()
-            return dict(row) if row is not None else None
+    def test_v22_correction_api_rolls_back_replacement_link_on_audit_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = MarketStorage(str(Path(tmp) / "market.db"))
+            base = {
+                "candidate_kind": "event", "security_code": "000765",
+                "exchange": "SZ", "event_type": "trading_suspension",
+                "event_date": "2026-11-20", "date_status": "confirmed",
+                "source_name": "test", "source_title": "rollback evidence",
+                "source_url": "https://example.org/evidence",
+                "retrieved_at": "2026-11-20T10:00:00+08:00",
+                "evidence_excerpt": "verified evidence", "payload_json": {},
+                "evidence_grade": "official",
+            }
+            storage.save_lifecycle_evidence_candidates([
+                dict(base, candidate_id="api-rollback-a", content_sha256="a" * 64),
+                dict(base, candidate_id="api-rollback-b", content_sha256="b" * 64),
+            ])
+            for candidate_id in ("api-rollback-a", "api-rollback-b"):
+                storage.review_lifecycle_evidence_candidate(
+                    candidate_id, review_status="verified", reviewer="tester",
+                    reviewed_at="2026-11-20T10:01:00+08:00",
+                )
+            storage.save_security_lifecycle_events([{
+                "event_id": "api-rollback-event", "security_code": "000765",
+                "exchange": "SZ", "event_type": "trading_suspension",
+                "event_date": "2026-11-20", "date_status": "confirmed",
+                "evidence_grade": "official",
+            }])
+            with storage.connect() as connection:
+                connection.execute("""
+                    INSERT INTO security_lifecycle_event_evidence
+                    (event_id, candidate_id, relation_type)
+                    VALUES ('api-rollback-event', 'api-rollback-a', 'supports_procedure')
+                """)
+                connection.execute("""
+                    CREATE TRIGGER test_force_correction_audit_failure
+                    BEFORE INSERT ON security_lifecycle_evidence_corrections
+                    BEGIN
+                        SELECT RAISE(ABORT, 'forced correction audit failure');
+                    END
+                """)
 
+            with self.assertRaises(sqlite3.IntegrityError):
+                storage.correct_security_lifecycle_event_evidence(
+                    event_id="api-rollback-event",
+                    original_candidate_id="api-rollback-a",
+                    replacement_candidate_id="api-rollback-b",
+                    correction_reason="验证事务回滚", reviewer="tester",
+                    correction_id="api-rollback-correction",
+                )
+            with storage.connect() as connection:
+                replacement_count = connection.execute("""
+                    SELECT COUNT(*) FROM security_lifecycle_event_evidence
+                    WHERE event_id='api-rollback-event' AND candidate_id='api-rollback-b'
+                """).fetchone()[0]
+                correction_count = connection.execute("""
+                    SELECT COUNT(*) FROM security_lifecycle_evidence_corrections
+                    WHERE correction_id='api-rollback-correction'
+                """).fetchone()[0]
+                self.assertEqual(replacement_count, 0)
+                self.assertEqual(correction_count, 0)
 '''
 
-def sha(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1024 * 1024), b""):
-            h.update(chunk)
-    return h.hexdigest()
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
 
-def main():
-    if not os.path.isfile(TARGET):
-        raise SystemExit(f"目标文件不存在: {TARGET}")
-    actual = sha(TARGET)
-    if actual != EXPECTED_SHA256:
-        raise SystemExit(f"SHA256不匹配，拒绝修改: {actual}")
-    with open(TARGET, "r", encoding="utf-8", newline="") as f:
-        original = f.read()
-    if original.count(ANCHOR) != 1:
-        raise SystemExit("插入锚点不存在或不唯一，拒绝修改")
-    if "def _correct_formal_lifecycle_evidence(" in original:
-        raise SystemExit("纠错接口似乎已存在，拒绝重复插入")
-    ast.parse(original, filename=TARGET)
-    updated = original.replace(ANCHOR, METHODS + "\n" + ANCHOR, 1)
-    ast.parse(updated, filename=TARGET)
+original = TARGET.read_bytes()
+actual = sha256(original)
+if actual != EXPECTED_SHA256:
+    raise SystemExit(f"拒绝修改：SHA256不匹配，expected={EXPECTED_SHA256}, actual={actual}")
 
-    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    backup = TARGET + f".bak_v22_correction_api_{stamp}"
+source = original.decode("utf-8")
+if source.count(MARKER) != 1:
+    raise SystemExit("拒绝修改：测试文件入口标记不存在或不唯一")
+for name in (
+    "test_v22_lifecycle_correction_api_and_audit_chain",
+    "test_v22_neeq_identity_correction_api_and_candidate_guards",
+    "test_v22_correction_api_rolls_back_replacement_link_on_audit_failure",
+):
+    if name in source:
+        raise SystemExit(f"拒绝修改：目标测试已存在：{name}")
+
+ast.parse(source, filename=str(TARGET))
+updated = source.replace(MARKER, PATCH + MARKER, 1)
+ast.parse(updated, filename=str(TARGET))
+updated_bytes = updated.encode("utf-8")
+
+stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+backup = TARGET.with_name(TARGET.name + f".bak_v22_correction_api_tests_{stamp}")
+temp_path = None
+replaced = False
+
+try:
     shutil.copy2(TARGET, backup)
-    fd, temp_path = tempfile.mkstemp(prefix="storage_v22_correction_", suffix=".py", dir=os.path.dirname(TARGET))
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
-            f.write(updated)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(temp_path, TARGET)
-    except Exception:
-        try:
-            if os.path.exists(temp_path):
-                os.remove(temp_path)
-            with open(TARGET, "w", encoding="utf-8", newline="") as f:
-                f.write(original)
-        finally:
-            raise
-    print("PATCH_STATUS=applied")
-    print("TARGET=" + TARGET)
-    print("BACKUP=" + backup)
-    print("BEFORE_SHA256=" + actual)
-    print("AFTER_SHA256=" + sha(TARGET))
-    print("LINES=" + str(len(updated.splitlines())))
-    print("AST_PARSE=passed")
+    fd, temp_name = tempfile.mkstemp(
+        prefix=TARGET.name + ".tmp_", suffix=".py", dir=str(TARGET.parent)
+    )
+    temp_path = Path(temp_name)
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(updated_bytes)
+        stream.flush()
+        os.fsync(stream.fileno())
 
-if __name__ == "__main__":
-    main()
+    if sha256(TARGET.read_bytes()) != EXPECTED_SHA256:
+        raise RuntimeError("写入前文件发生变化，拒绝替换")
+    os.replace(temp_path, TARGET)
+    temp_path = None
+    replaced = True
+
+    final_bytes = TARGET.read_bytes()
+    ast.parse(final_bytes.decode("utf-8"), filename=str(TARGET))
+    if sha256(final_bytes) != sha256(updated_bytes):
+        raise RuntimeError("替换后SHA256校验失败")
+
+except Exception:
+    if temp_path is not None:
+        try:
+            temp_path.unlink()
+        except OSError:
+            pass
+    if replaced:
+        restore_fd, restore_name = tempfile.mkstemp(
+            prefix=TARGET.name + ".restore_", suffix=".py", dir=str(TARGET.parent)
+        )
+        with os.fdopen(restore_fd, "wb") as stream:
+            stream.write(original)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(restore_name, TARGET)
+    raise
+
+print("PATCH_STATUS=applied")
+print(f"TARGET={TARGET.as_posix()}")
+print(f"BACKUP={backup.as_posix()}")
+print(f"BEFORE_SHA256={actual}")
+print(f"AFTER_SHA256={sha256(updated_bytes)}")
+print(f"LINES={len(updated.splitlines())}")
+print("AST_PARSE=passed")
+print("ADDED_TESTS=3")
