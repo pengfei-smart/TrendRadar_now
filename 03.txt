@@ -1,305 +1,166 @@
 from __future__ import annotations
-
-import ast
-import re
-import shutil
-import sqlite3
+import hashlib, shutil
 from datetime import datetime
 from pathlib import Path
 
 ROOT = Path.cwd()
-SCHEMA = Path("trendradar/storage/market_schema.sql")
-TESTS = Path("tests/market_data/test_market_storage.py")
+EXPECTED = {
+    Path("trendradar/market_data/neeq_termination_promotion.py"): "5b96cc2c1a01c9f6c566c8e076f52884199b2a0df4e2ce82dc25dfc0a35818fc",
+    Path("tests/market_data/test_neeq_termination_promotion.py"): "fd54c943df5f9883d0e82eb2886b007f6dbf351c35b69800a17305f883daf687",
+}
+def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+def sub1(s, old, new, label):
+    n=s.count(old)
+    if n != 1: raise RuntimeError(f"{label}: expected 1 anchor, found {n}")
+    return s.replace(old,new,1)
 
-
-def read_utf8(path: Path) -> tuple[bytes, str]:
-    raw = path.read_bytes()
-    bom = b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b""
-    return bom, raw[len(bom):].decode("utf-8")
-
-
-def replace_once(text: str, old: str, new: str, label: str) -> str:
-    count = text.count(old)
-    if count != 1:
-        raise ValueError(f"{label}: 预期匹配 1 处，实际 {count} 处")
-    return text.replace(old, new, 1)
-
-
-def main() -> int:
-    if not (ROOT / SCHEMA).is_file() or not (ROOT / TESTS).is_file():
-        print("错误：请在 TrendRadar 仓库根目录运行此脚本。")
-        return 2
-
-    staged: dict[Path, bytes] = {}
-    original: dict[Path, bytes] = {}
-
+def main():
+    paths={r:ROOT/r for r in EXPECTED}
+    for rel,p in paths.items():
+        if not p.is_file() or digest(p)!=EXPECTED[rel]:
+            raise RuntimeError(f"Missing file or source hash mismatch: {rel}")
+    stamp=datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    backups={}; original={p:p.read_bytes() for p in paths.values()}
+    for p in paths.values():
+        b=p.with_name(p.name+f".bak_neeq_v22_{stamp}")
+        if b.exists(): raise RuntimeError(f"Backup exists: {b}")
+        shutil.copy2(p,b); backups[p]=b
     try:
-        for rel in (SCHEMA, TESTS):
-            path = ROOT / rel
-            bom, text = read_utf8(path)
-            original[path] = path.read_bytes()
-
-            if rel == SCHEMA:
-                # Add a database-level verified + security-code guard for lifecycle links.
-                marker = "CREATE TRIGGER IF NOT EXISTS trg_neeq_identity_event_evidence_insert_guard"
-                trigger = """-- v22：正式生命周期证据关联只能引用已审核且证券代码匹配的候选。
-CREATE TRIGGER IF NOT EXISTS trg_lifecycle_event_evidence_insert_guard
-BEFORE INSERT ON security_lifecycle_event_evidence
-WHEN NOT EXISTS (
-    SELECT 1
-    FROM lifecycle_evidence_candidates c
-    JOIN security_lifecycle_events e ON e.event_id = NEW.event_id
-    WHERE c.candidate_id = NEW.candidate_id
-      AND c.review_status = 'verified'
-      AND c.security_code = e.security_code
-)
-BEGIN
-    SELECT RAISE(ABORT, 'lifecycle evidence link requires verified matching candidate');
-END;
-
-"""
-                text = replace_once(text, marker, trigger + marker, "生命周期关联 INSERT 触发器插入点")
-
-                # Disallow a correction whose replacement is the same association as its original.
-                table_start = text.find("CREATE TABLE IF NOT EXISTS security_lifecycle_evidence_corrections")
-                if table_start < 0:
-                    raise ValueError("找不到 security_lifecycle_evidence_corrections 表定义")
-                table_end = text.find("\n);", table_start)
-                if table_end < 0:
-                    raise ValueError("无法定位纠错表 CHECK 约束结束位置")
-                block = text[table_start:table_end + 3]
-
-                block, n_life = re.subn(
-                    r"(original_lifecycle_candidate_id\s+IS\s+NOT\s+NULL)",
-                    r"\1\n            AND original_lifecycle_candidate_id <> replacement_lifecycle_candidate_id",
-                    block,
-                    count=1,
-                )
-                block, n_identity = re.subn(
-                    r"(original_identity_candidate_id\s+IS\s+NOT\s+NULL)",
-                    r"\1\n            AND original_identity_candidate_id <> replacement_identity_candidate_id",
-                    block,
-                    count=1,
-                )
-                if (n_life, n_identity) != (1, 1):
-                    raise ValueError(
-                        "纠错表 CHECK 分支定位失败："
-                        f"lifecycle={n_life}, neeq_identity={n_identity}"
-                    )
-                text = text[:table_start] + block + text[table_end + 3:]
-
-                if "trg_lifecycle_event_evidence_insert_guard" not in text:
-                    raise ValueError("生命周期 INSERT 触发器写入后未找到")
-                # Verify the schema still executes as SQLite SQL before touching local files.
-                db = sqlite3.connect(":memory:")
-                try:
-                    db.executescript(text)
-                    fk_errors = db.execute("PRAGMA foreign_key_check").fetchall()
-                    if fk_errors:
-                        raise ValueError(f"Schema 外键检查失败：{fk_errors[:3]}")
-                finally:
-                    db.close()
-
-            else:
-                # Add direct-SQL guard coverage and retain the existing tests unchanged otherwise.
-                test_marker = "    def test_v22_correction_requires_preexisting_replacement_and_is_append_only(self):"
-                new_test = '''    def test_v22_lifecycle_link_requires_verified_matching_candidate(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            storage = MarketStorage(str(Path(tmp) / "market.db"))
-            base = {
-                "candidate_kind": "event",
-                "security_code": "000765",
-                "exchange": "SZ",
-                "event_type": "trading_suspension",
-                "event_date": "2026-11-20",
-                "date_status": "confirmed",
-                "source_name": "test",
-                "source_title": "test evidence",
-                "source_url": "https://example.org/evidence",
-                "retrieved_at": "2026-11-20T10:00:00+08:00",
-                "content_sha256": "e" * 64,
-                "evidence_excerpt": "test",
-                "payload_json": {},
-                "evidence_grade": "official",
+        mp=paths[Path("trendradar/market_data/neeq_termination_promotion.py")]
+        m=mp.read_text(encoding="utf-8")
+        m=sub1(m,'''            issuer = connection.execute(
+                "SELECT company_code FROM neeq_issuer_master WHERE company_code=?", (code,)
+            ).fetchone()
+            return {
+                "status": "already_promoted" if issuer else "inconsistent_existing_event",
+                "company_code": code, "event_id": event_id,
+                "formal_issuer_master_writes": 0, "formal_lifecycle_event_writes": 0,
             }
-            pending = dict(base, candidate_id="v22-link-pending")
-            verified = dict(base, candidate_id="v22-link-verified", content_sha256="f" * 64)
-            mismatch = dict(
-                base, candidate_id="v22-link-mismatch", security_code="000766",
-                content_sha256="a" * 64,
-            )
-            storage.save_lifecycle_evidence_candidates([pending, verified, mismatch])
-            for candidate_id in ("v22-link-verified", "v22-link-mismatch"):
-                storage.review_lifecycle_evidence_candidate(
-                    candidate_id, review_status="verified", reviewer="tester",
-                    reviewed_at="2026-11-20T10:01:00+08:00",
-                )
-            storage.save_security_lifecycle_events([{
-                "event_id": "v22-link-event",
-                "security_code": "000765",
-                "exchange": "SZ",
-                "event_type": "trading_suspension",
-                "event_date": "2026-11-20",
-                "date_status": "confirmed",
-                "evidence_grade": "official",
-            }])
-            with storage.connect() as connection:
-                for candidate_id in ("v22-link-pending", "v22-link-mismatch"):
-                    with self.assertRaises(sqlite3.IntegrityError):
-                        connection.execute("""
-                            INSERT INTO security_lifecycle_event_evidence (event_id, candidate_id)
-                            VALUES ('v22-link-event', ?)
-                        """, (candidate_id,))
-                connection.execute("""
-                    INSERT INTO security_lifecycle_event_evidence (event_id, candidate_id)
-                    VALUES ('v22-link-event', 'v22-link-verified')
-                """)
-                linked = connection.execute("""
-                    SELECT candidate_id FROM security_lifecycle_event_evidence
-                    WHERE event_id='v22-link-event'
-                """).fetchall()
-                self.assertEqual([row[0] for row in linked], ["v22-link-verified"])
+''','''            issuer = connection.execute(
+                "SELECT company_code FROM neeq_issuer_master WHERE company_code=?", (code,)
+            ).fetchone()
+            lifecycle_link = connection.execute(
+                """SELECT 1 FROM security_lifecycle_event_evidence
+                WHERE event_id=? AND candidate_id=? AND relation_type='supports_procedure'""",
+                (event_id, lifecycle_candidate_id),
+            ).fetchone()
+            identity_link = connection.execute(
+                """SELECT 1 FROM neeq_issuer_identity_event_evidence
+                WHERE event_id=? AND identity_candidate_id=? AND relation_type='supports_identity'""",
+                (event_id, identity_candidate_id),
+            ).fetchone()
+            complete = bool(issuer and lifecycle_link and identity_link)
+            return {
+                "status": "already_promoted" if complete else "inconsistent_existing_event",
+                "company_code": code, "event_id": event_id,
+                "formal_issuer_master_writes": 0, "formal_lifecycle_event_writes": 0,
+                "formal_lifecycle_evidence_links": 0, "formal_identity_evidence_links": 0,
+            }
+''',"existing event integrity")
+        m=sub1(m,'''            (event_id, code, effective_date, effective_date, lifecycle["source_title"],
+             lifecycle["source_url"], promotion_notes),
+        )
+''','''            (event_id, code, effective_date, effective_date, lifecycle["source_title"],
+             lifecycle["source_url"], promotion_notes),
+        )
+        connection.execute(
+            """INSERT INTO security_lifecycle_event_evidence
+            (event_id, candidate_id, relation_type)
+            VALUES (?, ?, 'supports_procedure')""",
+            (event_id, lifecycle_candidate_id),
+        )
+        connection.execute(
+            """INSERT INTO neeq_issuer_identity_event_evidence
+            (event_id, identity_candidate_id, relation_type)
+            VALUES (?, ?, 'supports_identity')""",
+            (event_id, identity_candidate_id),
+        )
+''',"formal evidence links")
+        m=sub1(m,'''        "formal_issuer_master_writes": 1, "formal_lifecycle_event_writes": 1,
+        "reviewer": reviewer.strip(), "legal_basis": legal_basis.strip(),
+''','''        "formal_issuer_master_writes": 1, "formal_lifecycle_event_writes": 1,
+        "formal_lifecycle_evidence_links": 1, "formal_identity_evidence_links": 1,
+        "reviewer": reviewer.strip(), "legal_basis": legal_basis.strip(),
+''',"result counts")
 
-'''
-                text = replace_once(text, test_marker, new_test + test_marker, "新增生命周期 INSERT 保护测试")
+        tp=paths[Path("tests/market_data/test_neeq_termination_promotion.py")]
+        t=tp.read_text(encoding="utf-8")
+        t=sub1(t,'''        self.assertEqual(result["formal_lifecycle_event_writes"], 1)
+        self.assertEqual(self.storage.get_neeq_issuer(self.code)["issuer_status"], "terminated")
+        with self.storage.connect() as connection:
+            row = connection.execute(
+                "SELECT event_type,event_date,date_status,evidence_grade FROM security_lifecycle_events WHERE event_id=?",
+                (result["event_id"],),
+            ).fetchone()
+        self.assertEqual(tuple(row), ("delisting_effective", "2026-11-04", "confirmed", "official"))
+''','''        self.assertEqual(result["formal_lifecycle_event_writes"], 1)
+        self.assertEqual(result["formal_lifecycle_evidence_links"], 1)
+        self.assertEqual(result["formal_identity_evidence_links"], 1)
+        self.assertEqual(self.storage.get_neeq_issuer(self.code)["issuer_status"], "terminated")
+        with self.storage.connect() as connection:
+            row = connection.execute(
+                "SELECT event_type,event_date,date_status,evidence_grade FROM security_lifecycle_events WHERE event_id=?",
+                (result["event_id"],),
+            ).fetchone()
+            lifecycle_link = connection.execute(
+                """SELECT candidate_id,relation_type FROM security_lifecycle_event_evidence
+                WHERE event_id=?""", (result["event_id"],)
+            ).fetchone()
+            identity_link = connection.execute(
+                """SELECT identity_candidate_id,relation_type FROM neeq_issuer_identity_event_evidence
+                WHERE event_id=?""", (result["event_id"],)
+            ).fetchone()
+        self.assertEqual(tuple(row), ("delisting_effective", "2026-11-04", "confirmed", "official"))
+        self.assertEqual(tuple(lifecycle_link), (self.lifecycle_id, "supports_procedure"))
+        self.assertEqual(tuple(identity_link), (self.identity_id, "supports_identity"))
+''',"formal link assertions")
+        t=sub1(t,'''        self.assertEqual(second["formal_lifecycle_event_writes"], 0)
 
-                # Add the identity self-correction rejection to the existing NEEQ guard test.
-                identity_marker = '''                connection.execute("""
-                    INSERT INTO neeq_issuer_identity_event_evidence (
-                        event_id, identity_candidate_id
-                    ) VALUES ('event-neeq', 'identity-1')
-                """)
-'''
-                identity_addition = identity_marker + '''                with self.assertRaises(sqlite3.IntegrityError):
-                    connection.execute("""
-                        INSERT INTO security_lifecycle_evidence_corrections (
-                            correction_id, event_id, evidence_type, relation_type,
-                            original_identity_candidate_id, replacement_identity_candidate_id,
-                            correction_reason, reviewer
-                        ) VALUES (
-                            'identity-self-correction', 'event-neeq', 'neeq_identity',
-                            'supports_identity', 'identity-1', 'identity-1',
-                            'self replacement must fail', 'tester'
-                        )
-                    """)
-'''
-                text = replace_once(text, identity_marker, identity_addition, "NEEQ 自我纠错测试插入点")
+''','''        self.assertEqual(second["formal_lifecycle_event_writes"], 0)
+        self.assertEqual(second["formal_lifecycle_evidence_links"], 0)
+        self.assertEqual(second["formal_identity_evidence_links"], 0)
+        with self.storage.connect() as connection:
+            lc = connection.execute(
+                "SELECT COUNT(*) FROM security_lifecycle_event_evidence WHERE event_id=?",
+                (first["event_id"],),
+            ).fetchone()[0]
+            ic = connection.execute(
+                "SELECT COUNT(*) FROM neeq_issuer_identity_event_evidence WHERE event_id=?",
+                (first["event_id"],),
+            ).fetchone()[0]
+        self.assertEqual(lc, 1)
+        self.assertEqual(ic, 1)
 
-                # Extend the existing lifecycle correction test to prove A -> B -> C remains valid,
-                # and explicitly reject A -> A.
-                old_candidates = """            replacement = dict(candidate)
-            replacement["candidate_id"] = "v22-correction-b"
-            replacement["content_sha256"] = "d" * 64
-            storage.save_lifecycle_evidence_candidates([candidate, replacement])
-            for item in (candidate, replacement):
-"""
-                new_candidates = """            replacement = dict(candidate)
-            replacement["candidate_id"] = "v22-correction-b"
-            replacement["content_sha256"] = "d" * 64
-            replacement_c = dict(candidate)
-            replacement_c["candidate_id"] = "v22-correction-c"
-            replacement_c["content_sha256"] = "b" * 64
-            storage.save_lifecycle_evidence_candidates([candidate, replacement, replacement_c])
-            for item in (candidate, replacement, replacement_c):
-"""
-                text = replace_once(text, old_candidates, new_candidates, "新增第三个纠错候选")
+    def test_association_failure_rolls_back_all_formal_writes(self):
+        with self.storage.connect() as connection:
+            connection.execute("""CREATE TEMP TRIGGER reject_identity_link
+                BEFORE INSERT ON neeq_issuer_identity_event_evidence
+                BEGIN SELECT RAISE(ABORT, 'injected identity-link failure'); END""")
+            with self.assertRaisesRegex(Exception, "injected identity-link failure"):
+                self.promote()
+            self.assertEqual(connection.execute(
+                "SELECT COUNT(*) FROM neeq_issuer_master WHERE company_code=?", (self.code,)
+            ).fetchone()[0], 0)
+            self.assertEqual(connection.execute(
+                "SELECT COUNT(*) FROM security_lifecycle_events WHERE security_code=? AND event_type='delisting_effective'",
+                (self.code,),
+            ).fetchone()[0], 0)
+            self.assertEqual(connection.execute(
+                "SELECT COUNT(*) FROM security_lifecycle_event_evidence"
+            ).fetchone()[0], 0)
+            self.assertEqual(connection.execute(
+                "SELECT COUNT(*) FROM neeq_issuer_identity_event_evidence"
+            ).fetchone()[0], 0)
 
-                correction_marker = '''                connection.execute("""
-                    INSERT INTO security_lifecycle_event_evidence (event_id, candidate_id)
-                    VALUES ('v22-correction-event', 'v22-correction-b')
-                """)
-'''
-                correction_addition = '''                with self.assertRaises(sqlite3.IntegrityError):
-                    connection.execute("""
-                        INSERT INTO security_lifecycle_evidence_corrections (
-                            correction_id, event_id, evidence_type, relation_type,
-                            original_lifecycle_candidate_id,
-                            replacement_lifecycle_candidate_id, correction_reason, reviewer
-                        ) VALUES (
-                            'self-correction', 'v22-correction-event', 'lifecycle',
-                            'supports_procedure', 'v22-correction-a', 'v22-correction-a',
-                            'self replacement must fail', 'tester'
-                        )
-                    """)
-''' + correction_marker
-                text = replace_once(text, correction_marker, correction_addition, "生命周期自我纠错测试插入点")
-
-                chain_marker = '''                with self.assertRaises(sqlite3.IntegrityError):
-                    connection.execute("""
-                        DELETE FROM security_lifecycle_evidence_corrections
-                        WHERE correction_id='correction-1'
-                    """)
-'''
-                chain_addition = '''                connection.execute("""
-                    INSERT INTO security_lifecycle_event_evidence (event_id, candidate_id)
-                    VALUES ('v22-correction-event', 'v22-correction-c')
-                """)
-                connection.execute("""
-                    INSERT INTO security_lifecycle_evidence_corrections (
-                        correction_id, event_id, evidence_type, relation_type,
-                        original_lifecycle_candidate_id,
-                        replacement_lifecycle_candidate_id, correction_reason, reviewer
-                    ) VALUES (
-                        'correction-2', 'v22-correction-event', 'lifecycle',
-                        'supports_procedure', 'v22-correction-b', 'v22-correction-c',
-                        'second correction in chain', 'tester'
-                    )
-                """)
-                with self.assertRaises(sqlite3.IntegrityError):
-                    connection.execute("""
-                        DELETE FROM security_lifecycle_evidence_corrections
-                        WHERE correction_id='correction-1'
-                    """)
-'''
-                text = replace_once(text, chain_marker, chain_addition, "A-B-C 纠错链测试插入点")
-
-                ast.parse(text, filename=str(ROOT / rel))
-
-            staged[ROOT / rel] = bom + text.encode("utf-8")
-
-    except Exception as exc:
-        print(f"预检查失败：{exc}")
-        print("未创建备份，未修改任何文件。")
-        return 3
-
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    backups: list[tuple[Path, Path]] = []
-    try:
-        for path in staged:
-            backup = path.with_name(f"{path.name}.v22_stage_a_guard_{timestamp}.bak")
-            if backup.exists():
-                raise FileExistsError(f"备份文件已存在，拒绝覆盖：{backup}")
-            shutil.copy2(path, backup)
-            backups.append((path, backup))
-
-        for path, data in staged.items():
-            path.write_bytes(data)
-
-        for path, expected in staged.items():
-            actual = path.read_bytes()
-            if actual != expected:
-                raise OSError(f"写入后字节校验失败：{path}")
-            if path.suffix == ".py":
-                _, source = read_utf8(path)
-                ast.parse(source, filename=str(path))
-
+''',"idempotency and rollback tests")
+        compile(m,str(mp),"exec"); compile(t,str(tp),"exec")
+        mp.write_text(m,encoding="utf-8",newline="\n")
+        tp.write_text(t,encoding="utf-8",newline="\n")
+        print("PATCH_APPLIED")
+        for p,b in backups.items(): print("BACKUP",b); print("SHA256",p,digest(p))
     except Exception:
-        for path, backup in backups:
-            shutil.copy2(backup, path)
-        print("写入或校验失败：已从本次生成的备份恢复本次修改前文件。")
+        for p,data in original.items(): p.write_bytes(data)
+        print("PATCH_FAILED: both target files restored from in-memory snapshots")
         raise
 
-    print("TrendRadar v22 阶段 A 数据库保护补丁已应用。")
-    print("修改文件：")
-    for path in staged:
-        print(f"  {path.relative_to(ROOT)}")
-    print("本次备份：")
-    for _, backup in backups:
-        print(f"  {backup.relative_to(ROOT)}")
-    print("预检查通过：SQL 可执行、外键检查通过、Python AST 解析通过。")
-    print("未修改白名单以外文件；未执行 Git 操作；未提交、推送或清理文件。")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+if __name__=="__main__": main()
