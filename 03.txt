@@ -164,12 +164,12 @@ END;
                 text = replace_once(text, test_marker, new_test + test_marker, "新增生命周期 INSERT 保护测试")
 
                 # Add the identity self-correction rejection to the existing NEEQ guard test.
-                identity_marker = """                connection.execute("""
+                identity_marker = '''                connection.execute("""
                     INSERT INTO neeq_issuer_identity_event_evidence (
                         event_id, identity_candidate_id
                     ) VALUES ('event-neeq', 'identity-1')
                 """)
-"""
+'''
                 identity_addition = identity_marker + """                with self.assertRaises(sqlite3.IntegrityError):
                     connection.execute("""
                         INSERT INTO security_lifecycle_evidence_corrections (
@@ -204,11 +204,11 @@ END;
 """
                 text = replace_once(text, old_candidates, new_candidates, "新增第三个纠错候选")
 
-                correction_marker = """                connection.execute("""
+                correction_marker = '''                connection.execute("""
                     INSERT INTO security_lifecycle_event_evidence (event_id, candidate_id)
                     VALUES ('v22-correction-event', 'v22-correction-b')
                 """)
-"""
+'''
                 correction_addition = """                with self.assertRaises(sqlite3.IntegrityError):
                     connection.execute("""
                         INSERT INTO security_lifecycle_evidence_corrections (
@@ -224,12 +224,12 @@ END;
 """ + correction_marker
                 text = replace_once(text, correction_marker, correction_addition, "生命周期自我纠错测试插入点")
 
-                chain_marker = """                with self.assertRaises(sqlite3.IntegrityError):
+                chain_marker = '''                with self.assertRaises(sqlite3.IntegrityError):
                     connection.execute("""
                         DELETE FROM security_lifecycle_evidence_corrections
                         WHERE correction_id='correction-1'
                     """)
-"""
+'''
                 chain_addition = """                connection.execute("""
                     INSERT INTO security_lifecycle_event_evidence (event_id, candidate_id)
                     VALUES ('v22-correction-event', 'v22-correction-c')
