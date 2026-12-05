@@ -133,11 +133,16 @@ def main():
 
     def test_association_failure_rolls_back_all_formal_writes(self):
         with self.storage.connect() as connection:
-            connection.execute("""CREATE TEMP TRIGGER reject_identity_link
+            connection.execute("""CREATE TRIGGER reject_identity_link
                 BEFORE INSERT ON neeq_issuer_identity_event_evidence
                 BEGIN SELECT RAISE(ABORT, 'injected identity-link failure'); END""")
+        try:
             with self.assertRaisesRegex(Exception, "injected identity-link failure"):
                 self.promote()
+        finally:
+            with self.storage.connect() as connection:
+                connection.execute("DROP TRIGGER IF EXISTS reject_identity_link")
+        with self.storage.connect() as connection:
             self.assertEqual(connection.execute(
                 "SELECT COUNT(*) FROM neeq_issuer_master WHERE company_code=?", (self.code,)
             ).fetchone()[0], 0)
