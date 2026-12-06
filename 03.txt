@@ -1,861 +1,165 @@
 
 pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
-$ echo "========== 1. EVENT CANDIDATES TABLE AND TRIGGERS =========="
-grep -n -A90 -B10 -E \
-  "event_candidates|event_candidate" \
-  trendradar/storage/market_schema.sql | head -240
+$ echo "========== 1. CROSS MARKET STORE TEST FILES =========="
+find tests -type f | grep -Ei 'relation|cross_market'
 
-echo "========== 2. MAPPING WRITE CALL SITES =========="
-grep -R -n -A8 -B8 -E \
-  "save_mapping_evidence\\(|replace_industry_keyword_evidence\\(" \
-  trendradar tests/market_data \
-  --include="*.py" | head -260
+echo "========== 2. CROSS MARKET STORE IMPLEMENTATION =========="
+sed -n '1,300p' trendradar/market_data/relation_store.py
 
-echo "========== 3. CROSS MARKET RELATION TESTS =========="
-grep -R -n -A12 -B8 -E \
-  "CrossMarketRelationStore|propose\\(|trusted_by_sector|verified" \
-  tests/market_data \
-  --include="*.py" | head -320
+echo "========== 3. CROSS MARKET STORE TESTS =========="
+grep -R -n -A20 -B10 -E \
+  "CrossMarketRelationStore|cross_market_map|trusted_by_sector|propose" \
+  tests --include="*.py" | head -400
 
-echo "========== 4. CROSS MARKET MAPPER CALL SITES =========="
-grep -R -n -A12 -B8 -E \
-  "discover_sector_evidence|resolve_trusted_relations" \
-  trendradar tests \
-  --include="*.py" | head -260
+echo "========== 4. SECTOR TABLE SCHEMA =========="
+grep -n -A65 -B8 -E \
+  "CREATE TABLE IF NOT EXISTS sector_master|CREATE TABLE IF NOT EXISTS sector_membership" \
+  trendradar/storage/market_schema.sql
 
-echo "========== 5. SECTOR PERSISTENCE METHODS =========="
-  trendradar/market_data/storage.pyy_sectors|sector_membership|sector_memberships" \
-========== 1. EVENT CANDIDATES TABLE AND TRIGGERS ==========
-130-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-131-);
-132--- Source IDs may be unavailable for RSS feeds; only non-empty source_event_id values are unique per source.
-133-CREATE UNIQUE INDEX IF NOT EXISTS idx_market_events_source_external_id
-134-    ON market_events(source, source_event_id) WHERE source_event_id <> '';
-135-CREATE INDEX IF NOT EXISTS idx_market_events_published ON market_events(published_at DESC);
-136-CREATE INDEX IF NOT EXISTS idx_market_events_source_published ON market_events(source, published_at DESC);
-137-CREATE INDEX IF NOT EXISTS idx_market_events_type_published ON market_events(event_type, published_at DESC);
-138-CREATE INDEX IF NOT EXISTS idx_market_events_hash ON market_events(content_hash);
-139-
-140:CREATE TABLE IF NOT EXISTS event_candidates (
-141-    candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
-142-    event_id TEXT NOT NULL,
-143-    target_code TEXT NOT NULL,
-144-    mapping_type TEXT NOT NULL,
-145-    confidence REAL NOT NULL CHECK (confidence >= 0 AND confidence <= 1),
-146-    evidence TEXT NOT NULL,
-147-    source TEXT NOT NULL DEFAULT '',
-148-    source_url TEXT NOT NULL DEFAULT '',
-149-    direction TEXT NOT NULL DEFAULT 'neutral'
-150-        CHECK (direction IN ('positive','negative','mixed','neutral','unknown')),
-151-    verified INTEGER NOT NULL DEFAULT 0 CHECK (verified IN (0, 1)),
-152-    evidence_hash TEXT NOT NULL DEFAULT '',
-153-    evidence_type TEXT NOT NULL DEFAULT 'legacy_unknown'
-154-        CHECK (evidence_type IN ('direct','official_name','upstream','downstream','legacy_unknown')),
-155-    related_sector_code TEXT NOT NULL DEFAULT '',
-156-    relation_evidence TEXT NOT NULL DEFAULT '',
-157-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-158-    UNIQUE(event_id, target_code, mapping_type),
-159-    FOREIGN KEY (event_id) REFERENCES market_events(event_id) ON DELETE CASCADE
-160-);
-161:CREATE INDEX IF NOT EXISTS idx_event_candidate_target_confidence
-162:    ON event_candidates(target_code, confidence DESC);
-163:CREATE INDEX IF NOT EXISTS idx_event_candidate_event_verified
-164:    ON event_candidates(event_id, verified, confidence DESC);
-165:CREATE INDEX IF NOT EXISTS idx_event_candidate_source ON event_candidates(source, source_url);
-166-
-167-CREATE TABLE IF NOT EXISTS market_snapshots (
-168-    snapshot_id INTEGER PRIMARY KEY AUTOINCREMENT,
-169-    code TEXT NOT NULL,
-170-    timestamp TEXT NOT NULL,
-171-    trading_date TEXT NOT NULL DEFAULT '',
-172-    price REAL CHECK (price IS NULL OR price >= 0),
-173-    change_pct REAL,
-174-    turnover REAL CHECK (turnover IS NULL OR turnover >= 0),
-175-    volume_ratio REAL CHECK (volume_ratio IS NULL OR volume_ratio >= 0),
-176-    source TEXT NOT NULL DEFAULT '',
-177-    delayed INTEGER NOT NULL DEFAULT 1 CHECK (delayed IN (0, 1)),
-178-    collected_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-179-    source_timestamp TEXT NOT NULL DEFAULT '',
-180-    timestamp_quality TEXT NOT NULL DEFAULT 'legacy_unknown'
-181-        CHECK (timestamp_quality IN ('provider','missing','invalid','legacy_unknown')),
-182-    UNIQUE(code, timestamp, source),
-183-    FOREIGN KEY (code) REFERENCES security_master(code) ON UPDATE CASCADE
-184-);
-185-CREATE INDEX IF NOT EXISTS idx_market_snapshot_time ON market_snapshots(timestamp DESC);
-186-CREATE INDEX IF NOT EXISTS idx_market_snapshot_code_time ON market_snapshots(code, timestamp DESC);
-187-CREATE INDEX IF NOT EXISTS idx_market_snapshot_trading_date ON market_snapshots(trading_date, code);
-188-
-189-CREATE TABLE IF NOT EXISTS radar_runs (
-190-    run_id INTEGER PRIMARY KEY AUTOINCREMENT,
-191-    run_at TEXT NOT NULL,
-192-    run_type TEXT NOT NULL DEFAULT 'snapshot'
-193-        CHECK (run_type IN ('snapshot','intraday','backfill','manual','scheduled')),
-194-    status TEXT NOT NULL DEFAULT 'started'
-195-        CHECK (status IN ('started','success','partial','failed')),
-196-    candidate_count INTEGER NOT NULL DEFAULT 0,
-197-    pushed_count INTEGER NOT NULL DEFAULT 0,
-198-    source_status TEXT NOT NULL DEFAULT '',
-199-    quote_source TEXT NOT NULL DEFAULT '',
-200-    quote_data_at TEXT NOT NULL DEFAULT '',
-201-    duration_ms INTEGER NOT NULL DEFAULT 0 CHECK (duration_ms >= 0),
-202-    notes TEXT NOT NULL DEFAULT ''
-203-);
-204-CREATE INDEX IF NOT EXISTS idx_radar_runs_time_status ON radar_runs(run_at DESC, status);
-205-
-206-CREATE TABLE IF NOT EXISTS radar_candidates (
-207-    run_id INTEGER NOT NULL,
-208-    code TEXT NOT NULL,
-209-    tier TEXT NOT NULL CHECK (tier IN ('A','B','C')),
-210-    score REAL NOT NULL DEFAULT 0,
-211-    causal_status TEXT NOT NULL DEFAULT 'unverified'
-212-        CHECK (causal_status IN ('verified','unverified','conflicting','unknown')),
-213-    reasons TEXT NOT NULL DEFAULT '',
-214-    evidence_json TEXT NOT NULL DEFAULT '[]',
-215-    quote_timestamp TEXT NOT NULL DEFAULT '',
-216-    pushed INTEGER NOT NULL DEFAULT 0 CHECK (pushed IN (0, 1)),
-217-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-218-    PRIMARY KEY(run_id, code),
-219-    FOREIGN KEY (run_id) REFERENCES radar_runs(run_id) ON DELETE CASCADE,
-220-    FOREIGN KEY (code) REFERENCES security_master(code) ON UPDATE CASCADE
-221-);
-222-CREATE INDEX IF NOT EXISTS idx_radar_candidates_code_time ON radar_candidates(code, run_id DESC);
-223-CREATE INDEX IF NOT EXISTS idx_radar_candidates_run_score ON radar_candidates(run_id, score DESC);
-224-
-225-CREATE TABLE IF NOT EXISTS ingestion_state (
-226-    source_id TEXT NOT NULL,
-227-    feed_key TEXT NOT NULL DEFAULT '',
-228-    cursor_value TEXT NOT NULL DEFAULT '',
-229-    last_success_at TEXT NOT NULL DEFAULT '',
-230-    last_attempt_at TEXT NOT NULL DEFAULT '',
-231-    last_error TEXT NOT NULL DEFAULT '',
-232-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-233-    PRIMARY KEY(source_id, feed_key)
-234-);
-235-CREATE INDEX IF NOT EXISTS idx_ingestion_state_success ON ingestion_state(last_success_at DESC);
-236-
-237-CREATE TABLE IF NOT EXISTS remote_sync_state (
-238-    object_key TEXT PRIMARY KEY,
-239-    remote_version TEXT NOT NULL DEFAULT '',
-240-    remote_etag TEXT NOT NULL DEFAULT '',
-241-    local_sha256 TEXT NOT NULL DEFAULT '',
-242-    last_download_at TEXT NOT NULL DEFAULT '',
-243-    last_upload_at TEXT NOT NULL DEFAULT '',
-244-    last_success_at TEXT NOT NULL DEFAULT '',
-245-    last_error TEXT NOT NULL DEFAULT '',
-246-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-247-);
-248-
-249--- Each validated source snapshot is recorded independently; failed refreshes never replace it.
-250-CREATE TABLE IF NOT EXISTS listing_status_snapshots (
-251-    snapshot_id INTEGER PRIMARY KEY AUTOINCREMENT,
-252-    source_id TEXT NOT NULL,
-253-    exchange TEXT NOT NULL CHECK (exchange IN ('SH','SZ')),
-254-    board_scope TEXT NOT NULL,
-255-    fetched_at TEXT NOT NULL,
-========== 2. MAPPING WRITE CALL SITES ==========
-trendradar/market_data/runner.py-81-            event.event_id: discover_industry_keyword_evidence(
-trendradar/market_data/runner.py-82-                f"{event.title} {event.summary}",
-trendradar/market_data/runner.py-83-                sectors,
-trendradar/market_data/runner.py-84-                source=event.source,
-trendradar/market_data/runner.py-85-                source_url=event.url,
-trendradar/market_data/runner.py-86-            )
-trendradar/market_data/runner.py-87-            for event in event_list
-trendradar/market_data/runner.py-88-        }
-trendradar/market_data/runner.py:89:        storage.replace_industry_keyword_evidence(industry_event_evidence)
-trendradar/market_data/runner.py-90-    securities = {item.code: item for item in storage.load_securities()}
-trendradar/market_data/runner.py-91-    result_store = RadarResultStore(db_path)
-trendradar/market_data/runner.py-92-    relation_store = CrossMarketRelationStore(db_path)
-trendradar/market_data/runner.py-93-    radar = MarketRadar(
-trendradar/market_data/runner.py-94-        quote_fetcher=quote_fetcher,
-trendradar/market_data/runner.py-95-        max_candidates=max_candidates,
-trendradar/market_data/runner.py-96-        push_limit=push_limit,
-trendradar/market_data/runner.py-97-        relation_store=relation_store,
---
-trendradar/market_data/storage.py-1799-                event_type=excluded.event_type,direction=excluded.direction,
-trendradar/market_data/storage.py-1800-
-trendradar/market_data/storage.py-1801-                summary=excluded.summary,updated_at=CURRENT_TIMESTAMP""", rows)
-trendradar/market_data/storage.py-1802-
-trendradar/market_data/storage.py-1803-        return len(rows)
-trendradar/market_data/storage.py-1804-
-trendradar/market_data/storage.py-1805-
-trendradar/market_data/storage.py-1806-
-trendradar/market_data/storage.py:1807:    def save_mapping_evidence(self, event_id: str, evidence: Iterable[MappingEvidence]) -> int:
-trendradar/market_data/storage.py-1808-
-trendradar/market_data/storage.py-1809-        allowed_evidence_types = {"direct", "official_name", "upstream", "downstream"}
-trendradar/market_data/storage.py-1810-
-trendradar/market_data/storage.py-1811-        items = list(evidence)
-trendradar/market_data/storage.py-1812-
-trendradar/market_data/storage.py-1813-        for item in items:
-trendradar/market_data/storage.py-1814-
-trendradar/market_data/storage.py-1815-            if item.evidence_type not in allowed_evidence_types:
---
-trendradar/market_data/storage.py-1858-
-trendradar/market_data/storage.py-1859-                updated_at=CURRENT_TIMESTAMP""", rows)
-trendradar/market_data/storage.py-1860-
-trendradar/market_data/storage.py-1861-        return len(rows)
-trendradar/market_data/storage.py-1862-
-trendradar/market_data/storage.py-1863-
-trendradar/market_data/storage.py-1864-
-trendradar/market_data/storage.py-1865-
-trendradar/market_data/storage.py:1866:    def replace_industry_keyword_evidence(
-trendradar/market_data/storage.py-1867-        self,
-trendradar/market_data/storage.py-1868-        evidence_by_event: Mapping[str, Iterable[MappingEvidence]],
-trendradar/market_data/storage.py-1869-    ) -> int:
-trendradar/market_data/storage.py-1870-        """Atomically replace direct industry-keyword evidence for a batch."""
-trendradar/market_data/storage.py-1871-        prepared: dict[str, list[MappingEvidence]] = {}
-trendradar/market_data/storage.py-1872-
-trendradar/market_data/storage.py-1873-        for event_id, evidence in evidence_by_event.items():
-trendradar/market_data/storage.py-1874-            normalized_event_id = str(event_id).strip()
---
-tests/market_data/test_event_review_input_builder.py-51-        )
-tests/market_data/test_event_review_input_builder.py-52-
-tests/market_data/test_event_review_input_builder.py-53-        self.assertEqual(result.evidence[0].evidence_kind, "context")
-tests/market_data/test_event_review_input_builder.py-54-        self.assertFalse(result.event_payload["source_assessment"]["is_primary_source"])
-tests/market_data/test_event_review_input_builder.py-55-        self.assertEqual(result.event_payload["source_assessment"]["assessment_status"], "unassessed")
-tests/market_data/test_event_review_input_builder.py-56-
-tests/market_data/test_event_review_input_builder.py-57-    def test_mapping_rows_are_context_not_primary_fact_evidence(self):
-tests/market_data/test_event_review_input_builder.py-58-        self._save_event()
-tests/market_data/test_event_review_input_builder.py:59:        self.storage.save_mapping_evidence(
-tests/market_data/test_event_review_input_builder.py-60-            "event-input-1",
-tests/market_data/test_event_review_input_builder.py-61-            [
-tests/market_data/test_event_review_input_builder.py-62-                MappingEvidence(
-tests/market_data/test_event_review_input_builder.py-63-                    target_code="600000", mapping_type="keyword",
-tests/market_data/test_event_review_input_builder.py-64-                    confidence=0.91, evidence="关键词命中：银行",
-tests/market_data/test_event_review_input_builder.py-65-                    source="sector_mapper", source_url="",
-tests/market_data/test_event_review_input_builder.py-66-                    direction="neutral", verified=True,
-tests/market_data/test_event_review_input_builder.py-67-                    evidence_type="direct",
---
-tests/market_data/test_market_storage.py-1149-                confidence=0.60, evidence="由计算机设备需求向上游传导",
-tests/market_data/test_market_storage.py-1150-
-tests/market_data/test_market_storage.py-1151-                evidence_type="upstream", related_sector_code="SW2:801101",
-tests/market_data/test_market_storage.py-1152-
-tests/market_data/test_market_storage.py-1153-                relation_evidence="服务器整机需求增加带动GPU芯片需求",
-tests/market_data/test_market_storage.py-1154-
-tests/market_data/test_market_storage.py-1155-            )
-tests/market_data/test_market_storage.py-1156-
-tests/market_data/test_market_storage.py:1157:            self.assertEqual(storage.save_mapping_evidence("mapping-event", [direct, upstream]), 2)
-tests/market_data/test_market_storage.py-1158-
-tests/market_data/test_market_storage.py-1159-            with storage.connect() as connection:
-tests/market_data/test_market_storage.py-1160-
-tests/market_data/test_market_storage.py-1161-                rows = connection.execute(
-tests/market_data/test_market_storage.py-1162-
-tests/market_data/test_market_storage.py-1163-                    """SELECT target_code,evidence_type,related_sector_code,relation_evidence
-tests/market_data/test_market_storage.py-1164-
-tests/market_data/test_market_storage.py-1165-                    FROM event_candidates ORDER BY target_code"""
---
-tests/market_data/test_market_storage.py-1189-                confidence=0.6, evidence="缺少传导来源",
-tests/market_data/test_market_storage.py-1190-
-tests/market_data/test_market_storage.py-1191-                evidence_type="upstream",
-tests/market_data/test_market_storage.py-1192-
-tests/market_data/test_market_storage.py-1193-            )
-tests/market_data/test_market_storage.py-1194-
-tests/market_data/test_market_storage.py-1195-            with self.assertRaisesRegex(ValueError, "必须提供"):
-tests/market_data/test_market_storage.py-1196-
-tests/market_data/test_market_storage.py:1197:                storage.save_mapping_evidence("mapping-event", [invalid])
-tests/market_data/test_market_storage.py-1198-
-tests/market_data/test_market_storage.py-1199-
-tests/market_data/test_market_storage.py-1200-
-tests/market_data/test_market_storage.py-1201-
-tests/market_data/test_market_storage.py-1202-    def test_replace_industry_keyword_evidence_preserves_other_evidence(self):
-tests/market_data/test_market_storage.py-1203-        from trendradar.market_data.models import MappingEvidence
-tests/market_data/test_market_storage.py-1204-
-tests/market_data/test_market_storage.py-1205-        with tempfile.TemporaryDirectory() as tmp:
-tests/market_data/test_market_storage.py-1206-            storage = MarketStorage(str(Path(tmp) / "market.db"))
-tests/market_data/test_market_storage.py-1207-            storage.save_events([
-tests/market_data/test_market_storage.py-1208-                MarketEvent("replace-e1", "test", "事件一", "2026-01-01"),
-tests/market_data/test_market_storage.py-1209-                MarketEvent("replace-e2", "test", "事件二", "2026-01-01"),
-tests/market_data/test_market_storage.py-1210-            ])
-tests/market_data/test_market_storage.py-1211-
-tests/market_data/test_market_storage.py:1212:            storage.save_mapping_evidence("replace-e1", [
-tests/market_data/test_market_storage.py-1213-                MappingEvidence(
-tests/market_data/test_market_storage.py-1214-                    "SW2:OLD", "industry_keyword", 0.7, "旧关键词",
-tests/market_data/test_market_storage.py-1215-                    evidence_type="direct",
-tests/market_data/test_market_storage.py-1216-                ),
-tests/market_data/test_market_storage.py-1217-                MappingEvidence(
-tests/market_data/test_market_storage.py-1218-                    "SW2:OLD2", "industry_keyword", 0.56, "旧官方名称",
-tests/market_data/test_market_storage.py-1219-                    evidence_type="official_name",
-tests/market_data/test_market_storage.py-1220-                ),
---
-tests/market_data/test_market_storage.py-1224-                    related_sector_code="SW2:DOWN",
-tests/market_data/test_market_storage.py-1225-                    relation_evidence="测试传导依据",
-tests/market_data/test_market_storage.py-1226-                ),
-tests/market_data/test_market_storage.py-1227-                MappingEvidence(
-tests/market_data/test_market_storage.py-1228-                    "600000", "cross_market", 0.8, "其他映射",
-tests/market_data/test_market_storage.py-1229-                    evidence_type="direct",
-tests/market_data/test_market_storage.py-1230-                ),
-tests/market_data/test_market_storage.py-1231-            ])
-tests/market_data/test_market_storage.py:1232:            storage.save_mapping_evidence("replace-e2", [
-tests/market_data/test_market_storage.py-1233-                MappingEvidence(
-tests/market_data/test_market_storage.py-1234-                    "SW2:OLD", "industry_keyword", 0.7, "旧关键词",
-tests/market_data/test_market_storage.py-1235-                    evidence_type="direct",
-tests/market_data/test_market_storage.py-1236-                ),
-tests/market_data/test_market_storage.py-1237-            ])
-tests/market_data/test_market_storage.py-1238-
-tests/market_data/test_market_storage.py:1239:            result = storage.replace_industry_keyword_evidence({
-tests/market_data/test_market_storage.py-1240-                "replace-e1": [
-tests/market_data/test_market_storage.py-1241-                    MappingEvidence(
-tests/market_data/test_market_storage.py-1242-                        "SW2:NEW", "industry_keyword", 0.8, "新关键词",
-tests/market_data/test_market_storage.py-1243-                        evidence_type="direct",
-tests/market_data/test_market_storage.py-1244-                    ),
-tests/market_data/test_market_storage.py-1245-                ],
-tests/market_data/test_market_storage.py-1246-                "replace-e2": [],
-tests/market_data/test_market_storage.py-1247-            })
---
-tests/market_data/test_market_storage.py-1270-        with tempfile.TemporaryDirectory() as tmp:
-tests/market_data/test_market_storage.py-1271-            storage = MarketStorage(str(Path(tmp) / "market.db"))
-tests/market_data/test_market_storage.py-1272-            storage.save_events([
-tests/market_data/test_market_storage.py-1273-                MarketEvent("rollback-e1", "test", "事件一", "2026-01-01"),
-tests/market_data/test_market_storage.py-1274-                MarketEvent("rollback-e2", "test", "事件二", "2026-01-01"),
-tests/market_data/test_market_storage.py-1275-            ])
-tests/market_data/test_market_storage.py-1276-
-tests/market_data/test_market_storage.py-1277-            for event_id in ("rollback-e1", "rollback-e2"):
-tests/market_data/test_market_storage.py:1278:                storage.save_mapping_evidence(event_id, [
-tests/market_data/test_market_storage.py-1279-                    MappingEvidence(
-tests/market_data/test_market_storage.py-1280-                        "SW2:OLD", "industry_keyword", 0.7, "旧证据",
-tests/market_data/test_market_storage.py-1281-                        evidence_type="direct",
-tests/market_data/test_market_storage.py-1282-                    ),
-tests/market_data/test_market_storage.py-1283-                ])
-tests/market_data/test_market_storage.py-1284-
-tests/market_data/test_market_storage.py-1285-            with storage.connect() as connection:
-tests/market_data/test_market_storage.py-1286-                connection.execute("""
---
-tests/market_data/test_market_storage.py-1290-                    BEGIN
-tests/market_data/test_market_storage.py-1291-                        SELECT RAISE(ABORT, 'injected mapping failure');
-tests/market_data/test_market_storage.py-1292-                    END
-tests/market_data/test_market_storage.py-1293-                """)
-tests/market_data/test_market_storage.py-1294-
-tests/market_data/test_market_storage.py-1295-            with self.assertRaisesRegex(
-tests/market_data/test_market_storage.py-1296-                sqlite3.IntegrityError, "injected mapping failure"
-tests/market_data/test_market_storage.py-1297-            ):
-tests/market_data/test_market_storage.py:1298:                storage.replace_industry_keyword_evidence({
-tests/market_data/test_market_storage.py-1299-                    "rollback-e1": [
-tests/market_data/test_market_storage.py-1300-                        MappingEvidence(
-tests/market_data/test_market_storage.py-1301-                            "SW2:NEW", "industry_keyword", 0.8, "新证据",
-tests/market_data/test_market_storage.py-1302-                            evidence_type="direct",
-tests/market_data/test_market_storage.py-1303-                        ),
-tests/market_data/test_market_storage.py-1304-                    ],
-tests/market_data/test_market_storage.py-1305-                    "rollback-e2": [
-tests/market_data/test_market_storage.py-1306-                        MappingEvidence(
---
-tests/market_data/test_market_storage.py-1349-                target_code="SW2:801081",
-tests/market_data/test_market_storage.py-1350-                mapping_type="industry_keyword",
-tests/market_data/test_market_storage.py-1351-                confidence=0.6,
-tests/market_data/test_market_storage.py-1352-                evidence="已有上游传导",
-tests/market_data/test_market_storage.py-1353-                evidence_type="upstream",
-tests/market_data/test_market_storage.py-1354-                related_sector_code="SW2:801101",
-tests/market_data/test_market_storage.py-1355-                relation_evidence="服务器需求带动芯片需求",
-tests/market_data/test_market_storage.py-1356-            )
-tests/market_data/test_market_storage.py:1357:            storage.save_mapping_evidence(
-tests/market_data/test_market_storage.py-1358-                "replace-event", [old_direct, upstream]
-tests/market_data/test_market_storage.py-1359-            )
-tests/market_data/test_market_storage.py-1360-
-tests/market_data/test_market_storage.py-1361-            new_direct = MappingEvidence(
-tests/market_data/test_market_storage.py-1362-                target_code="SW2:801081",
-tests/market_data/test_market_storage.py-1363-                mapping_type="industry_keyword",
-tests/market_data/test_market_storage.py-1364-                confidence=0.8,
-tests/market_data/test_market_storage.py-1365-                evidence="本轮直接关键词",
-tests/market_data/test_market_storage.py-1366-                evidence_type="direct",
-tests/market_data/test_market_storage.py-1367-            )
-tests/market_data/test_market_storage.py:1368:            storage.replace_industry_keyword_evidence({
-tests/market_data/test_market_storage.py-1369-                "replace-event": [new_direct]
-tests/market_data/test_market_storage.py-1370-            })
-tests/market_data/test_market_storage.py-1371-
-tests/market_data/test_market_storage.py-1372-            rows = storage.load_event_mapping_evidence(
-tests/market_data/test_market_storage.py-1373-                event_id="replace-event"
-tests/market_data/test_market_storage.py-1374-            )
-tests/market_data/test_market_storage.py-1375-            by_target = {row["target_code"]: row for row in rows}
-tests/market_data/test_market_storage.py-1376-
---
-tests/market_data/test_market_storage.py-1401-                target_code="SW2:801081",
-tests/market_data/test_market_storage.py-1402-                mapping_type="industry_keyword",
-tests/market_data/test_market_storage.py-1403-                confidence=0.6,
-tests/market_data/test_market_storage.py-1404-                evidence="已有上游传导",
-tests/market_data/test_market_storage.py-1405-                evidence_type="upstream",
-tests/market_data/test_market_storage.py-1406-                related_sector_code="SW2:801101",
-tests/market_data/test_market_storage.py-1407-                relation_evidence="服务器需求带动芯片需求",
-tests/market_data/test_market_storage.py-1408-            )
-tests/market_data/test_market_storage.py:1409:            storage.save_mapping_evidence(
-tests/market_data/test_market_storage.py-1410-                "empty-replace-event", [direct, upstream]
-tests/market_data/test_market_storage.py-1411-            )
-tests/market_data/test_market_storage.py-1412-
-tests/market_data/test_market_storage.py:1413:            storage.replace_industry_keyword_evidence({
-tests/market_data/test_market_storage.py-1414-                "empty-replace-event": []
-tests/market_data/test_market_storage.py-1415-            })
-tests/market_data/test_market_storage.py-1416-
-tests/market_data/test_market_storage.py-1417-            rows = storage.load_event_mapping_evidence(
-tests/market_data/test_market_storage.py-1418-                event_id="empty-replace-event"
-tests/market_data/test_market_storage.py-1419-            )
-tests/market_data/test_market_storage.py-1420-            self.assertEqual(len(rows), 1)
-tests/market_data/test_market_storage.py-1421-            self.assertEqual(rows[0]["evidence_type"], "upstream")
---
-tests/market_data/test_market_storage_read_interfaces.py-33-        )
-tests/market_data/test_market_storage_read_interfaces.py-34-        self.assertEqual([row.event_id for row in rows], ["event-us"])
-tests/market_data/test_market_storage_read_interfaces.py-35-        self.assertEqual(rows[0].title, "美联储消息")
-tests/market_data/test_market_storage_read_interfaces.py-36-
-tests/market_data/test_market_storage_read_interfaces.py-37-    def test_load_event_mapping_evidence_preserves_types_and_review_status(self):
-tests/market_data/test_market_storage_read_interfaces.py-38-        self.storage.save_events([
-tests/market_data/test_market_storage_read_interfaces.py-39-            MarketEvent("event-map", "rss", "半导体需求", "2026-11-18T09:00:00+08:00")
-tests/market_data/test_market_storage_read_interfaces.py-40-        ])
-tests/market_data/test_market_storage_read_interfaces.py:41:        self.storage.save_mapping_evidence("event-map", [
-tests/market_data/test_market_storage_read_interfaces.py-42-            MappingEvidence(
-tests/market_data/test_market_storage_read_interfaces.py-43-                "SW2:801081", "industry_keyword", .72, "专项关键词命中",
-tests/market_data/test_market_storage_read_interfaces.py-44-                evidence_type="direct", verified=False,
-tests/market_data/test_market_storage_read_interfaces.py-45-            ),
-tests/market_data/test_market_storage_read_interfaces.py-46-            MappingEvidence(
-tests/market_data/test_market_storage_read_interfaces.py-47-                "SW2:801101", "official_name", .56, "官方行业名称命中",
-tests/market_data/test_market_storage_read_interfaces.py-48-                evidence_type="official_name", verified=True,
-tests/market_data/test_market_storage_read_interfaces.py-49-            ),
---
-tests/market_data/test_market_storage_read_interfaces.py-63-
-tests/market_data/test_market_storage_read_interfaces.py-64-    def test_load_event_mapping_evidence_filters_multiple_event_ids(self):
-tests/market_data/test_market_storage_read_interfaces.py-65-        self.storage.save_events([
-tests/market_data/test_market_storage_read_interfaces.py-66-            MarketEvent("event-a", "rss", "事件A", "2026-11-18T09:00:00+08:00"),
-tests/market_data/test_market_storage_read_interfaces.py-67-            MarketEvent("event-b", "rss", "事件B", "2026-11-18T10:00:00+08:00"),
-tests/market_data/test_market_storage_read_interfaces.py-68-            MarketEvent("event-c", "rss", "事件C", "2026-11-18T11:00:00+08:00"),
-tests/market_data/test_market_storage_read_interfaces.py-69-        ])
-========== 3. CROSS MARKET RELATION TESTS ==========
-tests/market_data/test_cross_market_mapper.py-21-            region="US",
-tests/market_data/test_cross_market_mapper.py-22-            url="https://www.sec.gov/",
-tests/market_data/test_cross_market_mapper.py-23-            summary="",
-tests/market_data/test_cross_market_mapper.py-24-        )
-tests/market_data/test_cross_market_mapper.py-25-
-tests/market_data/test_cross_market_mapper.py-26-    def test_semiconductor_event_produces_sector_evidence(self):
-tests/market_data/test_cross_market_mapper.py-27-        evidence = discover_sector_evidence(self.event("NVIDIA reports GPU demand"))
-tests/market_data/test_cross_market_mapper.py-28-        self.assertTrue(any(item.target_code == "sector:半导体" for item in evidence))
-tests/market_data/test_cross_market_mapper.py:29:        self.assertTrue(all(item.verified is False for item in evidence))
-tests/market_data/test_cross_market_mapper.py-30-
-tests/market_data/test_cross_market_mapper.py-31-    def test_event_direction_is_preserved_as_evidence_not_trade_advice(self):
-tests/market_data/test_cross_market_mapper.py-32-        evidence = discover_sector_evidence(self.event("NVIDIA reports GPU demand", "negative"))
-tests/market_data/test_cross_market_mapper.py-33-        self.assertTrue(evidence)
-tests/market_data/test_cross_market_mapper.py-34-        self.assertTrue(all(item.direction == "negative" for item in evidence))
-tests/market_data/test_cross_market_mapper.py-35-
-tests/market_data/test_cross_market_mapper.py-36-    def test_unmatched_event_returns_empty(self):
-tests/market_data/test_cross_market_mapper.py-37-        self.assertEqual(discover_sector_evidence(self.event("Company announces routine filing")), [])
-tests/market_data/test_cross_market_mapper.py-38-
-tests/market_data/test_cross_market_mapper.py-39-    def test_only_sector_evidence_is_resolved(self):
-tests/market_data/test_cross_market_mapper.py-40-        non_sector = MappingEvidence(
-tests/market_data/test_cross_market_mapper.py-41-            target_code="000001", mapping_type="direct_business", confidence=0.9,
-tests/market_data/test_cross_market_mapper.py:42:            evidence="manual", verified=True,
-tests/market_data/test_cross_market_mapper.py-43-        )
-tests/market_data/test_cross_market_mapper.py-44-        self.assertEqual(resolve_trusted_relations([non_sector], {}), [])
-tests/market_data/test_cross_market_mapper.py-45-
-tests/market_data/test_cross_market_mapper.py-46-    def test_resolved_confidence_is_capped_by_weaker_evidence(self):
-tests/market_data/test_cross_market_mapper.py-47-        sector = MappingEvidence(
-tests/market_data/test_cross_market_mapper.py-48-            target_code="sector:半导体", mapping_type="industry_sentiment", confidence=0.68,
-tests/market_data/test_cross_market_mapper.py-49-            evidence="event text hit", source="SEC EDGAR", source_url="https://www.sec.gov/",
-tests/market_data/test_cross_market_mapper.py:50:            direction="positive", verified=False,
-tests/market_data/test_cross_market_mapper.py-51-        )
-tests/market_data/test_cross_market_mapper.py-52-        relation = MappingEvidence(
-tests/market_data/test_cross_market_mapper.py-53-            target_code="688012", mapping_type="supply_chain", confidence=0.91,
-tests/market_data/test_cross_market_mapper.py-54-            evidence="reviewed supply relation", source="company filing",
-tests/market_data/test_cross_market_mapper.py:55:            source_url="https://example.com/evidence", direction="neutral", verified=True,
-tests/market_data/test_cross_market_mapper.py-56-        )
-tests/market_data/test_cross_market_mapper.py-57-        result = resolve_trusted_relations([sector], {"半导体": [relation]})
-tests/market_data/test_cross_market_mapper.py-58-        self.assertEqual(len(result), 1)
-tests/market_data/test_cross_market_mapper.py-59-        self.assertEqual(result[0].confidence, 0.68)
-tests/market_data/test_cross_market_mapper.py-60-        self.assertEqual(result[0].direction, "positive")
-tests/market_data/test_cross_market_mapper.py:61:        self.assertTrue(result[0].verified)
-tests/market_data/test_cross_market_mapper.py-62-
-tests/market_data/test_cross_market_mapper.py-63-    def test_missing_trusted_relation_does_not_create_stock_candidate(self):
-tests/market_data/test_cross_market_mapper.py-64-        sector = MappingEvidence(
-tests/market_data/test_cross_market_mapper.py-65-            target_code="sector:创新药", mapping_type="industry_sentiment", confidence=0.6,
-tests/market_data/test_cross_market_mapper.py:66:            evidence="keyword hit", verified=False,
-tests/market_data/test_cross_market_mapper.py-67-        )
-tests/market_data/test_cross_market_mapper.py-68-        self.assertEqual(resolve_trusted_relations([sector], {}), [])
-tests/market_data/test_cross_market_mapper.py-69-
-tests/market_data/test_cross_market_mapper.py-70-
-tests/market_data/test_cross_market_mapper.py-71-if __name__ == "__main__":
-tests/market_data/test_cross_market_mapper.py-72-    unittest.main()
---
-tests/market_data/test_event_reviewer_agent.py-56-
-tests/market_data/test_event_reviewer_agent.py-57-def evidence():
-tests/market_data/test_event_reviewer_agent.py-58-    return (
-tests/market_data/test_event_reviewer_agent.py-59-        ReviewEvidence(
-tests/market_data/test_event_reviewer_agent.py-60-            evidence_id="ev-1",
-tests/market_data/test_event_reviewer_agent.py-61-            event_id="event-1",
-tests/market_data/test_event_reviewer_agent.py-62-            source="Official source",
-tests/market_data/test_event_reviewer_agent.py-63-            source_url="https://example.com",
-tests/market_data/test_event_reviewer_agent.py:64:            excerpt="A verified event occurred.",
-tests/market_data/test_event_reviewer_agent.py-65-            evidence_kind="primary",
-tests/market_data/test_event_reviewer_agent.py-66-            supports_dimensions=("severity", "scope"),
-tests/market_data/test_event_reviewer_agent.py-67-        ),
-tests/market_data/test_event_reviewer_agent.py-68-    )
-tests/market_data/test_event_reviewer_agent.py-69-
-tests/market_data/test_event_reviewer_agent.py-70-
-tests/market_data/test_event_reviewer_agent.py-71-class EventReviewerAgentTests(unittest.TestCase):
-tests/market_data/test_event_reviewer_agent.py-72-    def test_valid_output_becomes_typed_complete_assessment(self):
-tests/market_data/test_event_reviewer_agent.py-73-        provider = FakeProvider(valid_payload())
-tests/market_data/test_event_reviewer_agent.py-74-        result = run_reviewer(
-tests/market_data/test_event_reviewer_agent.py-75-            provider=provider, model="test/model", role="fact_checker",
-tests/market_data/test_event_reviewer_agent.py-76-            event_id="event-1", event_payload={"title": "Test event"},
---
-tests/market_data/test_event_review_input_builder.py-58-        self._save_event()
-tests/market_data/test_event_review_input_builder.py-59-        self.storage.save_mapping_evidence(
-tests/market_data/test_event_review_input_builder.py-60-            "event-input-1",
-tests/market_data/test_event_review_input_builder.py-61-            [
-tests/market_data/test_event_review_input_builder.py-62-                MappingEvidence(
-tests/market_data/test_event_review_input_builder.py-63-                    target_code="600000", mapping_type="keyword",
-tests/market_data/test_event_review_input_builder.py-64-                    confidence=0.91, evidence="关键词命中：银行",
-tests/market_data/test_event_review_input_builder.py-65-                    source="sector_mapper", source_url="",
-tests/market_data/test_event_review_input_builder.py:66:                    direction="neutral", verified=True,
-tests/market_data/test_event_review_input_builder.py-67-                    evidence_type="direct",
-tests/market_data/test_event_review_input_builder.py-68-                )
-tests/market_data/test_event_review_input_builder.py-69-            ],
-tests/market_data/test_event_review_input_builder.py-70-        )
-tests/market_data/test_event_review_input_builder.py-71-        result = build_event_review_input(
-tests/market_data/test_event_review_input_builder.py-72-            storage=self.storage, event_id="event-input-1"
-tests/market_data/test_event_review_input_builder.py-73-        )
-tests/market_data/test_event_review_input_builder.py-74-
-tests/market_data/test_event_review_input_builder.py-75-        self.assertEqual(len(result.evidence), 2)
-tests/market_data/test_event_review_input_builder.py-76-        mapping = result.evidence[1]
-tests/market_data/test_event_review_input_builder.py-77-        self.assertEqual(mapping.evidence_kind, "context")
-tests/market_data/test_event_review_input_builder.py-78-        self.assertEqual(mapping.supports_dimensions, ())
---
-tests/market_data/test_event_review_models.py-41-        self.assertEqual(evidence.supports_dimensions, ("severity", "scope"))
-tests/market_data/test_event_review_models.py-42-
-tests/market_data/test_event_review_models.py-43-    def test_evidence_rejects_unknown_kind_or_dimension(self):
-tests/market_data/test_event_review_models.py-44-        base = dict(
-tests/market_data/test_event_review_models.py-45-            evidence_id="ev-1", event_id="event-1", source="source",
-tests/market_data/test_event_review_models.py-46-            source_url="", excerpt="excerpt",
-tests/market_data/test_event_review_models.py-47-        )
-tests/market_data/test_event_review_models.py-48-        with self.assertRaises(ValueError):
-tests/market_data/test_event_review_models.py:49:            ReviewEvidence(**base, evidence_kind="unverified")
-tests/market_data/test_event_review_models.py-50-        with self.assertRaises(ValueError):
-tests/market_data/test_event_review_models.py-51-            ReviewEvidence(**base, evidence_kind="primary",
-tests/market_data/test_event_review_models.py-52-                           supports_dimensions=("market_direction",))
-tests/market_data/test_event_review_models.py-53-
-tests/market_data/test_event_review_models.py-54-    def test_reviewer_assessment_records_independent_scores_and_model_trace(self):
-tests/market_data/test_event_review_models.py-55-        assessment = ReviewerAssessment(
-tests/market_data/test_event_review_models.py-56-            event_id="event-1",
-tests/market_data/test_event_review_models.py-57-            reviewer_role="industry_chain_analyst",
-tests/market_data/test_event_review_models.py-58-            recommendation="support",
-tests/market_data/test_event_review_models.py-59-            completion_status="complete",
-tests/market_data/test_event_review_models.py-60-            dimension_scores=(("severity", 0.75), ("scope", 0.5)),
-tests/market_data/test_event_review_models.py-61-            dimension_rationales=(
---
-tests/market_data/test_lifecycle_candidate_integration.py-74-        self.assertEqual(saved[0]["source_title"], "生命周期公告集成测试")
-tests/market_data/test_lifecycle_candidate_integration.py-75-        self.assertEqual(saved[0]["source_url"], rows[0]["source_url"])
-tests/market_data/test_lifecycle_candidate_integration.py-76-        self.assertEqual(saved[0]["content_sha256"], rows[0]["content_sha256"])
-tests/market_data/test_lifecycle_candidate_integration.py-77-        self.assertEqual(saved[0]["date_status"], "unknown")
-tests/market_data/test_lifecycle_candidate_integration.py-78-        self.assertEqual(saved[0]["evidence_grade"], "official")
-tests/market_data/test_lifecycle_candidate_integration.py-79-
-tests/market_data/test_lifecycle_candidate_integration.py-80-        self.storage.review_lifecycle_evidence_candidate(
-tests/market_data/test_lifecycle_candidate_integration.py-81-            candidate_id,
-tests/market_data/test_lifecycle_candidate_integration.py:82:            review_status="verified",
-tests/market_data/test_lifecycle_candidate_integration.py-83-            reviewer="integration-test",
-tests/market_data/test_lifecycle_candidate_integration.py-84-            reviewed_at="2026-11-12T10:05:00+08:00",
-tests/market_data/test_lifecycle_candidate_integration.py-85-            review_notes="仅验证候选审核流程",
-tests/market_data/test_lifecycle_candidate_integration.py-86-        )
-tests/market_data/test_lifecycle_candidate_integration.py-87-        # 同一内容重复采集是幂等更新，不应清除已有审核记录。
-tests/market_data/test_lifecycle_candidate_integration.py-88-        save_lifecycle_evidence_candidates(self.storage, self.build_rows(original_text))
-tests/market_data/test_lifecycle_candidate_integration.py-89-        saved = self.storage.list_lifecycle_evidence_candidates(
-tests/market_data/test_lifecycle_candidate_integration.py-90-            candidate_kind="event", security_code="000765"
-tests/market_data/test_lifecycle_candidate_integration.py-91-        )[0]
-tests/market_data/test_lifecycle_candidate_integration.py:92:        self.assertEqual(saved["review_status"], "verified")
-tests/market_data/test_lifecycle_candidate_integration.py-93-        self.assertEqual(saved["reviewer"], "integration-test")
-tests/market_data/test_lifecycle_candidate_integration.py-94-
-tests/market_data/test_lifecycle_candidate_integration.py-95-        # 同一官方公告内容发生修订时，候选身份保持稳定，审核状态必须退回 pending。
-tests/market_data/test_lifecycle_candidate_integration.py-96-        revised_text = "证券代码000765，股票暂停上市。公告补充了相关说明。"
-tests/market_data/test_lifecycle_candidate_integration.py-97-        revised_rows = self.build_rows(revised_text)
-tests/market_data/test_lifecycle_candidate_integration.py-98-        self.assertEqual(revised_rows[0]["candidate_id"], candidate_id)
-tests/market_data/test_lifecycle_candidate_integration.py-99-        self.assertNotEqual(revised_rows[0]["content_sha256"], rows[0]["content_sha256"])
-tests/market_data/test_lifecycle_candidate_integration.py-100-        save_lifecycle_evidence_candidates(self.storage, revised_rows)
-tests/market_data/test_lifecycle_candidate_integration.py-101-        revised = self.storage.list_lifecycle_evidence_candidates(
-tests/market_data/test_lifecycle_candidate_integration.py-102-            candidate_kind="event", security_code="000765"
-tests/market_data/test_lifecycle_candidate_integration.py-103-        )[0]
-tests/market_data/test_lifecycle_candidate_integration.py-104-        self.assertEqual(revised["review_status"], "pending")
-tests/market_data/test_lifecycle_candidate_integration.py-105-        self.assertEqual(revised["reviewer"], "")
-tests/market_data/test_lifecycle_candidate_integration.py-106-        self.assertEqual(revised["reviewed_at"], "")
-tests/market_data/test_lifecycle_candidate_integration.py-107-        self.assertEqual(revised["review_notes"], "")
-tests/market_data/test_lifecycle_candidate_integration.py-108-        self.assertEqual(revised["content_sha256"], revised_rows[0]["content_sha256"])
-tests/market_data/test_lifecycle_candidate_integration.py-109-        self.assert_formal_lifecycle_tables_empty()
-tests/market_data/test_lifecycle_candidate_integration.py-110-
-tests/market_data/test_lifecycle_candidate_integration.py:111:    def test_verified_candidates_never_auto_promote_any_candidate_kind(self):
-tests/market_data/test_lifecycle_candidate_integration.py-112-        text = "证券代码000765与001267涉及破产重整及现金要约收购，000765股票暂停上市。"
-tests/market_data/test_lifecycle_candidate_integration.py-113-        rows = build_lifecycle_evidence_candidates(
-tests/market_data/test_lifecycle_candidate_integration.py-114-            self.make_document(text),
-tests/market_data/test_lifecycle_candidate_integration.py-115-            parse_lifecycle_announcement(text),
-tests/market_data/test_lifecycle_candidate_integration.py-116-            source_title="重整与要约公告",
-tests/market_data/test_lifecycle_candidate_integration.py-117-            retrieved_at="2026-11-12T10:00:00+08:00",
-tests/market_data/test_lifecycle_candidate_integration.py-118-            relationship_hints=[{
-tests/market_data/test_lifecycle_candidate_integration.py-119-                "security_code": "000765",
-tests/market_data/test_lifecycle_candidate_integration.py-120-                "related_security_code": "001267",
-tests/market_data/test_lifecycle_candidate_integration.py-121-                "relationship_type": "restructuring_successor",
-tests/market_data/test_lifecycle_candidate_integration.py-122-                "evidence_excerpt": "集成测试显式提供的关系方向线索",
-tests/market_data/test_lifecycle_candidate_integration.py-123-            }],
-tests/market_data/test_lifecycle_candidate_integration.py-124-        )
-tests/market_data/test_lifecycle_candidate_integration.py-125-        kinds = {row["candidate_kind"] for row in rows}
-tests/market_data/test_lifecycle_candidate_integration.py-126-        self.assertEqual(kinds, {"event", "corporate_action", "relationship"})
-tests/market_data/test_lifecycle_candidate_integration.py-127-        save_lifecycle_evidence_candidates(self.storage, rows)
-tests/market_data/test_lifecycle_candidate_integration.py-128-        for row in rows:
-tests/market_data/test_lifecycle_candidate_integration.py-129-            self.storage.review_lifecycle_evidence_candidate(
-tests/market_data/test_lifecycle_candidate_integration.py-130-                row["candidate_id"],
-tests/market_data/test_lifecycle_candidate_integration.py:131:                review_status="verified",
-tests/market_data/test_lifecycle_candidate_integration.py-132-                reviewer="integration-test",
-tests/market_data/test_lifecycle_candidate_integration.py-133-                reviewed_at="2026-11-12T10:05:00+08:00",
-tests/market_data/test_lifecycle_candidate_integration.py-134-            )
-tests/market_data/test_lifecycle_candidate_integration.py-135-        self.assertEqual(
-tests/market_data/test_lifecycle_candidate_integration.py:136:            len(self.storage.list_lifecycle_evidence_candidates(review_status="verified")),
-tests/market_data/test_lifecycle_candidate_integration.py-137-            len(rows),
-tests/market_data/test_lifecycle_candidate_integration.py-138-        )
-tests/market_data/test_lifecycle_candidate_integration.py-139-        self.assert_formal_lifecycle_tables_empty()
-tests/market_data/test_lifecycle_candidate_integration.py-140-
-tests/market_data/test_lifecycle_candidate_integration.py-141-
-tests/market_data/test_lifecycle_candidate_integration.py-142-if __name__ == "__main__":
-tests/market_data/test_lifecycle_candidate_integration.py-143-    unittest.main()
---
-tests/market_data/test_lifecycle_evidence_fetcher.py-94-        fetcher = LifecycleEvidenceFetcher(opener=opener)
-tests/market_data/test_lifecycle_evidence_fetcher.py-95-        result = fetcher.fetch("sse", "https://www.sse.com.cn/test.pdf")
-tests/market_data/test_lifecycle_evidence_fetcher.py-96-        self.assertEqual(result.body, body)
-tests/market_data/test_lifecycle_evidence_fetcher.py-97-        self.assertEqual(result.content_sha256, hashlib.sha256(body).hexdigest())
-tests/market_data/test_lifecycle_evidence_fetcher.py-98-        self.assertEqual(result.status_code, 200)
-tests/market_data/test_lifecycle_evidence_fetcher.py-99-        self.assertEqual(opener.timeout, 20.0)
-tests/market_data/test_lifecycle_evidence_fetcher.py-100-        self.assertEqual(opener.request.get_header("User-agent"), "TrendRadar-LifecycleEvidence/1.0")
-tests/market_data/test_lifecycle_evidence_fetcher.py-101-
-tests/market_data/test_lifecycle_evidence_fetcher.py:102:    def test_neeq_fetch_uses_verified_browser_style_attachment_headers(self):
-tests/market_data/test_lifecycle_evidence_fetcher.py-103-        body = b"%PDF-1.7 official NEEQ notice"
-tests/market_data/test_lifecycle_evidence_fetcher.py-104-        opener = FakeOpener(FakeResponse(
-tests/market_data/test_lifecycle_evidence_fetcher.py-105-            body,
-tests/market_data/test_lifecycle_evidence_fetcher.py-106-            url="https://www.neeq.com.cn/static/test.pdf",
-tests/market_data/test_lifecycle_evidence_fetcher.py-107-        ))
-tests/market_data/test_lifecycle_evidence_fetcher.py-108-        fetcher = LifecycleEvidenceFetcher(opener=opener)
-tests/market_data/test_lifecycle_evidence_fetcher.py-109-        result = fetcher.fetch("neeq", "https://www.neeq.com.cn/static/test.pdf")
-tests/market_data/test_lifecycle_evidence_fetcher.py-110-        self.assertEqual(result.body, body)
-tests/market_data/test_lifecycle_evidence_fetcher.py-111-        self.assertIn("Chrome/131.0.0.0", opener.request.get_header("User-agent"))
-tests/market_data/test_lifecycle_evidence_fetcher.py-112-        self.assertEqual(
-tests/market_data/test_lifecycle_evidence_fetcher.py-113-            opener.request.get_header("Referer"),
-tests/market_data/test_lifecycle_evidence_fetcher.py-114-            "https://www.neeq.com.cn/disclosure/announcement.html",
-tests/market_data/test_lifecycle_evidence_fetcher.py-115-        )
-tests/market_data/test_lifecycle_evidence_fetcher.py-116-        self.assertEqual(opener.request.get_header("Origin"), "https://www.neeq.com.cn")
-tests/market_data/test_lifecycle_evidence_fetcher.py-117-        self.assertEqual(
-tests/market_data/test_lifecycle_evidence_fetcher.py-118-            opener.request.get_header("Accept"),
-tests/market_data/test_lifecycle_evidence_fetcher.py-119-            "application/pdf,application/octet-stream;q=0.9,*/*;q=0.8",
-tests/market_data/test_lifecycle_evidence_fetcher.py-120-        )
-tests/market_data/test_lifecycle_evidence_fetcher.py-121-
-tests/market_data/test_lifecycle_evidence_fetcher.py:122:    def test_neeq_termination_result_attachment_uses_verified_navigation_headers(self):
-tests/market_data/test_lifecycle_evidence_fetcher.py-123-        body = b"%PDF-1.7 official NEEQ termination result"
-tests/market_data/test_lifecycle_evidence_fetcher.py-124-        opener = FakeOpener(FakeResponse(
-tests/market_data/test_lifecycle_evidence_fetcher.py-125-            body,
-tests/market_data/test_lifecycle_evidence_fetcher.py-126-            url="https://www.neeq.com.cn/uploads/1/file/public/202609/sample.pdf",
-tests/market_data/test_lifecycle_evidence_fetcher.py-127-        ))
-tests/market_data/test_lifecycle_evidence_fetcher.py-128-        fetcher = LifecycleEvidenceFetcher(opener=opener)
-tests/market_data/test_lifecycle_evidence_fetcher.py-129-        fetcher.fetch(
-tests/market_data/test_lifecycle_evidence_fetcher.py-130-            "neeq",
-tests/market_data/test_lifecycle_evidence_fetcher.py-131-            "https://www.neeq.com.cn/uploads/1/file/public/202609/sample.pdf",
-tests/market_data/test_lifecycle_evidence_fetcher.py-132-        )
-tests/market_data/test_lifecycle_evidence_fetcher.py-133-        self.assertIn("Chrome/130.0.0.0", opener.request.get_header("User-agent"))
-tests/market_data/test_lifecycle_evidence_fetcher.py-134-        self.assertEqual(
---
-tests/market_data/test_lifecycle_source_inspector.py-197-        self.assertEqual(
-tests/market_data/test_lifecycle_source_inspector.py-198-            contracts["announcement_category_tree"]["response_paths"],
-tests/market_data/test_lifecycle_source_inspector.py-199-            ["[0].list"],
-tests/market_data/test_lifecycle_source_inspector.py-200-        )
-tests/market_data/test_lifecycle_source_inspector.py-201-        self.assertIn(
-tests/market_data/test_lifecycle_source_inspector.py-202-            "datebaseNumber",
-tests/market_data/test_lifecycle_source_inspector.py-203-            contracts["announcement_category_tree"]["record_fields"],
-tests/market_data/test_lifecycle_source_inspector.py-204-        )
-tests/market_data/test_lifecycle_source_inspector.py:205:        self.assertFalse(contracts["industry_tree"]["runtime_verified"])
-tests/market_data/test_lifecycle_source_inspector.py-206-        self.assertEqual(
-tests/market_data/test_lifecycle_source_inspector.py-207-            contracts["industry_tree"]["request_method"],
-tests/market_data/test_lifecycle_source_inspector.py-208-            "not_explicit_in_inspected_context",
-tests/market_data/test_lifecycle_source_inspector.py-209-        )
-tests/market_data/test_lifecycle_source_inspector.py-210-
-tests/market_data/test_lifecycle_source_inspector.py-211-    def test_rejects_external_script_asset_before_fetch(self):
-tests/market_data/test_lifecycle_source_inspector.py-212-        class NeverFetcher:
-tests/market_data/test_lifecycle_source_inspector.py-213-            def fetch(self, *args):
-tests/market_data/test_lifecycle_source_inspector.py-214-                raise AssertionError("must not fetch")
-tests/market_data/test_lifecycle_source_inspector.py-215-
-tests/market_data/test_lifecycle_source_inspector.py-216-        with self.assertRaises(ValueError):
-tests/market_data/test_lifecycle_source_inspector.py-217-            inspect_script_asset(
---
-tests/market_data/test_lifecycle_trading_status_adapter.py-26-    def tearDown(self):
-tests/market_data/test_lifecycle_trading_status_adapter.py-27-        self.temp_dir.cleanup()
-tests/market_data/test_lifecycle_trading_status_adapter.py-28-
-tests/market_data/test_lifecycle_trading_status_adapter.py-29-    def _candidate(
-tests/market_data/test_lifecycle_trading_status_adapter.py-30-        self,
-tests/market_data/test_lifecycle_trading_status_adapter.py-31-        *,
-tests/market_data/test_lifecycle_trading_status_adapter.py-32-        candidate_id="adapter-candidate-001",
-tests/market_data/test_lifecycle_trading_status_adapter.py-33-        interval=None,
-tests/market_data/test_lifecycle_trading_status_adapter.py:34:        review_status="verified",
-tests/market_data/test_lifecycle_trading_status_adapter.py-35-        event_type="suspension",
-tests/market_data/test_lifecycle_trading_status_adapter.py-36-        date_type="suspension_date",
-tests/market_data/test_lifecycle_trading_status_adapter.py-37-        security_code=None,
-tests/market_data/test_lifecycle_trading_status_adapter.py-38-        source_name="上海证券交易所",
-tests/market_data/test_lifecycle_trading_status_adapter.py-39-        source_url="https://www.sse.com.cn/example.pdf",
-tests/market_data/test_lifecycle_trading_status_adapter.py-40-        source_published_at="2026-11-30T08:30:00+08:00",
-tests/market_data/test_lifecycle_trading_status_adapter.py-41-        retrieved_at="2026-11-30T08:35:00+08:00",
-tests/market_data/test_lifecycle_trading_status_adapter.py-42-    ):
-tests/market_data/test_lifecycle_trading_status_adapter.py-43-        code = security_code or self.SECURITY_CODE
-tests/market_data/test_lifecycle_trading_status_adapter.py-44-        payload = {
-tests/market_data/test_lifecycle_trading_status_adapter.py-45-            "parsed_evidence": {
-tests/market_data/test_lifecycle_trading_status_adapter.py-46-                "security_codes": [code],
---
-tests/market_data/test_lifecycle_trading_status_adapter.py-102-            "evidence_grade": "official",
-tests/market_data/test_lifecycle_trading_status_adapter.py-103-            "source_title": "停复牌公告",
-tests/market_data/test_lifecycle_trading_status_adapter.py-104-            "source_url": "https://www.sse.com.cn/example.pdf",
-tests/market_data/test_lifecycle_trading_status_adapter.py-105-            "evidence_candidate_id": candidate_id,
-tests/market_data/test_lifecycle_trading_status_adapter.py-106-        }
-tests/market_data/test_lifecycle_trading_status_adapter.py-107-        event.update(overrides)
-tests/market_data/test_lifecycle_trading_status_adapter.py-108-        return self.storage.save_security_lifecycle_events([event])
-tests/market_data/test_lifecycle_trading_status_adapter.py-109-
-tests/market_data/test_lifecycle_trading_status_adapter.py:110:    def test_verified_linked_interval_produces_suspension_evidence(self):
-tests/market_data/test_lifecycle_trading_status_adapter.py-111-        candidate_id = self._candidate(interval=self._interval())
-tests/market_data/test_lifecycle_trading_status_adapter.py-112-        self._link_event(candidate_id)
-tests/market_data/test_lifecycle_trading_status_adapter.py-113-
-tests/market_data/test_lifecycle_trading_status_adapter.py-114-        evidences = self.adapter.build_evidences(
-tests/market_data/test_lifecycle_trading_status_adapter.py-115-            security_code=self.SECURITY_CODE,
-tests/market_data/test_lifecycle_trading_status_adapter.py-116-            evaluated_at=self.EVALUATED_AT,
-tests/market_data/test_lifecycle_trading_status_adapter.py-117-        )
-tests/market_data/test_lifecycle_trading_status_adapter.py-118-
-tests/market_data/test_lifecycle_trading_status_adapter.py-119-        self.assertEqual(len(evidences), 1)
-tests/market_data/test_lifecycle_trading_status_adapter.py-120-        evidence = evidences[0]
-tests/market_data/test_lifecycle_trading_status_adapter.py-121-        self.assertEqual(evidence.security_code, self.SECURITY_CODE)
-tests/market_data/test_lifecycle_trading_status_adapter.py-122-        self.assertEqual(evidence.source, "sse")
---
-tests/market_data/test_lifecycle_trading_status_adapter.py-220-
-tests/market_data/test_lifecycle_trading_status_adapter.py-221-    def test_storage_candidate_lookup_returns_exact_row(self):
-tests/market_data/test_lifecycle_trading_status_adapter.py-222-        candidate_id = self._candidate(interval=self._interval())
-tests/market_data/test_lifecycle_trading_status_adapter.py-223-
-tests/market_data/test_lifecycle_trading_status_adapter.py-224-        row = self.storage.get_lifecycle_evidence_candidate(candidate_id)
-tests/market_data/test_lifecycle_trading_status_adapter.py-225-
-tests/market_data/test_lifecycle_trading_status_adapter.py-226-        self.assertIsNotNone(row)
-tests/market_data/test_lifecycle_trading_status_adapter.py-227-        self.assertEqual(row["candidate_id"], candidate_id)
-tests/market_data/test_lifecycle_trading_status_adapter.py:228:        self.assertEqual(row["review_status"], "verified")
-tests/market_data/test_lifecycle_trading_status_adapter.py-229-
-tests/market_data/test_lifecycle_trading_status_adapter.py-230-    def test_storage_candidate_lookup_returns_none_when_missing(self):
-tests/market_data/test_lifecycle_trading_status_adapter.py-231-        row = self.storage.get_lifecycle_evidence_candidate(
-tests/market_data/test_lifecycle_trading_status_adapter.py-232-            "candidate-does-not-exist"
-tests/market_data/test_lifecycle_trading_status_adapter.py-233-        )
-tests/market_data/test_lifecycle_trading_status_adapter.py-234-        self.assertIsNone(row)
-tests/market_data/test_lifecycle_trading_status_adapter.py-235-
-tests/market_data/test_lifecycle_trading_status_adapter.py-236-
-tests/market_data/test_lifecycle_trading_status_adapter.py-237-
-tests/market_data/test_lifecycle_trading_status_adapter.py:238:    def test_verified_linked_resumption_produces_resumption_evidence(self):
-tests/market_data/test_lifecycle_trading_status_adapter.py-239-        candidate_id = self._candidate(
-tests/market_data/test_lifecycle_trading_status_adapter.py-240-            candidate_id="adapter-resumption-001",
-tests/market_data/test_lifecycle_trading_status_adapter.py-241-            interval=self._interval(),
-========== 4. CROSS MARKET MAPPER CALL SITES ==========
-trendradar/market_data/cross_market_mapper.py-18-    (("cloud", "data center", "数据中心", "光模块", "服务器"), "数据中心", "supply_chain", 0.65),
-trendradar/market_data/cross_market_mapper.py-19-    (("ev", "electric vehicle", "电动车", "动力电池"), "新能源汽车", "supply_chain", 0.62),
-trendradar/market_data/cross_market_mapper.py-20-    (("biotech", "clinical trial", "创新药", "生物科技"), "创新药", "industry_sentiment", 0.60),
-trendradar/market_data/cross_market_mapper.py-21-    (("oil", "crude", "原油", "油价"), "油气", "macro_transmission", 0.58),
-trendradar/market_data/cross_market_mapper.py-22-    (("gold", "黄金", "copper", "铜"), "有色金属", "macro_transmission", 0.58),
-trendradar/market_data/cross_market_mapper.py-23-)
-trendradar/market_data/cross_market_mapper.py-24-
-trendradar/market_data/cross_market_mapper.py-25-
-trendradar/market_data/cross_market_mapper.py:26:def discover_sector_evidence(event: MarketEvent) -> list[MappingEvidence]:
-trendradar/market_data/cross_market_mapper.py-27-    """Return low-to-medium confidence sector evidence from event title/summary."""
-trendradar/market_data/cross_market_mapper.py-28-    text = f"{event.title} {event.summary}".casefold()
-trendradar/market_data/cross_market_mapper.py-29-    results: list[MappingEvidence] = []
-trendradar/market_data/cross_market_mapper.py-30-    for terms, sector, mapping_type, confidence in _RULES:
-trendradar/market_data/cross_market_mapper.py-31-        matched = next((term for term in terms if term.casefold() in text), None)
-trendradar/market_data/cross_market_mapper.py-32-        if matched:
-trendradar/market_data/cross_market_mapper.py-33-            results.append(MappingEvidence(
-trendradar/market_data/cross_market_mapper.py-34-                target_code=f"sector:{sector}",
-trendradar/market_data/cross_market_mapper.py-35-                mapping_type=mapping_type,
-trendradar/market_data/cross_market_mapper.py-36-                confidence=confidence,
-trendradar/market_data/cross_market_mapper.py-37-                evidence=f"事件文本命中关联词：{matched}",
-trendradar/market_data/cross_market_mapper.py-38-                source=event.source,
-trendradar/market_data/cross_market_mapper.py-39-                source_url=event.url,
-trendradar/market_data/cross_market_mapper.py-40-                direction=event.direction,
-trendradar/market_data/cross_market_mapper.py-41-                verified=False,
-trendradar/market_data/cross_market_mapper.py-42-            ))
-trendradar/market_data/cross_market_mapper.py-43-    return results
-trendradar/market_data/cross_market_mapper.py-44-
-trendradar/market_data/cross_market_mapper.py-45-
-trendradar/market_data/cross_market_mapper.py:46:def resolve_trusted_relations(
-trendradar/market_data/cross_market_mapper.py-47-    sector_evidence: Iterable[MappingEvidence],
-trendradar/market_data/cross_market_mapper.py-48-    trusted_relations: Mapping[str, Sequence[MappingEvidence]],
-trendradar/market_data/cross_market_mapper.py-49-) -> list[MappingEvidence]:
-trendradar/market_data/cross_market_mapper.py-50-    """Resolve sector evidence to securities using caller-provided trusted links."""
-trendradar/market_data/cross_market_mapper.py-51-    resolved: list[MappingEvidence] = []
-trendradar/market_data/cross_market_mapper.py-52-    for evidence in sector_evidence:
-trendradar/market_data/cross_market_mapper.py-53-        if not evidence.target_code.startswith("sector:"):
-trendradar/market_data/cross_market_mapper.py-54-            continue
-trendradar/market_data/cross_market_mapper.py-55-        sector = evidence.target_code.removeprefix("sector:")
-trendradar/market_data/cross_market_mapper.py-56-        for relation in trusted_relations.get(sector, ()):
-trendradar/market_data/cross_market_mapper.py-57-            resolved.append(MappingEvidence(
-trendradar/market_data/cross_market_mapper.py-58-                target_code=relation.target_code,
---
-trendradar/market_data/market_radar.py-4-from datetime import datetime
-trendradar/market_data/market_radar.py-5-from math import isfinite
-trendradar/market_data/market_radar.py-6-from zoneinfo import ZoneInfo
-trendradar/market_data/market_radar.py-7-from time import perf_counter
-trendradar/market_data/market_radar.py-8-from typing import Callable, Mapping, Sequence
-trendradar/market_data/market_radar.py-9-import logging
-trendradar/market_data/market_radar.py-10-
-trendradar/market_data/market_radar.py-11-logger = logging.getLogger(__name__)
-trendradar/market_data/market_radar.py:12:from trendradar.market_data.cross_market_mapper import discover_sector_evidence, resolve_trusted_relations
-trendradar/market_data/market_radar.py-13-from trendradar.market_data.models import Candidate, MarketEvent, Security, MappingEvidence
-trendradar/market_data/market_radar.py-14-from trendradar.market_data.opportunity_ranker import rank_candidates, score_candidate
-trendradar/market_data/market_radar.py-15-from trendradar.market_data.quote_fetcher import QuoteFetcher
-trendradar/market_data/market_radar.py-16-from trendradar.market_data.relation_store import CrossMarketRelationStore
-trendradar/market_data/market_radar.py-17-from trendradar.market_data.result_store import RadarResultStore
-trendradar/market_data/market_radar.py-18-from trendradar.market_data.sector_mapper import expand_by_sectors
-trendradar/market_data/market_radar.py-19-from trendradar.market_data.security_master import validate_security_master
-trendradar/market_data/market_radar.py-20-
-trendradar/market_data/market_radar.py-21-
-trendradar/market_data/market_radar.py-22-_SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")
-trendradar/market_data/market_radar.py-23-
-trendradar/market_data/market_radar.py-24-
---
-trendradar/market_data/market_radar.py-48-              ) -> tuple[list[Candidate], str, str, str]:
-trendradar/market_data/market_radar.py-49-        direct_event_evidence = direct_event_evidence or {}
-trendradar/market_data/market_radar.py-50-        industry_event_evidence = industry_event_evidence or {}
-trendradar/market_data/market_radar.py-51-        relation_map = trusted_relations
-trendradar/market_data/market_radar.py-52-        if relation_map is None:
-trendradar/market_data/market_radar.py-53-            relation_map = {}
-trendradar/market_data/market_radar.py-54-            if self.relation_store is not None:
-trendradar/market_data/market_radar.py-55-                sector_codes = {item.target_code for event in events
-trendradar/market_data/market_radar.py:56:                    for item in discover_sector_evidence(event) if item.target_code.startswith("sector:")}
-trendradar/market_data/market_radar.py-57-                persisted = self.relation_store.trusted_relations_by_sector(sorted(sector_codes))
-trendradar/market_data/market_radar.py-58-                relation_map = {code.removeprefix("sector:"): evidence for code, evidence in persisted.items()}
-trendradar/market_data/market_radar.py-59-
-trendradar/market_data/market_radar.py-60-        eligible_security_map = {
-trendradar/market_data/market_radar.py-61-            security.code: security
-trendradar/market_data/market_radar.py-62-            for security in validate_security_master(securities.values())
-trendradar/market_data/market_radar.py-63-        }
-trendradar/market_data/market_radar.py-64-
-trendradar/market_data/market_radar.py-65-        all_evidence: dict[str, list[MappingEvidence]] = {}
-trendradar/market_data/market_radar.py-66-        target_sectors: set[str] = set()
-trendradar/market_data/market_radar.py-67-        direct_codes: set[str] = set()
-trendradar/market_data/market_radar.py-68-        for event in events:
-trendradar/market_data/market_radar.py-69-            event_evidence = list(direct_event_evidence.get(event.event_id, ()))
-trendradar/market_data/market_radar.py:70:            event_evidence.extend(discover_sector_evidence(event))
-trendradar/market_data/market_radar.py-71-
-trendradar/market_data/market_radar.py-72-            # SW2行业证据只作为行业扩展目标，不作为股票代码。
-trendradar/market_data/market_radar.py-73-            for item in industry_event_evidence.get(event.event_id, ()):
-trendradar/market_data/market_radar.py-74-                if item.target_code.startswith("SW2:"):
-trendradar/market_data/market_radar.py-75-                    target_sectors.add(item.target_code)
-trendradar/market_data/market_radar.py-76-
-trendradar/market_data/market_radar.py-77-            for item in event_evidence:
-trendradar/market_data/market_radar.py-78-                if item.target_code.startswith("sector:"):
-trendradar/market_data/market_radar.py-79-                    target_sectors.add(item.target_code.removeprefix("sector:"))
-trendradar/market_data/market_radar.py-80-                else:
-trendradar/market_data/market_radar.py-81-                    direct_codes.add(item.target_code)
-trendradar/market_data/market_radar.py-82-                    all_evidence.setdefault(item.target_code, []).append(item)
-trendradar/market_data/market_radar.py:83:            for item in resolve_trusted_relations(event_evidence, relation_map):
-trendradar/market_data/market_radar.py-84-                direct_codes.add(item.target_code)
-trendradar/market_data/market_radar.py-85-                all_evidence.setdefault(item.target_code, []).append(item)
-trendradar/market_data/market_radar.py-86-
-trendradar/market_data/market_radar.py-87-        # Direct event mappings must obey the same A-share universe rules
-trendradar/market_data/market_radar.py-88-        # as provider and sector-expanded securities.
-trendradar/market_data/market_radar.py-89-        direct_codes.intersection_update(eligible_security_map)
-trendradar/market_data/market_radar.py-90-        all_evidence = {
-trendradar/market_data/market_radar.py-91-            code: evidence
-trendradar/market_data/market_radar.py-92-            for code, evidence in all_evidence.items()
-trendradar/market_data/market_radar.py-93-            if code in eligible_security_map
-trendradar/market_data/market_radar.py-94-        }
-trendradar/market_data/market_radar.py-95-
---
+echo "========== 5. SECTOR WRITE IMPLEMENTATION =========="
+grep -R -n -A35 -B10 -E \
+  "sector_membership|sector_master|save_sector|replace_sector" \
+  trendradar/market_data --include="*.py" | head -400
+========== 1. CROSS MARKET STORE TEST FILES ==========
+tests/market_data/test_cross_market_mapper.py
+tests/market_data/test_market_storage.py.pre_lifecycle_relationship_db_guard_20261128_223857.bak
+tests/market_data/test_relation_store.py
+tests/market_data/__pycache__/test_cross_market_mapper.cpython-313.pyc
+tests/market_data/__pycache__/test_relation_store.cpython-313.pyc
+========== 2. CROSS MARKET STORE IMPLEMENTATION ==========
+# 本文件实现跨市场可信关系库的SQLite持久化、审核状态流转及审计记录，属于逐文件开发清单第八项。
+"""Persistence and review workflow for cross-market mapping relations."""
+
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Iterator
+
+from trendradar.market_data.models import MappingEvidence
+
+
+_ALLOWED_STATUS = {"pending", "verified", "rejected", "stale"}
+_ALLOWED_TYPES = {"direct_business", "supply_chain", "industry_sentiment", "macro_transmission", "competitor", "customer_supplier", "other"}
+_ALLOWED_DIRECTIONS = {"positive", "negative", "mixed", "neutral", "unknown"}
+
+
+class CrossMarketRelationStore:
+    """Store proposals and expose reviewed relations by explicit sector code."""
+
+    def __init__(self, db_path: str = "output/market/market.db"):
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        with self.connect() as conn:
+            conn.execute("""CREATE TABLE IF NOT EXISTS cross_market_map (
+                relation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                us_entity TEXT NOT NULL, us_ticker TEXT NOT NULL DEFAULT '',
+                cn_security_code TEXT NOT NULL, sector_code TEXT NOT NULL DEFAULT '',
+                mapping_type TEXT NOT NULL, direction TEXT NOT NULL DEFAULT 'neutral',
+                confidence REAL NOT NULL CHECK(confidence >= 0 AND confidence <= 1),
+                evidence TEXT NOT NULL, source TEXT NOT NULL DEFAULT '', source_url TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','verified','rejected','stale')),
+                reviewer TEXT NOT NULL DEFAULT '', verified_at TEXT NOT NULL DEFAULT '',
+                valid_from TEXT NOT NULL DEFAULT '', valid_to TEXT NOT NULL DEFAULT '',
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(us_entity,us_ticker,cn_security_code,mapping_type,source_url)
+            )""")
+            # Upgrade databases created by the previous relation-store draft.
+            columns = {row["name"] for row in conn.execute("PRAGMA table_info(cross_market_map)")}
+            if "sector_code" not in columns:
+                conn.execute("ALTER TABLE cross_market_map ADD COLUMN sector_code TEXT NOT NULL DEFAULT ''")
+            conn.execute("""CREATE TABLE IF NOT EXISTS cross_market_map_audit (
+                audit_id INTEGER PRIMARY KEY AUTOINCREMENT, relation_id INTEGER NOT NULL,
+                old_status TEXT NOT NULL, new_status TEXT NOT NULL, reviewer TEXT NOT NULL,
+                note TEXT NOT NULL DEFAULT '', reviewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )""")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_relation_lookup ON cross_market_map(us_entity,status,confidence DESC)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_relation_cn ON cross_market_map(cn_security_code,status)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_relation_sector_status ON cross_market_map(sector_code,status,confidence DESC)")
+
+    @contextmanager
+    def connect(self) -> Iterator[sqlite3.Connection]:
+        conn = sqlite3.connect(str(self.db_path), timeout=20)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA busy_timeout=20000")
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def propose(self, *, us_entity: str, us_ticker: str, cn_security_code: str,
+                sector_code: str, mapping_type: str, direction: str, confidence: float,
+                evidence: str, source: str = "", source_url: str = "") -> int:
+        """Insert/update a mapping proposal; any changed proposal needs review."""
+        if not us_entity.strip() or not cn_security_code.strip() or not sector_code.strip() or not evidence.strip():
+            raise ValueError("us_entity, cn_security_code, sector_code and evidence are required")
+        if mapping_type not in _ALLOWED_TYPES or direction not in _ALLOWED_DIRECTIONS:
+            raise ValueError("unsupported mapping_type or direction")
+        if not 0 <= confidence <= 1:
+            raise ValueError("confidence must be in [0, 1]")
+        with self.connect() as conn:
+            row = conn.execute("""INSERT INTO cross_market_map
+                (us_entity,us_ticker,cn_security_code,sector_code,mapping_type,direction,confidence,evidence,source,source_url,status)
+                VALUES(?,?,?,?,?,?,?,?,?,?,'pending')
+                ON CONFLICT(us_entity,us_ticker,cn_security_code,mapping_type,source_url)
+                DO UPDATE SET sector_code=excluded.sector_code,direction=excluded.direction,
+                    confidence=excluded.confidence,evidence=excluded.evidence,source=excluded.source,
+                    status=CASE WHEN cross_market_map.status='verified' AND cross_market_map.sector_code=excluded.sector_code
+                                AND cross_market_map.evidence=excluded.evidence THEN 'verified' ELSE 'pending' END,
+                    updated_at=CURRENT_TIMESTAMP RETURNING relation_id""",
+                (us_entity.strip(),us_ticker.strip().upper(),cn_security_code.strip(),sector_code.strip(),mapping_type,
+                 direction,confidence,evidence.strip(),source.strip(),source_url.strip())).fetchone()
+            return int(row["relation_id"])
+
+    def review(self, relation_id: int, status: str, reviewer: str, note: str = "") -> None:
+        if status not in _ALLOWED_STATUS or not reviewer.strip():
+            raise ValueError("valid status and reviewer are required")
+        with self.connect() as conn:
+            row = conn.execute("SELECT status FROM cross_market_map WHERE relation_id=?", (relation_id,)).fetchone()
+            if row is None:
+                raise LookupError(f"relation {relation_id} not found")
+            old_status = row["status"]
+            conn.execute("UPDATE cross_market_map SET status=?,reviewer=?,verified_at=CASE WHEN ?='verified' THEN CURRENT_TIMESTAMP ELSE '' END,updated_at=CURRENT_TIMESTAMP WHERE relation_id=?",
+                         (status, reviewer.strip(), status, relation_id))
+            conn.execute("INSERT INTO cross_market_map_audit(relation_id,old_status,new_status,reviewer,note) VALUES(?,?,?,?,?)",
+                         (relation_id, old_status, status, reviewer.strip(), note.strip()))
+
+    def trusted_by_sector(self, sector_code: str) -> list[MappingEvidence]:
+        """Return only reviewed, verified and currently valid links for an explicit sector code."""
+        if not sector_code.strip():
+            raise ValueError("sector_code is required")
+        with self.connect() as conn:
+            rows = conn.execute("""SELECT cn_security_code,mapping_type,confidence,evidence,source,source_url,direction
+                FROM cross_market_map WHERE status='verified' AND sector_code=?
+                AND (valid_from='' OR valid_from<=date('now')) AND (valid_to='' OR valid_to>=date('now'))
+                ORDER BY confidence DESC""", (sector_code.strip(),)).fetchall()
+        return [MappingEvidence(target_code=row["cn_security_code"],mapping_type=row["mapping_type"],
+            confidence=float(row["confidence"]),evidence=row["evidence"],source=row["source"],
+            source_url=row["source_url"],direction=row["direction"],verified=True) for row in rows]
+
+    def trusted_relations_by_sector(self, sector_codes: list[str]) -> dict[str, list[MappingEvidence]]:
+        """Load a mapper-compatible sector->verified securities mapping in one call."""
+        return {sector: self.trusted_by_sector(sector) for sector in dict.fromkeys(sector_codes) if sector.strip()}
+
+    def list_by_status(self, status: str, limit: int = 100) -> list[dict]:
+        if status not in _ALLOWED_STATUS or not 1 <= limit <= 1000:
+            raise ValueError("invalid status or limit")
+        with self.connect() as conn:
+            rows = conn.execute("SELECT * FROM cross_market_map WHERE status=? ORDER BY confidence DESC LIMIT ?",(status,limit)).fetchall()
+        return [dict(row) for row in rows]
+========== 3. CROSS MARKET STORE TESTS ==========
 tests/market_data/test_cross_market_mapper.py-1-# 本文件验证跨市场事件映射的证据、可信度上限与已审核关系解析规则。
 tests/market_data/test_cross_market_mapper.py-2-"""Unit tests for evidence-first cross-market mapping."""
 tests/market_data/test_cross_market_mapper.py-3-
 tests/market_data/test_cross_market_mapper.py-4-import unittest
 tests/market_data/test_cross_market_mapper.py-5-
-tests/market_data/test_cross_market_mapper.py-6-from trendradar.market_data.cross_market_mapper import (
-tests/market_data/test_cross_market_mapper.py:7:    discover_sector_evidence,
-tests/market_data/test_cross_market_mapper.py:8:    resolve_trusted_relations,
+tests/market_data/test_cross_market_mapper.py:6:from trendradar.market_data.cross_market_mapper import (
+tests/market_data/test_cross_market_mapper.py-7-    discover_sector_evidence,
+tests/market_data/test_cross_market_mapper.py-8-    resolve_trusted_relations,
 tests/market_data/test_cross_market_mapper.py-9-)
 tests/market_data/test_cross_market_mapper.py-10-from trendradar.market_data.models import MappingEvidence, MarketEvent
 tests/market_data/test_cross_market_mapper.py-11-
@@ -874,59 +178,18 @@ tests/market_data/test_cross_market_mapper.py-23-            summary="",
 tests/market_data/test_cross_market_mapper.py-24-        )
 tests/market_data/test_cross_market_mapper.py-25-
 tests/market_data/test_cross_market_mapper.py-26-    def test_semiconductor_event_produces_sector_evidence(self):
-tests/market_data/test_cross_market_mapper.py:27:        evidence = discover_sector_evidence(self.event("NVIDIA reports GPU demand"))
-tests/market_data/test_cross_market_mapper.py-28-        self.assertTrue(any(item.target_code == "sector:半导体" for item in evidence))
-tests/market_data/test_cross_market_mapper.py-29-        self.assertTrue(all(item.verified is False for item in evidence))
-tests/market_data/test_cross_market_mapper.py-30-
-tests/market_data/test_cross_market_mapper.py-31-    def test_event_direction_is_preserved_as_evidence_not_trade_advice(self):
-tests/market_data/test_cross_market_mapper.py:32:        evidence = discover_sector_evidence(self.event("NVIDIA reports GPU demand", "negative"))
-tests/market_data/test_cross_market_mapper.py-33-        self.assertTrue(evidence)
-tests/market_data/test_cross_market_mapper.py-34-        self.assertTrue(all(item.direction == "negative" for item in evidence))
-tests/market_data/test_cross_market_mapper.py-35-
-tests/market_data/test_cross_market_mapper.py-36-    def test_unmatched_event_returns_empty(self):
-tests/market_data/test_cross_market_mapper.py:37:        self.assertEqual(discover_sector_evidence(self.event("Company announces routine filing")), [])
-tests/market_data/test_cross_market_mapper.py-38-
-tests/market_data/test_cross_market_mapper.py-39-    def test_only_sector_evidence_is_resolved(self):
-tests/market_data/test_cross_market_mapper.py-40-        non_sector = MappingEvidence(
-tests/market_data/test_cross_market_mapper.py-41-            target_code="000001", mapping_type="direct_business", confidence=0.9,
-tests/market_data/test_cross_market_mapper.py-42-            evidence="manual", verified=True,
-tests/market_data/test_cross_market_mapper.py-43-        )
-tests/market_data/test_cross_market_mapper.py:44:        self.assertEqual(resolve_trusted_relations([non_sector], {}), [])
-tests/market_data/test_cross_market_mapper.py-45-
-tests/market_data/test_cross_market_mapper.py-46-    def test_resolved_confidence_is_capped_by_weaker_evidence(self):
-tests/market_data/test_cross_market_mapper.py-47-        sector = MappingEvidence(
-tests/market_data/test_cross_market_mapper.py-48-            target_code="sector:半导体", mapping_type="industry_sentiment", confidence=0.68,
-tests/market_data/test_cross_market_mapper.py-49-            evidence="event text hit", source="SEC EDGAR", source_url="https://www.sec.gov/",
-tests/market_data/test_cross_market_mapper.py-50-            direction="positive", verified=False,
-tests/market_data/test_cross_market_mapper.py-51-        )
-tests/market_data/test_cross_market_mapper.py-52-        relation = MappingEvidence(
-tests/market_data/test_cross_market_mapper.py-53-            target_code="688012", mapping_type="supply_chain", confidence=0.91,
-tests/market_data/test_cross_market_mapper.py-54-            evidence="reviewed supply relation", source="company filing",
-tests/market_data/test_cross_market_mapper.py-55-            source_url="https://example.com/evidence", direction="neutral", verified=True,
-tests/market_data/test_cross_market_mapper.py-56-        )
-tests/market_data/test_cross_market_mapper.py:57:        result = resolve_trusted_relations([sector], {"半导体": [relation]})
-tests/market_data/test_cross_market_mapper.py-58-        self.assertEqual(len(result), 1)
-tests/market_data/test_cross_market_mapper.py-59-        self.assertEqual(result[0].confidence, 0.68)
-tests/market_data/test_cross_market_mapper.py-60-        self.assertEqual(result[0].direction, "positive")
-tests/market_data/test_cross_market_mapper.py-61-        self.assertTrue(result[0].verified)
-tests/market_data/test_cross_market_mapper.py-62-
-tests/market_data/test_cross_market_mapper.py-63-    def test_missing_trusted_relation_does_not_create_stock_candidate(self):
-tests/market_data/test_cross_market_mapper.py-64-        sector = MappingEvidence(
-tests/market_data/test_cross_market_mapper.py-65-            target_code="sector:创新药", mapping_type="industry_sentiment", confidence=0.6,
-tests/market_data/test_cross_market_mapper.py-66-            evidence="keyword hit", verified=False,
-tests/market_data/test_cross_market_mapper.py-67-        )
-tests/market_data/test_cross_market_mapper.py:68:        self.assertEqual(resolve_trusted_relations([sector], {}), [])
-tests/market_data/test_cross_market_mapper.py-69-
-tests/market_data/test_cross_market_mapper.py-70-
-tests/market_data/test_cross_market_mapper.py-71-if __name__ == "__main__":
-tests/market_data/test_cross_market_mapper.py-72-    unittest.main()
 --
+tests/market_data/test_market_radar.py-2-"""Unit tests for market radar orchestration with relation/result-store integration."""
+tests/market_data/test_market_radar.py-3-
+tests/market_data/test_market_radar.py-4-import tempfile
+tests/market_data/test_market_radar.py-5-import unittest
+tests/market_data/test_market_radar.py-6-from datetime import datetime
 tests/market_data/test_market_radar.py-7-from pathlib import Path
 tests/market_data/test_market_radar.py-8-from zoneinfo import ZoneInfo
 tests/market_data/test_market_radar.py-9-from trendradar.market_data.models import Security, QuoteSnapshot, MappingEvidence, MarketEvent
 tests/market_data/test_market_radar.py-10-from trendradar.market_data.market_radar import MarketRadar
 tests/market_data/test_market_radar.py-11-from trendradar.market_data.trading_status import TradingStatusResult
-tests/market_data/test_market_radar.py-12-from trendradar.market_data.relation_store import CrossMarketRelationStore
+tests/market_data/test_market_radar.py:12:from trendradar.market_data.relation_store import CrossMarketRelationStore
 tests/market_data/test_market_radar.py-13-from trendradar.market_data.result_store import RadarResultStore
 tests/market_data/test_market_radar.py-14-from trendradar.market_data.security_master import normalize_security_code, validate_security_master
 tests/market_data/test_market_radar.py:15:from trendradar.market_data.cross_market_mapper import discover_sector_evidence
@@ -942,19 +205,15 @@ tests/market_data/test_market_radar.py-24-
 tests/market_data/test_market_radar.py-25-class StubQuoteFetcher:
 tests/market_data/test_market_radar.py-26-    source_name = "stub"
 tests/market_data/test_market_radar.py-27-    def __init__(self): self.requested = []
+tests/market_data/test_market_radar.py-28-    def fetch(self, codes):
+tests/market_data/test_market_radar.py-29-        self.requested = [item.code for item in codes]
+tests/market_data/test_market_radar.py-30-        quotes = [QuoteSnapshot(
+tests/market_data/test_market_radar.py-31-            code, datetime.now().astimezone().isoformat(timespec="seconds"),
+tests/market_data/test_market_radar.py-32-            price=10.0, change_pct=2.0, turnover=200_000_000, volume_ratio=1.5,
+tests/market_data/test_market_radar.py-33-            source="stub", source_timestamp=datetime.now().astimezone().isoformat(timespec="seconds"),
+tests/market_data/test_market_radar.py-34-            timestamp_quality="provider",
+tests/market_data/test_market_radar.py-35-        ) for code in self.requested]
 --
-tests/market_data/test_market_radar.py-500-            [
-tests/market_data/test_market_radar.py-501-                "600000", "601000", "603000", "605000",
-tests/market_data/test_market_radar.py-502-                "000001", "001001", "002001", "003001",
-tests/market_data/test_market_radar.py-503-                "300001", "301001", "302001",
-tests/market_data/test_market_radar.py-504-            ],
-tests/market_data/test_market_radar.py-505-        )
-tests/market_data/test_market_radar.py-506-
-tests/market_data/test_market_radar.py-507-    def test_event_rule_evidence(self):
-tests/market_data/test_market_radar.py:508:        evidence = discover_sector_evidence(MarketEvent("e1", "rss", "Nvidia announces new GPU", "2026-01-01"))
-tests/market_data/test_market_radar.py-509-        self.assertTrue(any(e.target_code == "sector:半导体" for e in evidence))
-tests/market_data/test_market_radar.py-510-        self.assertTrue(all(not e.verified for e in evidence))
-tests/market_data/test_market_radar.py-511-
 tests/market_data/test_market_radar.py-512-    def test_ranking_prefers_activity_and_direct_relation(self):
 tests/market_data/test_market_radar.py-513-        security = active_security("600000", "示例")
 tests/market_data/test_market_radar.py-514-        direct = [MappingEvidence("600000", "direct_business", .9, "source reviewed", verified=True)]
@@ -964,362 +223,694 @@ tests/market_data/test_market_radar.py-517-        self.assertEqual(candidate.ti
 tests/market_data/test_market_radar.py-518-        self.assertGreater(candidate.score, 50); self.assertEqual(rank_candidates([candidate], 10)[0].security.code, "600000")
 tests/market_data/test_market_radar.py-519-
 tests/market_data/test_market_radar.py-520-    def test_scan_uses_persisted_verified_relations(self):
-========== 5. SECTOR PERSISTENCE METHODS ==========
-173-                "sector_type": "TEXT NOT NULL DEFAULT 'industry'", "parent_sector_code": "TEXT NOT NULL DEFAULT ''",
-174-
-175-                "provider": "TEXT NOT NULL DEFAULT ''", "source_url": "TEXT NOT NULL DEFAULT ''",
-176-
-177-                "source_updated_at": "TEXT NOT NULL DEFAULT ''",
-178-
-179-            })
-180-
-181-        if connection.execute(
-182-
-183:            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sector_membership'"
-184-
-185-        ).fetchone():
-186-
-187:            cls._add_missing_columns(connection, "sector_membership", {
-188-
-189-                "source_url": "TEXT NOT NULL DEFAULT ''", "updated_at": "TEXT NOT NULL DEFAULT ''",
-190-
-191-            })
-192-
-193-        if connection.execute(
-194-
-195-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='cross_market_map'"
-196-
-197-        ).fetchone():
-198-
-199-            cls._add_missing_columns(connection, "cross_market_map", {
-200-
-201-                "us_ticker": "TEXT NOT NULL DEFAULT ''", "reviewer": "TEXT NOT NULL DEFAULT ''",
-202-
-203-                "valid_from": "TEXT NOT NULL DEFAULT ''", "valid_to": "TEXT NOT NULL DEFAULT ''",
-204-
-205-            })
-206-
-207-        if connection.execute(
-208-
-209-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='market_events'"
-210-
-211-        ).fetchone():
-212-
-213-            cls._add_missing_columns(connection, "market_events", {
-214-
-215-                "source_event_id": "TEXT NOT NULL DEFAULT ''", "language": "TEXT NOT NULL DEFAULT ''",
-216-
-217-                "content_hash": "TEXT NOT NULL DEFAULT ''", "updated_at": "TEXT NOT NULL DEFAULT ''",
-218-                "collected_at": "TEXT NOT NULL DEFAULT ''",
-219-
-220-            })
-221-
-222-        if connection.execute(
-223-
-224-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='event_candidates'"
-225-
-226-        ).fetchone():
-227-
-228-            cls._add_missing_columns(connection, "event_candidates", {
-229-
-230-                "evidence_hash": "TEXT NOT NULL DEFAULT ''", "updated_at": "TEXT NOT NULL DEFAULT ''",
-231-
-232-                "evidence_type": "TEXT NOT NULL DEFAULT 'legacy_unknown'",
-233-
-234-                "related_sector_code": "TEXT NOT NULL DEFAULT ''",
-235-
-236-                "relation_evidence": "TEXT NOT NULL DEFAULT ''",
-237-
-238-            })
-239-
-240-        if connection.execute(
-241-
-242-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='market_snapshots'"
-243-
-244-        ).fetchone():
-245-
-246-            cls._add_missing_columns(connection, "market_snapshots", {
-247-
-248-                "trading_date": "TEXT NOT NULL DEFAULT ''",
-249-
-250-                "collected_at": "TEXT NOT NULL DEFAULT ''",
-251-
-252-                "source_timestamp": "TEXT NOT NULL DEFAULT ''",
-253-
-254-                "timestamp_quality": (
-255-
-256-                    "TEXT NOT NULL DEFAULT 'legacy_unknown' "
-257-
-258-                    "CHECK (timestamp_quality IN ('provider','missing','invalid','legacy_unknown'))"
-259-
-260-                ),
-261-
-262-            })
-263-
-264-        if connection.execute(
-265-
-266-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='radar_runs'"
-267-
+tests/market_data/test_market_radar.py-521-        with tempfile.TemporaryDirectory() as temp:
+tests/market_data/test_market_radar.py:522:            store = CrossMarketRelationStore(str(Path(temp) / "market.db"))
+tests/market_data/test_market_radar.py:523:            relation_id = store.propose(us_entity="NVIDIA", us_ticker="NVDA", cn_security_code="300012", sector_code="sector:半导体", mapping_type="supply_chain", direction="positive", confidence=.88, evidence="reviewed supplier relation", source="filing", source_url="https://evidence.example/1")
+tests/market_data/test_market_radar.py-524-            store.review(relation_id, "verified", "reviewer", "source reviewed")
+tests/market_data/test_market_radar.py-525-            fetcher = StubQuoteFetcher(); radar = MarketRadar(fetcher, relation_store=store)
+tests/market_data/test_market_radar.py-526-            event = MarketEvent("e1", "SEC EDGAR", "NVIDIA reports GPU demand", "2026-11-09T20:00:00+08:00")
+tests/market_data/test_market_radar.py-527-            results = radar.scan([event], {"300012": active_security("300012", "中微公司")})
+tests/market_data/test_market_radar.py-528-            self.assertEqual([item.security.code for item in results], ["300012"])
+tests/market_data/test_market_radar.py-529-            self.assertEqual(results[0].tier, "B"); self.assertEqual(results[0].causal_status, "verified")
+tests/market_data/test_market_radar.py-530-            self.assertEqual(fetcher.requested, ["300012"])
+tests/market_data/test_market_radar.py-531-
+tests/market_data/test_market_radar.py-532-    def test_scan_does_not_use_pending_relation(self):
+tests/market_data/test_market_radar.py-533-        with tempfile.TemporaryDirectory() as temp:
+tests/market_data/test_market_radar.py:534:            store = CrossMarketRelationStore(str(Path(temp) / "market.db"))
+tests/market_data/test_market_radar.py:535:            store.propose(us_entity="NVIDIA", us_ticker="NVDA", cn_security_code="300012", sector_code="sector:半导体", mapping_type="supply_chain", direction="positive", confidence=.88, evidence="unreviewed relation", source="filing", source_url="https://evidence.example/1")
+tests/market_data/test_market_radar.py-536-            fetcher = StubQuoteFetcher(); radar = MarketRadar(fetcher, relation_store=store)
+tests/market_data/test_market_radar.py-537-            event = MarketEvent("e1", "SEC EDGAR", "NVIDIA reports GPU demand", "2026-11-09T20:00:00+08:00")
+tests/market_data/test_market_radar.py-538-            self.assertEqual(radar.scan([event], {"300012": active_security("300012", "中微公司")}), [])
+tests/market_data/test_market_radar.py-539-            self.assertEqual(fetcher.requested, [])
+tests/market_data/test_market_radar.py-540-
+tests/market_data/test_market_radar.py-541-    def test_scan_excludes_candidate_with_missing_or_invalid_quote(self):
+tests/market_data/test_market_radar.py-542-        class PartialQuoteFetcher:
+tests/market_data/test_market_radar.py-543-            source_name = "partial"
+tests/market_data/test_market_radar.py-544-            def fetch(self, securities):
+tests/market_data/test_market_radar.py-545-                return ([QuoteSnapshot("600000", "2026-11-09T14:33:00+08:00", price=10, change_pct=1, turnover=100, source="partial", source_timestamp="2026-11-09T14:33:00+08:00", timestamp_quality="provider"),
+tests/market_data/test_market_radar.py-546-                         QuoteSnapshot("600001", "2026-11-09T14:33:00+08:00", price=None, change_pct=2, turnover=200, source="partial")], "partial")
+tests/market_data/test_market_radar.py-547-        radar = MarketRadar(PartialQuoteFetcher(), clock=lambda: datetime.fromisoformat("2026-11-09T14:33:00+08:00"))
+tests/market_data/test_market_radar.py-548-        securities = {"600000": active_security("600000", "有效报价"), "600001": active_security("600001", "缺少价格") , "600002": active_security("600002", "无报价")}
+tests/market_data/test_market_radar.py-549-        evidence = {"e1": [MappingEvidence("600000", "direct_business", .9, "evidence", verified=True),
+tests/market_data/test_market_radar.py-550-                            MappingEvidence("600001", "direct_business", .9, "evidence", verified=True),
+tests/market_data/test_market_radar.py-551-                            MappingEvidence("600002", "direct_business", .9, "evidence", verified=True)]}
+tests/market_data/test_market_radar.py-552-        results = radar.scan([MarketEvent("e1", "rss", "event", "2026-11-09")], securities, direct_event_evidence=evidence)
+tests/market_data/test_market_radar.py-553-        self.assertEqual([item.security.code for item in results], ["600000"])
+tests/market_data/test_market_radar.py-554-
+tests/market_data/test_market_radar.py-555-    def test_scan_excludes_missing_invalid_and_legacy_unknown_quote_timestamps(self):
 --
-1604-            "content_sha256": content_sha256,
-1605-
-1606-        }])
-1607-
-1608-        return result[f"{exchange}_{board_scope}"]
-1609-
-1610-
-1611-
-1612-
-1613-
-1614:    def load_industry_sectors(self, *, provider: str = "akshare_sw") -> list[dict[str, str]]:
-1615-
-1616-        """Load the current provider's industry catalog for keyword mapping.
-1617-
-1618-
-1619-
-1620-        Returns both SW1 and SW2 rows so callers can validate hierarchy, while
-1621-
-1622-        keyword matching itself remains restricted to SW2 codes.
-1623-
-1624-        """
-1625-
-1626-        with self.connect() as connection:
-1627-
-1628-            rows = connection.execute(
-1629-
-1630-                """SELECT sector_code, sector_name, parent_sector_code
-1631-
-1632-                FROM sector_master
-1633-
-1634-                WHERE provider=? AND sector_type='industry'
-1635-
-1636-                  AND (sector_code LIKE 'SW1:%' OR sector_code LIKE 'SW2:%')
-1637-
-1638-                ORDER BY sector_code""",
-1639-
-1640-                (provider,),
-1641-
-1642-            ).fetchall()
-1643-
-1644-        return [
-1645-
-1646-            {
-1647-
-1648-                "sector_code": row["sector_code"],
-1649-
-1650-                "sector_name": row["sector_name"],
-1651-
-1652-                "parent_sector_code": row["parent_sector_code"],
-1653-
-1654-            }
-1655-
-1656-            for row in rows
-1657-
-1658-        ]
-1659-
-1660-
-1661-
-1662-    def load_securities(self, *, eligible_only: bool = False) -> list[Security]:
-1663-
-1664-        """Load the persisted security universe with currently valid sector memberships.
-1665-
-1666-
-1667-
-1668-        The default returns the complete master universe so callers can inspect
-1669-
-1670-        suspended, delisted, pending and unknown records. Set eligible_only=True
-1671-
-1672-        to restrict it to active, non-risk-warning SH/SZ securities, excluding
-1673-
-1674-        the STAR Market in line with eligible_securities().
-1675-
-1676-        """
-1677-
-1678-        query = """
-1679-
-1680-            SELECT sm.code, sm.name, sm.exchange, sm.listing_status, sm.risk_flag,
-1681-
-1682-                   GROUP_CONCAT(DISTINCT sector.sector_code) AS sector_codes,
-1683-
-1684-                   GROUP_CONCAT(DISTINCT CASE WHEN sector.provider='akshare_sw'
-1685-
-1686-                       THEN sector.sector_name END) AS sector_names
-1687-
-1688-            FROM security_master AS sm
-1689-
-1690:            LEFT JOIN sector_membership AS membership
-1691-
-1692-                ON membership.security_code = sm.code
-1693-
-1694-                AND (membership.valid_from = '' OR membership.valid_from <= date('now'))
-1695-
-1696-                AND (membership.valid_to = '' OR membership.valid_to >= date('now'))
-1697-
-1698-            LEFT JOIN sector_master AS sector
-1699-
-1700-                ON sector.sector_code = membership.sector_code
-1701-
-1702-        """
-1703-
-1704-        params: tuple = ()
-1705-
-1706-        if eligible_only:
-1707-
-1708-            query += """
-1709-
-1710-                WHERE sm.exchange IN ('SH', 'SZ')
-1711-
-1712-                  AND NOT (sm.exchange = 'SH' AND sm.code GLOB '68[89]*')
-1713-
-1714-                  AND sm.listing_status = 'active'
-1715-
-1716-                  AND sm.risk_flag = 0
-1717-
-1718-            """
-1719-
-1720-        query += """
-1721-
-1722-            GROUP BY sm.code, sm.name, sm.exchange, sm.listing_status, sm.risk_flag
-1723-
-1724-            ORDER BY sm.code
-1725-
-1726-        """
-1727-
-1728-        with self.connect() as connection:
-1729-
-1730-            rows = connection.execute(query, params).fetchall()
-1731-
-1732-        securities = [
-1733-
-1734-            Security(
-1735-
-1736-                code=row["code"],
-1737-
-1738-                name=row["name"],
-1739-
-1740-                exchange=row["exchange"],
-1741-
-1742-                listing_status=row["listing_status"],
-1743-
-1744-                risk_flag=bool(row["risk_flag"]),
-1745-
-1746-                sectors=tuple(sorted(
-1747-
-1748-                    set(filter(None, (row["sector_codes"] or "").split(",")))
-1749-
-1750-                    | set(filter(None, (row["sector_names"] or "").split(",")))
-1751-
-1752-                )),
-1753-
-1754-            )
-1755-
-1756-            for row in rows
-1757-
-1758-        ]
-1759-
-1760-        if eligible_only:
-1761-
-1762-            securities = [
-1763-
-1764-                item for item in securities
-1765-
-1766-                if not is_risk_warning_name(item.name)
-1767-
-1768-            ]
-1769-
-1770-        return securities
+tests/market_data/test_relation_store.py-1-# 本文件验证跨市场关系库提议、审核状态流转、审计记录及可信关系过滤。
+tests/market_data/test_relation_store.py-2-"""Unit tests for cross-market relation persistence and review."""
+tests/market_data/test_relation_store.py-3-
+tests/market_data/test_relation_store.py-4-import tempfile
+tests/market_data/test_relation_store.py-5-import unittest
+tests/market_data/test_relation_store.py-6-from pathlib import Path
+tests/market_data/test_relation_store.py-7-
+tests/market_data/test_relation_store.py:8:from trendradar.market_data.relation_store import CrossMarketRelationStore
+tests/market_data/test_relation_store.py-9-
+tests/market_data/test_relation_store.py-10-
+tests/market_data/test_relation_store.py-11-class RelationStoreTests(unittest.TestCase):
+tests/market_data/test_relation_store.py-12-    def setUp(self):
+tests/market_data/test_relation_store.py-13-        self.temp = tempfile.TemporaryDirectory()
+tests/market_data/test_relation_store.py:14:        self.store = CrossMarketRelationStore(str(Path(self.temp.name) / "market.db"))
+tests/market_data/test_relation_store.py-15-
+tests/market_data/test_relation_store.py-16-    def tearDown(self):
+tests/market_data/test_relation_store.py-17-        self.temp.cleanup()
+tests/market_data/test_relation_store.py-18-
+tests/market_data/test_relation_store.py:19:    def propose(self, url="https://evidence.example/relation", evidence="reviewed supplier relationship"):
+tests/market_data/test_relation_store.py:20:        return self.store.propose(
+tests/market_data/test_relation_store.py-21-            us_entity="NVIDIA", us_ticker="nvda", cn_security_code="688012",
+tests/market_data/test_relation_store.py-22-            sector_code="sector:半导体", mapping_type="supply_chain", direction="positive", confidence=0.83,
+tests/market_data/test_relation_store.py-23-            evidence=evidence, source="company filing", source_url=url,
+tests/market_data/test_relation_store.py-24-        )
+tests/market_data/test_relation_store.py-25-
+tests/market_data/test_relation_store.py-26-    def test_proposal_defaults_to_pending(self):
+tests/market_data/test_relation_store.py:27:        relation_id = self.propose()
+tests/market_data/test_relation_store.py-28-        rows = self.store.list_by_status("pending")
+tests/market_data/test_relation_store.py-29-        self.assertEqual([row["relation_id"] for row in rows], [relation_id])
+tests/market_data/test_relation_store.py-30-
+tests/market_data/test_relation_store.py-31-    def test_duplicate_proposal_is_idempotent_and_not_auto_verified(self):
+tests/market_data/test_relation_store.py:32:        relation_id = self.propose()
+tests/market_data/test_relation_store.py:33:        second_id = self.propose()
+tests/market_data/test_relation_store.py-34-        self.assertEqual(relation_id, second_id)
+tests/market_data/test_relation_store.py-35-        self.assertEqual(len(self.store.list_by_status("pending")), 1)
+tests/market_data/test_relation_store.py-36-
+tests/market_data/test_relation_store.py-37-    def test_changed_evidence_demotes_verified_relation_to_pending(self):
+tests/market_data/test_relation_store.py:38:        relation_id = self.propose()
+tests/market_data/test_relation_store.py-39-        self.store.review(relation_id, "verified", "reviewer-1", "evidence checked")
+tests/market_data/test_relation_store.py:40:        self.propose(evidence="changed evidence requires review")
+tests/market_data/test_relation_store.py-41-        self.assertEqual(len(self.store.list_by_status("verified")), 0)
+tests/market_data/test_relation_store.py-42-        self.assertEqual(len(self.store.list_by_status("pending")), 1)
+tests/market_data/test_relation_store.py-43-
+tests/market_data/test_relation_store.py-44-    def test_review_verified_creates_audit_and_trusted_relation(self):
+tests/market_data/test_relation_store.py:45:        relation_id = self.propose()
+tests/market_data/test_relation_store.py-46-        self.store.review(relation_id, "verified", "reviewer-1", "evidence checked")
+tests/market_data/test_relation_store.py-47-        self.assertEqual(self.store.list_by_status("verified")[0]["reviewer"], "reviewer-1")
+tests/market_data/test_relation_store.py:48:        trusted = self.store.trusted_by_sector("sector:半导体")
+tests/market_data/test_relation_store.py-49-        self.assertEqual(len(trusted), 1)
+tests/market_data/test_relation_store.py-50-        self.assertTrue(trusted[0].verified)
+tests/market_data/test_relation_store.py-51-        with self.store.connect() as conn:
+tests/market_data/test_relation_store.py:52:            audit = conn.execute("SELECT old_status,new_status,note FROM cross_market_map_audit").fetchone()
+tests/market_data/test_relation_store.py-53-        self.assertEqual(tuple(audit), ("pending", "verified", "evidence checked"))
+tests/market_data/test_relation_store.py-54-
+tests/market_data/test_relation_store.py-55-    def test_rejected_relation_is_not_trusted(self):
+tests/market_data/test_relation_store.py:56:        relation_id = self.propose()
+tests/market_data/test_relation_store.py-57-        self.store.review(relation_id, "rejected", "reviewer-1", "not substantiated")
+tests/market_data/test_relation_store.py:58:        self.assertEqual(self.store.trusted_by_sector("sector:半导体"), [])
+tests/market_data/test_relation_store.py-59-
+tests/market_data/test_relation_store.py-60-    def test_sector_batch_load_returns_mapper_shape(self):
+tests/market_data/test_relation_store.py:61:        relation_id = self.propose()
+tests/market_data/test_relation_store.py-62-        self.store.review(relation_id, "verified", "reviewer-1")
+tests/market_data/test_relation_store.py-63-        loaded = self.store.trusted_relations_by_sector(["sector:半导体", "sector:创新药"])
+tests/market_data/test_relation_store.py-64-        self.assertEqual(len(loaded["sector:半导体"]), 1)
+tests/market_data/test_relation_store.py-65-        self.assertEqual(loaded["sector:创新药"], [])
+tests/market_data/test_relation_store.py-66-
+tests/market_data/test_relation_store.py-67-    def test_invalid_confidence_and_review_status_rejected(self):
+tests/market_data/test_relation_store.py-68-        with self.assertRaises(ValueError):
+tests/market_data/test_relation_store.py:69:            self.store.propose(us_entity="NVDA", us_ticker="NVDA", cn_security_code="688012",
+tests/market_data/test_relation_store.py-70-                sector_code="sector:半导体", mapping_type="supply_chain", direction="positive", confidence=1.1,
+tests/market_data/test_relation_store.py-71-                evidence="relationship proof")
+tests/market_data/test_relation_store.py:72:        relation_id = self.propose()
+tests/market_data/test_relation_store.py-73-        with self.assertRaises(ValueError):
+tests/market_data/test_relation_store.py-74-            self.store.review(relation_id, "approved", "reviewer-1")
+tests/market_data/test_relation_store.py-75-
+tests/market_data/test_relation_store.py-76-    def test_missing_relation_review_raises(self):
+tests/market_data/test_relation_store.py-77-        with self.assertRaises(LookupError):
+tests/market_data/test_relation_store.py-78-            self.store.review(999, "verified", "reviewer-1")
+tests/market_data/test_relation_store.py-79-
+tests/market_data/test_relation_store.py-80-
+tests/market_data/test_relation_store.py-81-if __name__ == "__main__":
+tests/market_data/test_relation_store.py-82-    unittest.main()
 --
-2388-            clauses.append("membership.security_code IN (" + ",".join("?" for _ in code_values) + ")")
-2389-
-2390-            params.extend(code_values)
-2391-
-2392-        with self.connect() as connection:
-2393-
-2394-            rows = connection.execute(
-2395-
-2396-                "SELECT membership.security_code,sector.sector_code "
-2397-
-2398:                "FROM sector_membership AS membership "
-2399-
-2400-                "JOIN sector_master AS sector ON sector.sector_code = membership.sector_code "
-2401-
-2402-                "WHERE " + " AND ".join(clauses)
-2403-
-2404-                + " ORDER BY membership.security_code,sector.sector_code",
-2405-
-2406-                params,
-2407-
-2408-            ).fetchall()
-2409-
-2410-        result: dict[str, list[str]] = {}
-2411-
-2412-        for row in rows:
-2413-
-2414-            result.setdefault(row["security_code"], []).append(row["sector_code"])
-2415-
-2416-        return {code: tuple(sector_codes) for code, sector_codes in result.items()}
-2417-
-2418-
-2419-
-2420-
-2421-
-2422-    @staticmethod
-2423-
-2424-    def _validate_enum(value: str, allowed: set[str], field: str) -> None:
-2425-
-2426-        if value not in allowed:
-2427-
-2428-            raise ValueError(f"{field} 不合法: {value!r}")
-2429-
-2430-
-2431-
-2432-    def _validate_relisting_corporate_action(
-2433-
-2434-        self, item: dict, *, connection: sqlite3.Connection | None = None,
-2435-
-2436-    ) -> None:
-2437-
-2438-        """重新上市公司行为必须绑定已审核的官方公司行为证据候选。"""
-2439-
-2440-        from trendradar.market_data.lifecycle_source_registry import (
-2441-
-2442-            is_allowed_url, list_sources,
-2443-
-2444-        )
-2445-
-2446-
-2447-
-2448-        candidate_id = str(item.get("evidence_candidate_id") or "").strip()
-2449-
-2450-        if not candidate_id:
-2451-
-2452-            raise ValueError("delisted_then_relisted公司行为必须提供evidence_candidate_id")
-2453-
-2454-
-2455-
-2456-        if connection is None:
-2457-
-2458-            with self.connect() as active_connection:
-2459-
-2460-                row = active_connection.execute(
-2461-
-2462-                    "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-2463-
-2464-                    (candidate_id,),
-2465-
-2466-                ).fetchone()
-2467-
-2468-        else:
-2469-
-2470-            row = connection.execute(
-2471-
-2472-                "SELECT * FROM lifecycle_evidence_candidates WHERE candidate_id=?",
-2473-
-2474-                (candidate_id,),
-2475-
-2476-            ).fetchone()
-2477-
-2478-
+tests/market_data/test_runner.py-45-                    "2026-12-02", url="https://example.com/2",
+tests/market_data/test_runner.py-46-                    summary="没有行业关键词",
+tests/market_data/test_runner.py-47-                ),
+tests/market_data/test_runner.py-48-            ]
+tests/market_data/test_runner.py-49-
+tests/market_data/test_runner.py-50-            with patch(
+tests/market_data/test_runner.py-51-                "trendradar.market_data.runner.build_trading_status_service"
+tests/market_data/test_runner.py-52-            ), patch(
+tests/market_data/test_runner.py-53-                "trendradar.market_data.runner.RadarResultStore"
+tests/market_data/test_runner.py-54-            ) as result_store_cls, patch(
+tests/market_data/test_runner.py:55:                "trendradar.market_data.runner.CrossMarketRelationStore"
+tests/market_data/test_runner.py-56-            ), patch(
+tests/market_data/test_runner.py-57-                "trendradar.market_data.runner.MarketRadar"
+tests/market_data/test_runner.py-58-            ) as radar_cls:
+tests/market_data/test_runner.py-59-
+tests/market_data/test_runner.py-60-                result_store_cls.return_value.get_run.return_value = {
+tests/market_data/test_runner.py-61-                    "run": {"status": "success"},
+tests/market_data/test_runner.py-62-                    "candidates": [],
+tests/market_data/test_runner.py-63-                }
+tests/market_data/test_runner.py-64-                radar_cls.return_value.scan_and_persist_with_run.return_value = (
+tests/market_data/test_runner.py-65-                    [], "run-1"
+tests/market_data/test_runner.py-66-                )
+tests/market_data/test_runner.py-67-
+tests/market_data/test_runner.py-68-                result = runner.run_once(
+tests/market_data/test_runner.py-69-                    db_path=db_path,
+tests/market_data/test_runner.py-70-                    events=events,
+tests/market_data/test_runner.py-71-                    quote_fetcher=MagicMock(),
+tests/market_data/test_runner.py-72-                    storage=storage,
+tests/market_data/test_runner.py-73-                )
+tests/market_data/test_runner.py-74-
+tests/market_data/test_runner.py-75-            self.assertEqual(result["status"], "success")
+--
+tests/market_data/test_runner.py-119-                    "empty-catalog-event", "test", "市场动态",
+tests/market_data/test_runner.py-120-                    "2026-12-02", summary="测试行业甲需求增长",
+tests/market_data/test_runner.py-121-                ),
+tests/market_data/test_runner.py-122-            ]
+tests/market_data/test_runner.py-123-
+tests/market_data/test_runner.py-124-            with patch(
+tests/market_data/test_runner.py-125-                "trendradar.market_data.runner.build_trading_status_service"
+tests/market_data/test_runner.py-126-            ), patch(
+tests/market_data/test_runner.py-127-                "trendradar.market_data.runner.RadarResultStore"
+tests/market_data/test_runner.py-128-            ) as result_store_cls, patch(
+tests/market_data/test_runner.py:129:                "trendradar.market_data.runner.CrossMarketRelationStore"
+tests/market_data/test_runner.py-130-            ), patch(
+tests/market_data/test_runner.py-131-                "trendradar.market_data.runner.MarketRadar"
+tests/market_data/test_runner.py-132-            ) as radar_cls:
+tests/market_data/test_runner.py-133-                result_store_cls.return_value.get_run.return_value = {
+tests/market_data/test_runner.py-134-                    "run": {"status": "success"},
+tests/market_data/test_runner.py-135-                    "candidates": [],
+tests/market_data/test_runner.py-136-                }
+tests/market_data/test_runner.py-137-                radar_cls.return_value.scan_and_persist_with_run.return_value = (
+tests/market_data/test_runner.py-138-                    [], "run-empty"
+tests/market_data/test_runner.py-139-                )
+tests/market_data/test_runner.py-140-
+tests/market_data/test_runner.py-141-                runner.run_once(
+tests/market_data/test_runner.py-142-                    db_path=db_path,
+tests/market_data/test_runner.py-143-                    events=events,
+tests/market_data/test_runner.py-144-                    quote_fetcher=MagicMock(),
+tests/market_data/test_runner.py-145-                    storage=storage,
+tests/market_data/test_runner.py-146-                )
+tests/market_data/test_runner.py-147-
+tests/market_data/test_runner.py-148-            storage.replace_industry_keyword_evidence.assert_not_called()
+tests/market_data/test_runner.py-149-            scan_kwargs = (
+--
+tests/market_data/test_runner.py-172-                    "sw1-only-event", "test", "市场动态",
+tests/market_data/test_runner.py-173-                    "2026-12-02", summary="测试行业甲需求增长",
+tests/market_data/test_runner.py-174-                ),
+tests/market_data/test_runner.py-175-            ]
+tests/market_data/test_runner.py-176-
+tests/market_data/test_runner.py-177-            with patch(
+tests/market_data/test_runner.py-178-                "trendradar.market_data.runner.build_trading_status_service"
+tests/market_data/test_runner.py-179-            ), patch(
+tests/market_data/test_runner.py-180-                "trendradar.market_data.runner.RadarResultStore"
+tests/market_data/test_runner.py-181-            ) as result_store_cls, patch(
+tests/market_data/test_runner.py:182:                "trendradar.market_data.runner.CrossMarketRelationStore"
+tests/market_data/test_runner.py-183-            ), patch(
+tests/market_data/test_runner.py-184-                "trendradar.market_data.runner.MarketRadar"
+tests/market_data/test_runner.py-185-            ) as radar_cls:
+tests/market_data/test_runner.py-186-                result_store_cls.return_value.get_run.return_value = {
+tests/market_data/test_runner.py-187-                    "run": {"status": "success"},
+tests/market_data/test_runner.py-188-                    "candidates": [],
+tests/market_data/test_runner.py-189-                }
+tests/market_data/test_runner.py-190-                radar_cls.return_value.scan_and_persist_with_run.return_value = (
+tests/market_data/test_runner.py-191-                    [], "run-sw1-only"
+tests/market_data/test_runner.py-192-                )
+tests/market_data/test_runner.py-193-
+tests/market_data/test_runner.py-194-                runner.run_once(
+tests/market_data/test_runner.py-195-                    db_path=db_path,
+tests/market_data/test_runner.py-196-                    events=events,
+tests/market_data/test_runner.py-197-                    quote_fetcher=MagicMock(),
+tests/market_data/test_runner.py-198-                    storage=storage,
+tests/market_data/test_runner.py-199-                )
+tests/market_data/test_runner.py-200-
+tests/market_data/test_runner.py-201-            storage.replace_industry_keyword_evidence.assert_not_called()
+tests/market_data/test_runner.py-202-            scan_kwargs = (
+--
+tests/market_data/test_workflow.py-138-            }
+tests/market_data/test_workflow.py-139-
+tests/market_data/test_workflow.py-140-            stack.enter_context(
+tests/market_data/test_workflow.py-141-                patch(
+tests/market_data/test_workflow.py-142-                    "trendradar.market_data.workflow.RadarResultStore",
+tests/market_data/test_workflow.py-143-                    return_value=result_store,
+tests/market_data/test_workflow.py-144-                )
+tests/market_data/test_workflow.py-145-            )
+tests/market_data/test_workflow.py-146-            stack.enter_context(
+tests/market_data/test_workflow.py-147-                patch(
+tests/market_data/test_workflow.py:148:                    "trendradar.market_data.workflow.CrossMarketRelationStore",
+tests/market_data/test_workflow.py-149-                    return_value=Mock(),
+tests/market_data/test_workflow.py-150-                )
+tests/market_data/test_workflow.py-151-            )
+tests/market_data/test_workflow.py-152-            self.radar_class_mock = stack.enter_context(
+tests/market_data/test_workflow.py-153-                patch(
+tests/market_data/test_workflow.py-154-                    "trendradar.market_data.workflow.MarketRadar",
+tests/market_data/test_workflow.py-155-                    return_value=self.radar,
+tests/market_data/test_workflow.py-156-                )
+tests/market_data/test_workflow.py-157-            )
+tests/market_data/test_workflow.py-158-
+tests/market_data/test_workflow.py-159-            pipeline = stack.enter_context(
+tests/market_data/test_workflow.py-160-                patch(
+tests/market_data/test_workflow.py-161-                    "trendradar.market_data.workflow."
+tests/market_data/test_workflow.py-162-                    "review_persisted_market_event_with_runtime"
+tests/market_data/test_workflow.py-163-                )
+tests/market_data/test_workflow.py-164-            )
+tests/market_data/test_workflow.py-165-
+tests/market_data/test_workflow.py-166-            if pipeline_error:
+tests/market_data/test_workflow.py-167-                pipeline.side_effect = pipeline_error
+tests/market_data/test_workflow.py-168-
+--
+tests/market_data/test_workflow.py-451-                }
+tests/market_data/test_workflow.py-452-
+tests/market_data/test_workflow.py-453-                stack.enter_context(
+tests/market_data/test_workflow.py-454-                    patch(
+tests/market_data/test_workflow.py-455-                        "trendradar.market_data.workflow.RadarResultStore",
+tests/market_data/test_workflow.py-456-                        return_value=result_store,
+tests/market_data/test_workflow.py-457-                    )
+tests/market_data/test_workflow.py-458-                )
+tests/market_data/test_workflow.py-459-                stack.enter_context(
+tests/market_data/test_workflow.py-460-                    patch(
+tests/market_data/test_workflow.py:461:                        "trendradar.market_data.workflow.CrossMarketRelationStore",
+tests/market_data/test_workflow.py-462-                        return_value=Mock(),
+tests/market_data/test_workflow.py-463-                    )
+tests/market_data/test_workflow.py-464-                )
+tests/market_data/test_workflow.py-465-                stack.enter_context(
+tests/market_data/test_workflow.py-466-                    patch(
+tests/market_data/test_workflow.py-467-                        "trendradar.market_data.workflow.MarketRadar",
+tests/market_data/test_workflow.py-468-                        return_value=self.radar,
+tests/market_data/test_workflow.py-469-                    )
+tests/market_data/test_workflow.py-470-                )
+tests/market_data/test_workflow.py-471-
+tests/market_data/test_workflow.py-472-                report = run_market_workflow(
+tests/market_data/test_workflow.py-473-                    context=self.context,
+tests/market_data/test_workflow.py-474-                    us_fetcher=FakeFetcher([self.event]),
+tests/market_data/test_workflow.py-475-                    macro_fetcher=FakeFetcher(),
+tests/market_data/test_workflow.py-476-                    quote_fetcher=None,
+tests/market_data/test_workflow.py-477-                )
+tests/market_data/test_workflow.py-478-
+tests/market_data/test_workflow.py-479-        self.assertEqual(report["status"], "success")
+tests/market_data/test_workflow.py-480-        self.lifecycle.finish.assert_called_once()
+tests/market_data/test_workflow.py-481-        owned_fetcher.close.assert_called_once_with()
+========== 4. SECTOR TABLE SCHEMA ==========
+44-    last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+45-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+46-);
+47-CREATE INDEX IF NOT EXISTS idx_security_status_risk
+48-    ON security_master(listing_status, risk_flag, exchange);
+49-CREATE INDEX IF NOT EXISTS idx_security_name ON security_master(name);
+50-CREATE INDEX IF NOT EXISTS idx_security_board_status ON security_master(board, listing_status);
+51-
+52:CREATE TABLE IF NOT EXISTS sector_master (
+53-    sector_code TEXT PRIMARY KEY,
+54-    sector_name TEXT NOT NULL,
+55-    sector_type TEXT NOT NULL DEFAULT 'industry'
+56-        CHECK (sector_type IN ('industry','concept','theme','index','supply_chain','other')),
+57-    parent_sector_code TEXT NOT NULL DEFAULT '',
+58-    provider TEXT NOT NULL DEFAULT '',
+59-    source_url TEXT NOT NULL DEFAULT '',
+60-    source_updated_at TEXT NOT NULL DEFAULT '',
+61-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+62-);
+63-CREATE INDEX IF NOT EXISTS idx_sector_type_name ON sector_master(sector_type, sector_name);
+64-CREATE INDEX IF NOT EXISTS idx_sector_parent ON sector_master(parent_sector_code);
+65-
+66:CREATE TABLE IF NOT EXISTS sector_membership (
+67-    membership_id INTEGER PRIMARY KEY AUTOINCREMENT,
+68-    security_code TEXT NOT NULL,
+69-    sector_code TEXT NOT NULL,
+70-    valid_from TEXT NOT NULL DEFAULT '',
+71-    valid_to TEXT NOT NULL DEFAULT '',
+72-    source TEXT NOT NULL DEFAULT '',
+73-    source_url TEXT NOT NULL DEFAULT '',
+74-    confidence REAL NOT NULL DEFAULT 1.0 CHECK (confidence >= 0 AND confidence <= 1),
+75-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+76-    UNIQUE(security_code, sector_code, valid_from),
+77-    FOREIGN KEY (security_code) REFERENCES security_master(code) ON UPDATE CASCADE,
+78-    FOREIGN KEY (sector_code) REFERENCES sector_master(sector_code) ON UPDATE CASCADE
+79-);
+80-CREATE INDEX IF NOT EXISTS idx_sector_membership_sector_period
+81-    ON sector_membership(sector_code, valid_to, valid_from);
+82-CREATE INDEX IF NOT EXISTS idx_sector_membership_security_period
+83-    ON sector_membership(security_code, valid_to, valid_from);
+84-
+85-CREATE TABLE IF NOT EXISTS cross_market_map (
+86-    relation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+87-    us_entity TEXT NOT NULL,
+88-    us_ticker TEXT NOT NULL DEFAULT '',
+89-    cn_security_code TEXT NOT NULL,
+90-    mapping_type TEXT NOT NULL
+91-        CHECK (mapping_type IN ('direct_business','supply_chain','industry_sentiment','macro_transmission','competitor','customer_supplier','other')),
+92-    direction TEXT NOT NULL DEFAULT 'neutral'
+93-        CHECK (direction IN ('positive','negative','mixed','neutral','unknown')),
+94-    confidence REAL NOT NULL CHECK (confidence >= 0 AND confidence <= 1),
+95-    evidence TEXT NOT NULL,
+96-    source TEXT NOT NULL DEFAULT '',
+97-    source_url TEXT NOT NULL DEFAULT '',
+98-    status TEXT NOT NULL DEFAULT 'pending'
+99-        CHECK (status IN ('pending','verified','rejected','stale')),
+100-    reviewer TEXT NOT NULL DEFAULT '',
+101-    verified_at TEXT NOT NULL DEFAULT '',
+102-    valid_from TEXT NOT NULL DEFAULT '',
+103-    valid_to TEXT NOT NULL DEFAULT '',
+104-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+105-    UNIQUE(us_entity, us_ticker, cn_security_code, mapping_type, source_url),
+106-    FOREIGN KEY (cn_security_code) REFERENCES security_master(code) ON UPDATE CASCADE
+107-);
+108-CREATE INDEX IF NOT EXISTS idx_cross_map_entity_status_confidence
+109-    ON cross_market_map(us_entity, status, confidence DESC);
+110-CREATE INDEX IF NOT EXISTS idx_cross_map_ticker_status
+111-    ON cross_market_map(us_ticker, status, confidence DESC);
+112-CREATE INDEX IF NOT EXISTS idx_cross_map_security_status
+113-    ON cross_market_map(cn_security_code, status, mapping_type);
+114-
+115-CREATE TABLE IF NOT EXISTS market_events (
+116-    event_id TEXT PRIMARY KEY,
+117-    source TEXT NOT NULL,
+118-    source_event_id TEXT NOT NULL DEFAULT '',
+119-    title TEXT NOT NULL,
+120-    published_at TEXT NOT NULL,
+121-    event_type TEXT NOT NULL DEFAULT 'unknown',
+122-    direction TEXT NOT NULL DEFAULT 'neutral'
+123-        CHECK (direction IN ('positive','negative','mixed','neutral','unknown')),
+124-    region TEXT NOT NULL DEFAULT 'US',
+125-    language TEXT NOT NULL DEFAULT '',
+126-    url TEXT NOT NULL DEFAULT '',
+127-    summary TEXT NOT NULL DEFAULT '',
+128-    content_hash TEXT NOT NULL DEFAULT '',
+129-    collected_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+130-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+131-);
+========== 5. SECTOR WRITE IMPLEMENTATION ==========
+trendradar/market_data/sector_data_provider.py-397-                    and item.sector_code.startswith(("SW1:", "SW2:"))
+trendradar/market_data/sector_data_provider.py-398-                ]
+trendradar/market_data/sector_data_provider.py-399-                new_membership_count = len(new_memberships)
+trendradar/market_data/sector_data_provider.py-400-                new_security_count = len({
+trendradar/market_data/sector_data_provider.py-401-                    item.security_code for item in new_memberships
+trendradar/market_data/sector_data_provider.py-402-                })
+trendradar/market_data/sector_data_provider.py-403-
+trendradar/market_data/sector_data_provider.py-404-                old_sector_count = connection.execute(
+trendradar/market_data/sector_data_provider.py-405-                    """
+trendradar/market_data/sector_data_provider.py-406-                    SELECT COUNT(*)
+trendradar/market_data/sector_data_provider.py:407:                    FROM sector_master
+trendradar/market_data/sector_data_provider.py-408-                    WHERE provider = ?
+trendradar/market_data/sector_data_provider.py-409-                      AND sector_type = 'industry'
+trendradar/market_data/sector_data_provider.py-410-                      AND (
+trendradar/market_data/sector_data_provider.py-411-                          sector_code LIKE 'SW1:%'
+trendradar/market_data/sector_data_provider.py-412-                          OR sector_code LIKE 'SW2:%'
+trendradar/market_data/sector_data_provider.py-413-                      )
+trendradar/market_data/sector_data_provider.py-414-                    """,
+trendradar/market_data/sector_data_provider.py-415-                    (snapshot.provider,),
+trendradar/market_data/sector_data_provider.py-416-                ).fetchone()[0]
+trendradar/market_data/sector_data_provider.py-417-
+trendradar/market_data/sector_data_provider.py-418-                old_membership_codes = [
+trendradar/market_data/sector_data_provider.py-419-                    row[0]
+trendradar/market_data/sector_data_provider.py-420-                    for row in connection.execute(
+trendradar/market_data/sector_data_provider.py-421-                        """
+trendradar/market_data/sector_data_provider.py-422-                        SELECT membership.security_code
+trendradar/market_data/sector_data_provider.py:423:                        FROM sector_membership AS membership
+trendradar/market_data/sector_data_provider.py:424:                        JOIN sector_master AS sector
+trendradar/market_data/sector_data_provider.py-425-                          ON sector.sector_code = membership.sector_code
+trendradar/market_data/sector_data_provider.py-426-                        WHERE membership.source = ?
+trendradar/market_data/sector_data_provider.py-427-                          AND membership.valid_to = ''
+trendradar/market_data/sector_data_provider.py-428-                          AND sector.provider = ?
+trendradar/market_data/sector_data_provider.py-429-                          AND sector.sector_type = 'industry'
+trendradar/market_data/sector_data_provider.py-430-                          AND (
+trendradar/market_data/sector_data_provider.py-431-                              sector.sector_code LIKE 'SW1:%'
+trendradar/market_data/sector_data_provider.py-432-                              OR sector.sector_code LIKE 'SW2:%'
+trendradar/market_data/sector_data_provider.py-433-                          )
+trendradar/market_data/sector_data_provider.py-434-                        """,
+trendradar/market_data/sector_data_provider.py-435-                        (snapshot.provider, snapshot.provider),
+trendradar/market_data/sector_data_provider.py-436-                    )
+trendradar/market_data/sector_data_provider.py-437-                    if row[0] in eligible_known
+trendradar/market_data/sector_data_provider.py-438-                ]
+trendradar/market_data/sector_data_provider.py-439-                old_membership_count = len(old_membership_codes)
+trendradar/market_data/sector_data_provider.py-440-                old_security_count = len(set(old_membership_codes))
+trendradar/market_data/sector_data_provider.py-441-
+trendradar/market_data/sector_data_provider.py-442-                retention_checks = (
+trendradar/market_data/sector_data_provider.py-443-                    (
+trendradar/market_data/sector_data_provider.py-444-                        "行业数量",
+trendradar/market_data/sector_data_provider.py-445-                        self.minimum_sector_retention_ratio,
+trendradar/market_data/sector_data_provider.py-446-                        old_sector_count,
+trendradar/market_data/sector_data_provider.py-447-                        new_sector_count,
+trendradar/market_data/sector_data_provider.py-448-                    ),
+trendradar/market_data/sector_data_provider.py-449-                    (
+trendradar/market_data/sector_data_provider.py-450-                        "当前成分关系数量",
+trendradar/market_data/sector_data_provider.py-451-                        self.minimum_membership_retention_ratio,
+trendradar/market_data/sector_data_provider.py-452-                        old_membership_count,
+trendradar/market_data/sector_data_provider.py-453-                        new_membership_count,
+trendradar/market_data/sector_data_provider.py-454-                    ),
+trendradar/market_data/sector_data_provider.py-455-                    (
+trendradar/market_data/sector_data_provider.py-456-                        "当前覆盖证券数量",
+trendradar/market_data/sector_data_provider.py-457-                        self.minimum_security_retention_ratio,
+trendradar/market_data/sector_data_provider.py-458-                        old_security_count,
+trendradar/market_data/sector_data_provider.py-459-                        new_security_count,
+--
+trendradar/market_data/sector_data_provider.py-466-                    if actual_ratio < minimum_ratio:
+trendradar/market_data/sector_data_provider.py-467-                        raise SecurityMasterSourceError(
+trendradar/market_data/sector_data_provider.py-468-                            f"申万历史快照缩水异常({label}): "
+trendradar/market_data/sector_data_provider.py-469-                            f"old={old_count}, new={new_count}, "
+trendradar/market_data/sector_data_provider.py-470-                            f"retention={actual_ratio:.2%}, "
+trendradar/market_data/sector_data_provider.py-471-                            f"minimum={minimum_ratio:.2%}"
+trendradar/market_data/sector_data_provider.py-472-                        )
+trendradar/market_data/sector_data_provider.py-473-
+trendradar/market_data/sector_data_provider.py-474-            # Only replace records owned by this provider. Other taxonomies survive.
+trendradar/market_data/sector_data_provider.py-475-            connection.execute(
+trendradar/market_data/sector_data_provider.py:476:                "DELETE FROM sector_membership WHERE source=?", (snapshot.provider,)
+trendradar/market_data/sector_data_provider.py-477-            )
+trendradar/market_data/sector_data_provider.py-478-            connection.execute(
+trendradar/market_data/sector_data_provider.py:479:                "DELETE FROM sector_master WHERE provider=?", (snapshot.provider,)
+trendradar/market_data/sector_data_provider.py-480-            )
+trendradar/market_data/sector_data_provider.py-481-            connection.executemany(
+trendradar/market_data/sector_data_provider.py:482:                """INSERT INTO sector_master
+trendradar/market_data/sector_data_provider.py-483-                (sector_code,sector_name,sector_type,parent_sector_code,provider,source_url,source_updated_at)
+trendradar/market_data/sector_data_provider.py-484-                VALUES(?,?,?,?,?,?,?)""",
+trendradar/market_data/sector_data_provider.py-485-                [(item.sector_code, item.sector_name, item.sector_type, item.parent_sector_code,
+trendradar/market_data/sector_data_provider.py-486-                  snapshot.provider, item.source_url, item.source_updated_at or snapshot.fetched_at)
+trendradar/market_data/sector_data_provider.py-487-                 for item in snapshot.sectors],
+trendradar/market_data/sector_data_provider.py-488-            )
+trendradar/market_data/sector_data_provider.py-489-            connection.executemany(
+trendradar/market_data/sector_data_provider.py:490:                """INSERT INTO sector_membership
+trendradar/market_data/sector_data_provider.py-491-                (security_code,sector_code,valid_from,valid_to,source,source_url,confidence)
+trendradar/market_data/sector_data_provider.py-492-                VALUES(?,?,?,'',?,?,?)""",
+trendradar/market_data/sector_data_provider.py-493-                [(item.security_code, item.sector_code, item.valid_from, snapshot.provider,
+trendradar/market_data/sector_data_provider.py-494-                  item.source_url, item.confidence)
+trendradar/market_data/sector_data_provider.py-495-                 for item in snapshot.memberships if item.security_code in matched],
+trendradar/market_data/sector_data_provider.py-496-            )
+trendradar/market_data/sector_data_provider.py-497-
+trendradar/market_data/sector_data_provider.py-498-        return SectorRefreshResult(
+trendradar/market_data/sector_data_provider.py-499-            provider=snapshot.provider, sector_count=len(snapshot.sectors),
+trendradar/market_data/sector_data_provider.py-500-            membership_count=sum(1 for item in snapshot.memberships if item.security_code in matched),
+trendradar/market_data/sector_data_provider.py-501-            matched_security_count=len(matched), unmatched_security_count=len(unmatched),
+trendradar/market_data/sector_data_provider.py-502-            excluded_security_count=len(excluded),
+trendradar/market_data/sector_data_provider.py-503-        )
+--
+trendradar/market_data/storage.py-157-                "listing_status_source": "TEXT NOT NULL DEFAULT ''",
+trendradar/market_data/storage.py-158-
+trendradar/market_data/storage.py-159-                "listing_status_updated_at": "TEXT NOT NULL DEFAULT ''",
+trendradar/market_data/storage.py-160-
+trendradar/market_data/storage.py-161-                "first_seen_at": "TEXT NOT NULL DEFAULT ''", "last_seen_at": "TEXT NOT NULL DEFAULT ''",
+trendradar/market_data/storage.py-162-
+trendradar/market_data/storage.py-163-            })
+trendradar/market_data/storage.py-164-
+trendradar/market_data/storage.py-165-        if connection.execute(
+trendradar/market_data/storage.py-166-
+trendradar/market_data/storage.py:167:            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sector_master'"
+trendradar/market_data/storage.py-168-
+trendradar/market_data/storage.py-169-        ).fetchone():
+trendradar/market_data/storage.py-170-
+trendradar/market_data/storage.py:171:            cls._add_missing_columns(connection, "sector_master", {
+trendradar/market_data/storage.py-172-
+trendradar/market_data/storage.py-173-                "sector_type": "TEXT NOT NULL DEFAULT 'industry'", "parent_sector_code": "TEXT NOT NULL DEFAULT ''",
+trendradar/market_data/storage.py-174-
+trendradar/market_data/storage.py-175-                "provider": "TEXT NOT NULL DEFAULT ''", "source_url": "TEXT NOT NULL DEFAULT ''",
+trendradar/market_data/storage.py-176-
+trendradar/market_data/storage.py-177-                "source_updated_at": "TEXT NOT NULL DEFAULT ''",
+trendradar/market_data/storage.py-178-
+trendradar/market_data/storage.py-179-            })
+trendradar/market_data/storage.py-180-
+trendradar/market_data/storage.py-181-        if connection.execute(
+trendradar/market_data/storage.py-182-
+trendradar/market_data/storage.py:183:            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sector_membership'"
+trendradar/market_data/storage.py-184-
+trendradar/market_data/storage.py-185-        ).fetchone():
+trendradar/market_data/storage.py-186-
+trendradar/market_data/storage.py:187:            cls._add_missing_columns(connection, "sector_membership", {
+trendradar/market_data/storage.py-188-
+trendradar/market_data/storage.py-189-                "source_url": "TEXT NOT NULL DEFAULT ''", "updated_at": "TEXT NOT NULL DEFAULT ''",
+trendradar/market_data/storage.py-190-
+trendradar/market_data/storage.py-191-            })
+trendradar/market_data/storage.py-192-
+trendradar/market_data/storage.py-193-        if connection.execute(
+trendradar/market_data/storage.py-194-
+trendradar/market_data/storage.py-195-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='cross_market_map'"
+trendradar/market_data/storage.py-196-
+trendradar/market_data/storage.py-197-        ).fetchone():
+trendradar/market_data/storage.py-198-
+trendradar/market_data/storage.py-199-            cls._add_missing_columns(connection, "cross_market_map", {
+trendradar/market_data/storage.py-200-
+trendradar/market_data/storage.py-201-                "us_ticker": "TEXT NOT NULL DEFAULT ''", "reviewer": "TEXT NOT NULL DEFAULT ''",
+trendradar/market_data/storage.py-202-
+trendradar/market_data/storage.py-203-                "valid_from": "TEXT NOT NULL DEFAULT ''", "valid_to": "TEXT NOT NULL DEFAULT ''",
+trendradar/market_data/storage.py-204-
+trendradar/market_data/storage.py-205-            })
+trendradar/market_data/storage.py-206-
+trendradar/market_data/storage.py-207-        if connection.execute(
+trendradar/market_data/storage.py-208-
+trendradar/market_data/storage.py-209-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='market_events'"
+trendradar/market_data/storage.py-210-
+trendradar/market_data/storage.py-211-        ).fetchone():
+trendradar/market_data/storage.py-212-
+trendradar/market_data/storage.py-213-            cls._add_missing_columns(connection, "market_events", {
+trendradar/market_data/storage.py-214-
+trendradar/market_data/storage.py-215-                "source_event_id": "TEXT NOT NULL DEFAULT ''", "language": "TEXT NOT NULL DEFAULT ''",
+trendradar/market_data/storage.py-216-
+trendradar/market_data/storage.py-217-                "content_hash": "TEXT NOT NULL DEFAULT ''", "updated_at": "TEXT NOT NULL DEFAULT ''",
+trendradar/market_data/storage.py-218-                "collected_at": "TEXT NOT NULL DEFAULT ''",
+trendradar/market_data/storage.py-219-
+trendradar/market_data/storage.py-220-            })
+trendradar/market_data/storage.py-221-
+trendradar/market_data/storage.py-222-        if connection.execute(
+--
+trendradar/market_data/storage.py-1622-        keyword matching itself remains restricted to SW2 codes.
+trendradar/market_data/storage.py-1623-
+trendradar/market_data/storage.py-1624-        """
+trendradar/market_data/storage.py-1625-
+trendradar/market_data/storage.py-1626-        with self.connect() as connection:
+trendradar/market_data/storage.py-1627-
+trendradar/market_data/storage.py-1628-            rows = connection.execute(
+trendradar/market_data/storage.py-1629-
+trendradar/market_data/storage.py-1630-                """SELECT sector_code, sector_name, parent_sector_code
+trendradar/market_data/storage.py-1631-
+trendradar/market_data/storage.py:1632:                FROM sector_master
+trendradar/market_data/storage.py-1633-
+trendradar/market_data/storage.py-1634-                WHERE provider=? AND sector_type='industry'
+trendradar/market_data/storage.py-1635-
+trendradar/market_data/storage.py-1636-                  AND (sector_code LIKE 'SW1:%' OR sector_code LIKE 'SW2:%')
+trendradar/market_data/storage.py-1637-
+trendradar/market_data/storage.py-1638-                ORDER BY sector_code""",
+trendradar/market_data/storage.py-1639-
+trendradar/market_data/storage.py-1640-                (provider,),
+trendradar/market_data/storage.py-1641-
+trendradar/market_data/storage.py-1642-            ).fetchall()
+trendradar/market_data/storage.py-1643-
+trendradar/market_data/storage.py-1644-        return [
+trendradar/market_data/storage.py-1645-
+trendradar/market_data/storage.py-1646-            {
+trendradar/market_data/storage.py-1647-
+trendradar/market_data/storage.py-1648-                "sector_code": row["sector_code"],
+trendradar/market_data/storage.py-1649-
+trendradar/market_data/storage.py-1650-                "sector_name": row["sector_name"],
+trendradar/market_data/storage.py-1651-
+trendradar/market_data/storage.py-1652-                "parent_sector_code": row["parent_sector_code"],
+trendradar/market_data/storage.py-1653-
+trendradar/market_data/storage.py-1654-            }
+trendradar/market_data/storage.py-1655-
+trendradar/market_data/storage.py-1656-            for row in rows
+trendradar/market_data/storage.py-1657-
+trendradar/market_data/storage.py-1658-        ]
+trendradar/market_data/storage.py-1659-
+trendradar/market_data/storage.py-1660-
+trendradar/market_data/storage.py-1661-
+trendradar/market_data/storage.py-1662-    def load_securities(self, *, eligible_only: bool = False) -> list[Security]:
+trendradar/market_data/storage.py-1663-
+trendradar/market_data/storage.py-1664-        """Load the persisted security universe with currently valid sector memberships.
+trendradar/market_data/storage.py-1665-
+trendradar/market_data/storage.py-1666-
+trendradar/market_data/storage.py-1667-
+--
+trendradar/market_data/storage.py-1680-            SELECT sm.code, sm.name, sm.exchange, sm.listing_status, sm.risk_flag,
+trendradar/market_data/storage.py-1681-
+trendradar/market_data/storage.py-1682-                   GROUP_CONCAT(DISTINCT sector.sector_code) AS sector_codes,
+trendradar/market_data/storage.py-1683-
+trendradar/market_data/storage.py-1684-                   GROUP_CONCAT(DISTINCT CASE WHEN sector.provider='akshare_sw'
+trendradar/market_data/storage.py-1685-
+trendradar/market_data/storage.py-1686-                       THEN sector.sector_name END) AS sector_names
+trendradar/market_data/storage.py-1687-
+trendradar/market_data/storage.py-1688-            FROM security_master AS sm
+trendradar/market_data/storage.py-1689-
+trendradar/market_data/storage.py:1690:            LEFT JOIN sector_membership AS membership
+trendradar/market_data/storage.py-1691-
+trendradar/market_data/storage.py-1692-                ON membership.security_code = sm.code
+trendradar/market_data/storage.py-1693-
+trendradar/market_data/storage.py-1694-                AND (membership.valid_from = '' OR membership.valid_from <= date('now'))
+trendradar/market_data/storage.py-1695-
+trendradar/market_data/storage.py-1696-                AND (membership.valid_to = '' OR membership.valid_to >= date('now'))
+trendradar/market_data/storage.py-1697-
+trendradar/market_data/storage.py:1698:            LEFT JOIN sector_master AS sector
+trendradar/market_data/storage.py-1699-
+trendradar/market_data/storage.py-1700-                ON sector.sector_code = membership.sector_code
+trendradar/market_data/storage.py-1701-
+trendradar/market_data/storage.py-1702-        """
+trendradar/market_data/storage.py-1703-
+trendradar/market_data/storage.py-1704-        params: tuple = ()
+trendradar/market_data/storage.py-1705-
+trendradar/market_data/storage.py-1706-        if eligible_only:
+trendradar/market_data/storage.py-1707-
+trendradar/market_data/storage.py-1708-            query += """
+trendradar/market_data/storage.py-1709-
+trendradar/market_data/storage.py-1710-                WHERE sm.exchange IN ('SH', 'SZ')
+trendradar/market_data/storage.py-1711-
+trendradar/market_data/storage.py-1712-                  AND NOT (sm.exchange = 'SH' AND sm.code GLOB '68[89]*')
+trendradar/market_data/storage.py-1713-
+trendradar/market_data/storage.py-1714-                  AND sm.listing_status = 'active'
+trendradar/market_data/storage.py-1715-
+trendradar/market_data/storage.py-1716-                  AND sm.risk_flag = 0
+trendradar/market_data/storage.py-1717-
+trendradar/market_data/storage.py-1718-            """
+trendradar/market_data/storage.py-1719-
+trendradar/market_data/storage.py-1720-        query += """
+trendradar/market_data/storage.py-1721-
+trendradar/market_data/storage.py-1722-            GROUP BY sm.code, sm.name, sm.exchange, sm.listing_status, sm.risk_flag
+trendradar/market_data/storage.py-1723-
+trendradar/market_data/storage.py-1724-            ORDER BY sm.code
+trendradar/market_data/storage.py-1725-
+trendradar/market_data/storage.py-1726-        """
+trendradar/market_data/storage.py-1727-
+trendradar/market_data/storage.py-1728-        with self.connect() as connection:
+trendradar/market_data/storage.py-1729-
+trendradar/market_data/storage.py-1730-            rows = connection.execute(query, params).fetchall()
+trendradar/market_data/storage.py-1731-
+trendradar/market_data/storage.py-1732-        securities = [
+trendradar/market_data/storage.py-1733-
+--
+trendradar/market_data/storage.py-2388-            clauses.append("membership.security_code IN (" + ",".join("?" for _ in code_values) + ")")
+trendradar/market_data/storage.py-2389-
+trendradar/market_data/storage.py-2390-            params.extend(code_values)
+trendradar/market_data/storage.py-2391-
+trendradar/market_data/storage.py-2392-        with self.connect() as connection:
+trendradar/market_data/storage.py-2393-
+trendradar/market_data/storage.py-2394-            rows = connection.execute(
+trendradar/market_data/storage.py-2395-
+trendradar/market_data/storage.py-2396-                "SELECT membership.security_code,sector.sector_code "
+trendradar/market_data/storage.py-2397-
+trendradar/market_data/storage.py:2398:                "FROM sector_membership AS membership "
+trendradar/market_data/storage.py-2399-
+trendradar/market_data/storage.py:2400:                "JOIN sector_master AS sector ON sector.sector_code = membership.sector_code "
+trendradar/market_data/storage.py-2401-
+trendradar/market_data/storage.py-2402-                "WHERE " + " AND ".join(clauses)
+trendradar/market_data/storage.py-2403-
+trendradar/market_data/storage.py-2404-                + " ORDER BY membership.security_code,sector.sector_code",
+trendradar/market_data/storage.py-2405-
+trendradar/market_data/storage.py-2406-                params,
+trendradar/market_data/storage.py-2407-
+trendradar/market_data/storage.py-2408-            ).fetchall()
+trendradar/market_data/storage.py-2409-
+trendradar/market_data/storage.py-2410-        result: dict[str, list[str]] = {}
+trendradar/market_data/storage.py-2411-
+trendradar/market_data/storage.py-2412-        for row in rows:
+trendradar/market_data/storage.py-2413-
+trendradar/market_data/storage.py-2414-            result.setdefault(row["security_code"], []).append(row["sector_code"])
+trendradar/market_data/storage.py-2415-
+trendradar/market_data/storage.py-2416-        return {code: tuple(sector_codes) for code, sector_codes in result.items()}
+trendradar/market_data/storage.py-2417-
+trendradar/market_data/storage.py-2418-
+trendradar/market_data/storage.py-2419-
+trendradar/market_data/storage.py-2420-
+trendradar/market_data/storage.py-2421-
+trendradar/market_data/storage.py-2422-    @staticmethod
+trendradar/market_data/storage.py-2423-
+trendradar/market_data/storage.py-2424-    def _validate_enum(value: str, allowed: set[str], field: str) -> None:
+trendradar/market_data/storage.py-2425-
+trendradar/market_data/storage.py-2426-        if value not in allowed:
+trendradar/market_data/storage.py-2427-
+trendradar/market_data/storage.py-2428-            raise ValueError(f"{field} 不合法: {value!r}")
+trendradar/market_data/storage.py-2429-
+trendradar/market_data/storage.py-2430-
+trendradar/market_data/storage.py-2431-
+trendradar/market_data/storage.py-2432-    def _validate_relisting_corporate_action(
+trendradar/market_data/storage.py-2433-
+trendradar/market_data/storage.py-2434-        self, item: dict, *, connection: sqlite3.Connection | None = None,
+trendradar/market_data/storage.py-2435-
 
 pengfei@LAPTOP-97KRK4BC MINGW64 ~/Desktop/3/TrendRadar_dev (feature/ai-schedule-guard-v1)
 $
