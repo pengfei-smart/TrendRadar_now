@@ -73,8 +73,8 @@ def patch_storage(text: str) -> str:
                   OR collected_at_epoch_ms IS NULL"""
         ).fetchall()
         for row in rows:
-            source_ms = _parse_epoch_ms(row["source_timestamp"])
-            collected_ms = _parse_epoch_ms(row["collected_at"])
+            source_ms = MarketStorage._parse_epoch_ms(row["source_timestamp"])
+            collected_ms = MarketStorage._parse_epoch_ms(row["collected_at"])
             connection.execute(
                 """UPDATE market_snapshots
                    SET source_timestamp_epoch_ms=COALESCE(source_timestamp_epoch_ms, ?),
@@ -225,7 +225,7 @@ def patch_storage(text: str) -> str:
                 "collected_at_epoch_ms<=?",
             ])
             params.extend([as_of_ms, as_of_ms])
-        sql = """SELECT code,timestamp,price,change_pct,turnover,volume_ratio,
+        sql = """SELECT snapshot_id,code,timestamp,price,change_pct,turnover,volume_ratio,
                         source,delayed,source_timestamp,collected_at,timestamp_quality,
                         source_timestamp_epoch_ms,collected_at_epoch_ms
                  FROM market_snapshots WHERE """ + " AND ".join(clauses)
