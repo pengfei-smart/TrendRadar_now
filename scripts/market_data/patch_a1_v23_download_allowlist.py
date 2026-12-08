@@ -4,7 +4,7 @@ import shutil
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 OLD = "(18, 19, 20, 21, 22)"
 NEW = "(18, 19, 20, 21, 22, 23)"
 
