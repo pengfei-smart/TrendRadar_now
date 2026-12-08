@@ -30,12 +30,7 @@ def once(text: str, pattern: str, replacement: str, label: str, flags: int = 0) 
     return result
 
 def patch_market_storage(text: str) -> str:
-    # Rename only test identifiers; historical input versions remain unchanged.
-    text = re.sub(
-        r"(def test_[A-Za-z0-9_]*?)v22([A-Za-z0-9_]*\s*\()",
-        r"\1v23\2",
-        text,
-    )
+    # Keep v22 feature-test names: these tests still cover v22 functionality.
     text = text.replace('self.assertEqual(version, "22")',
                         'self.assertEqual(version, "23")')
     text = once(
@@ -273,8 +268,12 @@ def patch_integration(text: str) -> str:
             '        # 迁移后，同一证券、同一时间戳允许不同行情源共存。',
             1,
         )
-    text = text.replace("self.assertEqual(tuple(row), (",
-                        "self.assertEqual(tuple(row[:6]), (")
+    text = once(
+        text,
+        r'self\\.assertEqual\\(tuple\\(row\\), \\(\\n\\s+"2026-11-09T14:33:00\\+08:00"',
+        'self.assertEqual(tuple(row[:6]), (\\n            "2026-11-09T14:33:00+08:00"',
+        "legacy row tuple slice",
+    )
     text = once(
         text,
         r"    def test_legacy_snapshot_rebuild_preserves_rows_and_marks_provenance_unknown\(",
@@ -350,6 +349,10 @@ def patch_lifecycle(text: str) -> str:
         "def test_remote_v20_database_migrates_to_v22_with_calendar_history(self):",
         "def test_remote_v20_database_migrates_to_v23_with_calendar_history(self):",
     )
+    # validate_snapshot() results after migration must report schema v23.
+    text, count = re.subn(r'(\\["schema_version"\\],\\s*)22', r'\\g<1>23', text)
+    if count != 3:
+        fail(f"lifecycle migrated-schema assertions: expected 3 replacements, got {count}")
     return text
 
 def patch_workflow(text: str) -> str:
