@@ -198,11 +198,13 @@ def patch_storage(text: str) -> str:
         as_of_ms = to_ms(as_of, "as_of") if as_of is not None else None
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20000:
             raise ValueError("limit必须在1到20000之间")
+        if codes is None and limit_per_code is None:
+            raise ValueError("全市场查询必须指定limit_per_code")
         if limit_per_code is not None and (
             isinstance(limit_per_code, bool) or not isinstance(limit_per_code, int)
-            or not 1 <= limit_per_code <= 20000
+            or not 1 <= limit_per_code <= 10000
         ):
-            raise ValueError("limit_per_code必须在1到20000之间")
+            raise ValueError("limit_per_code必须在1到10000之间")
         code_values = sorted({
             str(code).strip() for code in (codes or ()) if str(code).strip()
         })
@@ -239,8 +241,10 @@ def patch_storage(text: str) -> str:
                        FROM (""" + sql + """) AS base
                      ) WHERE history_row_number<=?"""
             params.append(limit_per_code)
-        sql += " ORDER BY code,source_timestamp_epoch_ms,snapshot_id LIMIT ?"
-        params.append(limit)
+        sql += " ORDER BY code,source_timestamp_epoch_ms,snapshot_id"
+        if codes is not None:
+            sql += " LIMIT ?"
+            params.append(limit)
         with self.connect() as connection:
             rows = connection.execute(sql, params).fetchall()
         return [
