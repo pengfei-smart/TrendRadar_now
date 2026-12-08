@@ -79,20 +79,25 @@ def patch_storage(text: str) -> str:
                 "PRAGMA table_info(market_snapshots)"
             ).fetchall()
         }
-        if "source_timestamp_epoch_ms" not in columns:
+        added_source_epoch = "source_timestamp_epoch_ms" not in columns
+        added_collected_epoch = "collected_at_epoch_ms" not in columns
+        if added_source_epoch:
             connection.execute(
                 "ALTER TABLE market_snapshots ADD COLUMN source_timestamp_epoch_ms INTEGER"
             )
-        if "collected_at_epoch_ms" not in columns:
+        if added_collected_epoch:
             connection.execute(
                 "ALTER TABLE market_snapshots ADD COLUMN collected_at_epoch_ms INTEGER"
             )
+        # The migration is a one-time backfill. Do not rescan legacy rows whose
+        # timezone is unknown on every subsequent database initialization.
+        if not added_source_epoch and not added_collected_epoch:
+            return
         rows = connection.execute(
             """SELECT snapshot_id, timestamp_quality, source_timestamp, collected_at
                FROM market_snapshots
                WHERE (timestamp_quality='provider' AND source_timestamp_epoch_ms IS NULL)
-                  OR collected_at_epoch_ms IS NULL
-                  OR timestamp_quality<>'provider'"""
+                  OR collected_at_epoch_ms IS NULL"""
         ).fetchall()
         for row in rows:
             source_ms = (
