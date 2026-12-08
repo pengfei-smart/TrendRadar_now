@@ -1,0 +1,60 @@
+name: A1 v23 Quote History Read-only Audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      as_of:
+        description: "Optional ISO-8601 cutoff with timezone; blank uses current UTC"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  readonly-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install audit dependency
+        run: |
+          python -m pip install --disable-pip-version-check "boto3>=1.35.0,<2.0.0"
+
+      - name: Run isolated A1 v23 read-only audit
+        env:
+          S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
+          S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          S3_ENDPOINT_URL: ${{ secrets.S3_ENDPOINT_URL }}
+          S3_REGION: ${{ secrets.S3_REGION }}
+          AUDIT_AS_OF: ${{ inputs.as_of }}
+        run: |
+          if [ -n "$AUDIT_AS_OF" ]; then
+            python -X utf8 scripts/market_data/audit_a1_quote_history_v23.py \
+              --remote \
+              --as-of "$AUDIT_AS_OF" \
+              --report "$RUNNER_TEMP/a1-v23-quote-history-audit.json"
+          else
+            python -X utf8 scripts/market_data/audit_a1_quote_history_v23.py \
+              --remote \
+              --report "$RUNNER_TEMP/a1-v23-quote-history-audit.json"
+          fi
+
+      - name: Upload JSON audit report only
+        uses: actions/upload-artifact@v4
+        with:
+          name: a1-v23-quote-history-readonly-audit
+          path: ${{ runner.temp }}/a1-v23-quote-history-audit.json
+          if-no-files-found: error
+          retention-days: 14
