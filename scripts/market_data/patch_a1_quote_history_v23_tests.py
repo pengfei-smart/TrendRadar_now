@@ -47,7 +47,10 @@ def patch_market_storage(text: str) -> str:
     )
     text = once(
         text,
-        r'(?m)^(\\s*)self\\.assertEqual\\(row\\["timestamp_quality"\\],\\s*"provider"\\)\\s*
+        r'(?m)^(\s*)self\.assertEqual\(row\["timestamp_quality"\],\s*"provider"\)\s*$',
+        r'\1self.assertEqual(row["timestamp_quality"], "provider")' + "\n"
+        + r'\1self.assertEqual(row["source_timestamp_epoch_ms"], MarketStorage._parse_epoch_ms(timestamp))' + "\n"
+        + r'\1self.assertEqual(row["collected_at_epoch_ms"], MarketStorage._parse_epoch_ms("2026-01-02T14:35:00+08:00"))',
         "duplicate quote epoch assertions",
     )
 
