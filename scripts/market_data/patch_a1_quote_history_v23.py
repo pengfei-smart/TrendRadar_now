@@ -162,10 +162,10 @@ def patch_storage(text: str) -> str:
     history = r'''
     def load_quote_history(
         self,
-        codes: Iterable[str] | None,
         start_at: datetime | str,
         end_at: datetime | str,
         *,
+        codes: Iterable[str] | None = None,
         as_of: datetime | str | None = None,
         limit_per_code: int | None = None,
         limit: int = 20000,
