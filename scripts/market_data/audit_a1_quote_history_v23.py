@@ -17,6 +17,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+# Running a file by path puts scripts/market_data on sys.path, not the repo root.
+# Add the checkout root so the project's trendradar package is importable in CI.
+import sys
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
+
 from trendradar.market_data.database_backend import MarketDatabaseBackend
 
 EXPECTED_SCHEMA_VERSION = 23
