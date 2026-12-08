@@ -260,7 +260,7 @@ def patch_integration(text: str) -> str:
                         "self.assertEqual(tuple(row[:6]), (")
     text = once(
         text,
-        r"    def test_legacy_snapshot_rebuild_preserves_rows_and_marks_provenance_unknown\\(",
+        r"    def test_legacy_snapshot_rebuild_preserves_rows_and_marks_provenance_unknown\(",
         r"""    def test_v22_quote_epoch_migration_backfills_aware_timestamps(self):
         self.storage.upsert_securities([Security("600000", "浦发银行", "SH")])
         quote = QuoteSnapshot(
