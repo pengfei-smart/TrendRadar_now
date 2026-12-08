@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import difflib
 import re
 import sys
@@ -42,6 +43,26 @@ def epoch_ms(value: str) -> int | None:
     return delta.days * 86400000 + delta.seconds * 1000 + delta.microseconds // 1000
 
 def patch_storage(text: str) -> str:
+    protected_names = {
+        "load_market_events",
+        "load_event_mapping_evidence",
+        "load_latest_quotes",
+    }
+
+    def protected_method_asts(source: str) -> dict[str, str]:
+        tree = ast.parse(source)
+        found = {
+            node.name: ast.dump(node, include_attributes=False)
+            for node in ast.walk(tree)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name in protected_names
+        }
+        if set(found) != protected_names:
+            fail("protected legacy methods missing or duplicated")
+        return found
+
+    protected_before = protected_method_asts(text)
+
     text = replace_once(
         text, r"from datetime import datetime, timedelta",
         "from datetime import datetime, timedelta, timezone",
@@ -67,17 +88,26 @@ def patch_storage(text: str) -> str:
                 "ALTER TABLE market_snapshots ADD COLUMN collected_at_epoch_ms INTEGER"
             )
         rows = connection.execute(
-            """SELECT snapshot_id, source_timestamp, collected_at
+            """SELECT snapshot_id, timestamp_quality, source_timestamp, collected_at
                FROM market_snapshots
                WHERE (timestamp_quality='provider' AND source_timestamp_epoch_ms IS NULL)
-                  OR collected_at_epoch_ms IS NULL"""
+                  OR collected_at_epoch_ms IS NULL
+                  OR timestamp_quality<>'provider'"""
         ).fetchall()
         for row in rows:
-            source_ms = MarketStorage._parse_epoch_ms(row["source_timestamp"])
+            source_ms = (
+                MarketStorage._parse_epoch_ms(row["source_timestamp"])
+                if row["timestamp_quality"] == "provider"
+                else None
+            )
             collected_ms = MarketStorage._parse_epoch_ms(row["collected_at"])
             connection.execute(
                 """UPDATE market_snapshots
-                   SET source_timestamp_epoch_ms=COALESCE(source_timestamp_epoch_ms, ?),
+                   SET source_timestamp_epoch_ms=CASE
+                           WHEN timestamp_quality='provider'
+                           THEN COALESCE(source_timestamp_epoch_ms, ?)
+                           ELSE NULL
+                       END,
                        collected_at_epoch_ms=COALESCE(collected_at_epoch_ms, ?)
                    WHERE snapshot_id=?""",
                 (source_ms, collected_ms, row["snapshot_id"]),
@@ -168,12 +198,14 @@ def patch_storage(text: str) -> str:
         codes: Iterable[str] | None = None,
         as_of: datetime | str | None = None,
         limit_per_code: int | None = None,
-        limit: int = 20000,
+        limit: int | None = None,
     ) -> list[QuoteSnapshot]:
         """Load provider quote history ordered by absolute UTC time.
 
         All boundaries must be timezone-aware. With as_of, both source time and
         system collection time must be known and no later than the evaluation time.
+        For an explicit code list, limit caps total returned rows. For a full-market
+        query, only limit_per_code applies and a global limit is not accepted.
         """
         def to_ms(value: datetime | str, field: str) -> int:
             if isinstance(value, datetime):
@@ -196,8 +228,13 @@ def patch_storage(text: str) -> str:
         if start_ms > end_ms:
             raise ValueError("start_at不能晚于end_at")
         as_of_ms = to_ms(as_of, "as_of") if as_of is not None else None
-        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20000:
-            raise ValueError("limit必须在1到20000之间")
+        if codes is not None:
+            if limit is None:
+                limit = 20000
+            if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20000:
+                raise ValueError("指定证券查询的limit必须在1到20000之间")
+        elif limit is not None:
+            raise ValueError("全市场查询使用limit_per_code，不接受全局limit")
         if codes is None and limit_per_code is None:
             raise ValueError("全市场查询必须指定limit_per_code")
         if limit_per_code is not None and (
@@ -267,6 +304,15 @@ def patch_storage(text: str) -> str:
         history + "    def load_security_sector_codes(",
         "insert load_quote_history",
     )
+
+    protected_after = protected_method_asts(text)
+    if protected_after != protected_before:
+        changed = [
+            name for name in sorted(protected_names)
+            if protected_after.get(name) != protected_before.get(name)
+        ]
+        fail("legacy method AST changed unexpectedly: " + ", ".join(changed))
+
     return text
 
 def patch_models(text: str) -> str:
