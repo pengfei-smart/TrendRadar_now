@@ -50,8 +50,8 @@ def patch_market_storage(text: str) -> str:
         fail(f"duplicate quote epoch assertions: expected one exact assertion, got {text.count(assertion)}")
     text = text.replace(
         assertion,
-        assertion + "\\n"
-        + '            self.assertEqual(row["source_timestamp_epoch_ms"], MarketStorage._parse_epoch_ms(timestamp))' + "\\n"
+        assertion + "\n"
+        + '            self.assertEqual(row["source_timestamp_epoch_ms"], MarketStorage._parse_epoch_ms(timestamp))' + "\n"
         + '            self.assertEqual(row["collected_at_epoch_ms"], MarketStorage._parse_epoch_ms("2026-01-02T14:35:00+08:00"))',
         1,
     )
