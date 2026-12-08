@@ -302,8 +302,17 @@ def _audit_database(db_path: str | Path, cutoff: datetime) -> dict[str, Any]:
             else "partial"
         )
 
+        integrity_status = (
+            "passed"
+            if mismatch_total == 0
+            and invalid_total == 0
+            and lexical_order_inversions == 0
+            else "attention_required"
+        )
+
         return {
-            "status": structural_status,
+            "status": "completed",
+            "integrity_status": integrity_status,
             "quality_status": quality_status,
             "schema_version": schema_version,
             "sqlite_integrity_check": "ok",
@@ -429,7 +438,6 @@ def main() -> int:
     try:
         cutoff = _parse_cutoff(args.as_of)
         report = _download_and_audit(remote_config, cutoff)
-        report["status"] = "passed"
         output_path = Path(args.report).expanduser().resolve()
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(
