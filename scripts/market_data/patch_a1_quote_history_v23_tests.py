@@ -74,6 +74,26 @@ def patch_market_storage(text: str) -> str:
                 rows[1].source_timestamp_epoch_ms,
             )
 
+    def test_quote_history_includes_start_and_end_boundaries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = MarketStorage(str(Path(tmp) / "market.db"))
+            storage.upsert_securities([Security("600000", "浦发银行", exchange="SH")])
+            stamp = "2026-01-02T10:00:00+08:00"
+            storage.save_quotes([QuoteSnapshot(
+                code="600000", timestamp=stamp, source_timestamp=stamp,
+                collected_at="2026-01-02T10:01:00+08:00",
+                price=10.0, source="provider_a", timestamp_quality="provider",
+            )])
+
+            rows = storage.load_quote_history(
+                "2026-01-02T02:00:00Z",
+                "2026-01-02T02:00:00Z",
+                codes=["600000"],
+            )
+
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0].source_timestamp, stamp)
+
     def test_quote_history_as_of_filters_source_and_collection_time(self):
         with tempfile.TemporaryDirectory() as tmp:
             storage = MarketStorage(str(Path(tmp) / "market.db"))
@@ -238,6 +258,49 @@ def patch_integration(text: str) -> str:
         )
     text = text.replace("self.assertEqual(tuple(row), (",
                         "self.assertEqual(tuple(row[:6]), (")
+    text = once(
+        text,
+        r"    def test_legacy_snapshot_rebuild_preserves_rows_and_marks_provenance_unknown\\(",
+        r"""    def test_v22_quote_epoch_migration_backfills_aware_timestamps(self):
+        self.storage.upsert_securities([Security("600000", "浦发银行", "SH")])
+        quote = QuoteSnapshot(
+            code="600000",
+            timestamp="2026-11-09T14:33:00+08:00",
+            source_timestamp="2026-11-09T14:33:00+08:00",
+            collected_at="2026-11-09T14:33:02+08:00",
+            timestamp_quality="provider",
+            price=10.5,
+            source="provider_a",
+        )
+        self.storage.save_quotes([quote])
+        with self.storage.connect() as connection:
+            connection.execute(
+                "UPDATE market_snapshots SET source_timestamp_epoch_ms=NULL, "
+                "collected_at_epoch_ms=NULL WHERE code='600000'"
+            )
+            connection.execute(
+                "UPDATE schema_meta SET value='22' WHERE key='schema_version'"
+            )
+
+        migrated = MarketStorage(str(self.db_path))
+        with migrated.connect() as connection:
+            row = connection.execute(
+                "SELECT source_timestamp_epoch_ms,collected_at_epoch_ms "
+                "FROM market_snapshots WHERE code='600000'"
+            ).fetchone()
+
+        self.assertEqual(
+            row["source_timestamp_epoch_ms"],
+            MarketStorage._parse_epoch_ms(quote.source_timestamp),
+        )
+        self.assertEqual(
+            row["collected_at_epoch_ms"],
+            MarketStorage._parse_epoch_ms(quote.collected_at),
+        )
+
+    def test_legacy_snapshot_rebuild_preserves_rows_and_marks_provenance_unknown(""",
+        "insert v22 epoch backfill test",
+    )
     return text
 
 def patch_backend(text: str) -> str:
