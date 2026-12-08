@@ -236,6 +236,8 @@ def patch_integration(text: str) -> str:
             '        # 迁移后，同一证券、同一时间戳允许不同行情源共存。',
             1,
         )
+    text = text.replace("self.assertEqual(tuple(row), (",
+                        "self.assertEqual(tuple(row[:6]), (")
     return text
 
 def patch_backend(text: str) -> str:
