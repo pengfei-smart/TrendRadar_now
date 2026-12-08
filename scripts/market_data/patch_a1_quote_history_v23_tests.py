@@ -40,16 +40,16 @@ def patch_market_storage(text: str) -> str:
                         'self.assertEqual(version, "23")')
     text = once(
         text,
-        r"SELECT price,change_pct,turnover,volume_ratio,\\s*source_timestamp,timestamp_quality",
-        "SELECT price,change_pct,turnover,volume_ratio,\\n                              source_timestamp,timestamp_quality,\\n                              source_timestamp_epoch_ms,collected_at_epoch_ms",
+        r"SELECT price,change_pct,turnover,volume_ratio,\s*source_timestamp,timestamp_quality",
+        "SELECT price,change_pct,turnover,volume_ratio,\n                              source_timestamp,timestamp_quality,\n                              source_timestamp_epoch_ms,collected_at_epoch_ms",
         "duplicate quote epoch select",
         re.S,
     )
     text = once(
         text,
         r'            self.assertEqual(row\["timestamp_quality"\], "provider")',
-        '            self.assertEqual(row["timestamp_quality"], "provider")\\n'
-        '            self.assertEqual(row["source_timestamp_epoch_ms"], MarketStorage._parse_epoch_ms(timestamp))\\n'
+        '            self.assertEqual(row["timestamp_quality"], "provider")\n'
+        '            self.assertEqual(row["source_timestamp_epoch_ms"], MarketStorage._parse_epoch_ms(timestamp))\n'
         '            self.assertEqual(row["collected_at_epoch_ms"], MarketStorage._parse_epoch_ms("2026-01-02T14:35:00+08:00"))',
         "duplicate quote epoch assertions",
     )
