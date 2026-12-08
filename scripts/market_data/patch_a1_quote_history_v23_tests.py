@@ -270,8 +270,8 @@ def patch_integration(text: str) -> str:
         )
     text = once(
         text,
-        r'self\\.assertEqual\\(tuple\\(row\\), \\(\\n\\s+"2026-11-09T14:33:00\\+08:00"',
-        'self.assertEqual(tuple(row[:6]), (\\n            "2026-11-09T14:33:00+08:00"',
+        r'self\.assertEqual\(tuple\(row\), \(\n\s+"2026-11-09T14:33:00\+08:00"',
+        'self.assertEqual(tuple(row[:6]), (\n            "2026-11-09T14:33:00+08:00"',
         "legacy row tuple slice",
     )
     text = once(
@@ -350,7 +350,7 @@ def patch_lifecycle(text: str) -> str:
         "def test_remote_v20_database_migrates_to_v23_with_calendar_history(self):",
     )
     # validate_snapshot() results after migration must report schema v23.
-    text, count = re.subn(r'(\\["schema_version"\\],\\s*)22', r'\\g<1>23', text)
+    text, count = re.subn(r'(\["schema_version"\],\s*)22', r'\g<1>23', text)
     if count != 3:
         fail(f"lifecycle migrated-schema assertions: expected 3 replacements, got {count}")
     return text
