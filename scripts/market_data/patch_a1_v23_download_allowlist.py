@@ -26,6 +26,13 @@ BACKEND_TEST = '''    def test_download_accepts_schema_v23(self):
         self.assertEqual(result["status"], "success")
         self.assertEqual(result["schema_version"], 23)
 
+    def test_download_rejects_schema_v24(self):
+        self.client.download_content = make_valid_database_bytes(24)
+        backend = self.make_version_policy_backend()
+
+        with self.assertRaises(MarketDatabaseRemoteError):
+            backend.download_database(self.path("market-v24.db"))
+
 '''
 
 LIFECYCLE_TEST = '''    def test_remote_v23_database_is_restored_without_downgrade(self):
