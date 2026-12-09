@@ -11,7 +11,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parent
 REPORT = ROOT / "trendradar/market_data/market_radar_execution_report.py"
 TESTS = ROOT / "tests/market_data/test_market_radar_execution_report.py"
 
