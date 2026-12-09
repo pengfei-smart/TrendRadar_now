@@ -42,8 +42,8 @@ def _redact_error_message(value: object, *, max_length: int = 2000) -> str:
     """Remove common credential forms before persisting diagnostic text."""
     text = str(value)
     text = _URL_USERINFO_RE.sub(r"\1[REDACTED]@", text)
-    text = _SECRET_ASSIGNMENT_RE.sub(r"\1[REDACTED]", text)
     text = _BEARER_RE.sub(r"\1 [REDACTED]", text)
+    text = _SECRET_ASSIGNMENT_RE.sub(r"\1[REDACTED]", text)
     text = _AWS_KEY_RE.sub("[REDACTED_AWS_ACCESS_KEY]", text)
     if len(text) > max_length:
         text = text[:max_length] + "...[TRUNCATED]"
@@ -58,7 +58,12 @@ def _sanitize_report_value(value: Any, *, depth: int = 0) -> Any:
         cleaned = {}
         for key, item in value.items():
             key_text = str(key)
-            if _SECRET_KEY_RE.fullmatch(key_text.strip()):
+            normalized_key = re.sub(r"[^A-Z0-9]", "", key_text.upper())
+            if any(part in normalized_key for part in (
+                "ACCESSKEY", "SECRETKEY", "SESSIONTOKEN", "TOKEN",
+                "PASSWORD", "PASSWD", "AUTHORIZATION", "CREDENTIAL",
+                "APIKEY", "CLIENTSECRET", "SIGNATURE",
+            )):
                 cleaned[key_text] = "[REDACTED]"
             else:
                 cleaned[key_text] = _sanitize_report_value(item, depth=depth + 1)
