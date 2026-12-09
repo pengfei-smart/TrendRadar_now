@@ -95,12 +95,13 @@ def build_market_radar_execution_report(
     elif "persistence" in result:
         persistence_status = "success"
 
+    once = bool(getattr(schedule, "once_analyze", False) and period_key)
     execution_recording_status = "not_applicable"
     if reason == "execution_recording_failed":
         execution_recording_status = "failed"
-    elif status == "completed" and result.get("scan") is not None:
+    elif once and status == "completed" and result.get("scan") is not None:
         execution_recording_status = "success"
-    elif result.get("scan") is not None:
+    elif once and result.get("scan") is not None:
         execution_recording_status = "not_recorded"
 
     report: dict[str, Any] = {
@@ -185,7 +186,7 @@ def write_market_radar_execution_report(
     history_path = history_dir / (
         f"{date_part}_{session_part}_{report['run_id']}.json"
     )
-    latest_path = report_dir / "latest_radar_report.json"
+    latest_path = report_dir / "latest_scheduled_radar_report.json"
 
     _atomic_write_json(history_path, report)
     _atomic_write_json(latest_path, report)
@@ -231,7 +232,7 @@ class MarketRadarExecutionReportTests(unittest.TestCase):
 
     def _read_reports(self):
         history = list((self.report_dir / "reports").glob("*.json"))
-        latest = self.report_dir / "latest_radar_report.json"
+        latest = self.report_dir / "latest_scheduled_radar_report.json"
         return history, json.loads(latest.read_text(encoding="utf-8"))
 
     def test_success_preserves_original_result_and_writes_history_and_latest(self):
@@ -363,7 +364,7 @@ class MarketRadarExecutionReportTests(unittest.TestCase):
                 return_value=expected,
             ),
             patch(
-                "trendradar.market_data.market_radar_integration."
+                "trendradar.market_data.market_radar_execution_report."
                 "write_market_radar_execution_report",
                 side_effect=OSError("disk full"),
             ),
