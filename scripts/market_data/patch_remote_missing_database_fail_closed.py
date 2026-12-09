@@ -17,7 +17,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parents[2]
+SCRIPT_DIR = Path(__file__).resolve().parent
+ROOT = next(
+    (
+        candidate
+        for candidate in (SCRIPT_DIR, *SCRIPT_DIR.parents)
+        if (candidate / "trendradar" / "market_data").is_dir()
+        and (candidate / "tests" / "market_data").is_dir()
+    ),
+    Path.cwd().resolve(),
+)
 LIFECYCLE = ROOT / "trendradar" / "market_data" / "database_lifecycle.py"
 TESTS = ROOT / "tests" / "market_data" / "test_database_lifecycle.py"
 
