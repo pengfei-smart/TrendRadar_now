@@ -11,7 +11,28 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+def _find_repo_root() -> Path:
+    """Find the repository by its expected source and test directories."""
+    candidates = [Path.cwd().resolve(), Path(__file__).resolve().parent]
+    for base in tuple(candidates):
+        candidates.extend(base.parents)
+    seen = set()
+    for candidate in candidates:
+        if candidate in seen:
+            continue
+        seen.add(candidate)
+        if (
+            (candidate / "trendradar/market_data/market_radar_execution_report.py").is_file()
+            and (candidate / "tests/market_data/test_market_radar_execution_report.py").is_file()
+        ):
+            return candidate
+    raise SystemExit(
+        "Could not locate TrendRadar repository root. "
+        f"cwd={Path.cwd().resolve()}, script={Path(__file__).resolve()}"
+    )
+
+
+ROOT = _find_repo_root()
 REPORT = ROOT / "trendradar/market_data/market_radar_execution_report.py"
 TESTS = ROOT / "tests/market_data/test_market_radar_execution_report.py"
 
