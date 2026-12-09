@@ -12,13 +12,12 @@ from __future__ import annotations
 
 import argparse
 import shutil
-import sys
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 LIFECYCLE = ROOT / "trendradar" / "market_data" / "database_lifecycle.py"
 TESTS = ROOT / "tests" / "market_data" / "test_database_lifecycle.py"
 
