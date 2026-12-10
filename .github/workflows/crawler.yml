@@ -177,3 +177,14 @@ jobs:
           name: trendradar-html
           path: output/html/**
           if-no-files-found: warn
+
+      - name: Upload MarketRadar JSON report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: market-radar-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            output/market/latest_scheduled_radar_report.json
+            output/market/reports/*.json
+          if-no-files-found: warn
+          retention-days: 14
