@@ -45,7 +45,7 @@ rel_new = rel.replace(
 anchor = '_ALLOWED_DIRECTIONS = {"positive", "negative", "mixed", "neutral", "unknown"}\n'
 helper = '''
 
-_TARGET_SH_PREFIXES = ("600", "601", "603", "605")
+_TARGET_SH_PREFIXES = ("60",)
 _TARGET_SZ_PREFIXES = ("000", "001", "002", "003", "300", "301", "302")
 
 
