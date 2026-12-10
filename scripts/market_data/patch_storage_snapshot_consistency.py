@@ -16,35 +16,16 @@ def patch_storage() -> bool:
     end_marker = "\n        results.sort("
     end = text.index(end_marker, start)
     old = text[start:end]
-    expected = """        results = []
-
-        for offset in range(0, len(normalized_codes), batch_size):
-            chunk = normalized_codes[offset:offset + batch_size]
-            placeholders = ",".join("?" for _ in chunk)
-            chunk_sql = sql.format(placeholders=placeholders)
-
-            with self.connect() as connection:
-                rows = connection.execute(chunk_sql, chunk).fetchall()
-
-            for row in rows:
-                values = dict(row)
-                results.append({
-                    "event": {
-                        column: values[f"event__{column}"]
-                        for column in event_columns
-                    },
-                    "relation": {
-                        column: values[f"relation__{column}"]
-                        for column in relation_columns
-                    },
-                    "candidate": {
-                        column: values[f"candidate__{column}"]
-                        for column in candidate_columns
-                    },
-                })
-"""
-    if old != expected:
-        raise RuntimeError("storage.py 目标代码与预期不一致；未修改文件")
+    required_fragments = (
+        'for offset in range(0, len(normalized_codes), batch_size):',
+        'with self.connect() as connection:',
+        'connection.execute(chunk_sql, chunk).fetchall()',
+        'results.append({',
+    )
+    if not all(fragment in old for fragment in required_fragments):
+        raise RuntimeError("storage.py 目标代码结构与预期不一致；未修改文件")
+    if old.count("with self.connect() as connection:") != 1:
+        raise RuntimeError("storage.py 连接结构不唯一；未修改文件")
 
     replacement = """        results = []
 
