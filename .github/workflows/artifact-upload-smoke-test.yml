@@ -1,0 +1,34 @@
+name: Artifact Upload Smoke Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  artifact-smoke-test:
+    name: Create and upload temporary JSON artifact
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create temporary JSON file
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/trendradar-artifact-smoke-test"
+          cat > "$RUNNER_TEMP/trendradar-artifact-smoke-test/smoke-test.json" <<'JSON'
+          {
+            "test": "github_actions_artifact_upload",
+            "purpose": "OBS V1.4 isolated upload verification",
+            "database_accessed": false,
+            "trendradar_executed": false,
+            "r2_accessed": false
+          }
+          JSON
+
+      - name: Upload temporary JSON artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact-smoke-test-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/trendradar-artifact-smoke-test/smoke-test.json
+          if-no-files-found: error
+          retention-days: 3
