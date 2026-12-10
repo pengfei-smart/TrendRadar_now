@@ -132,7 +132,7 @@ def build_market_radar_execution_report(
                 "error_type": "MarketRadarPartialResult",
                 "error_message": _redact_error_message(result.get("error") or reason),
             }
-        elif radar_status in {"partial", "failed", "unknown"}:
+        elif radar_status in {"partial", "failed"}:
             partial_error = {
                 "stage": "market_radar",
                 "error_type": "MarketRadarPartialResult",
