@@ -23,6 +23,8 @@ NEW_LOGIC = '''    persistence_payload = result.get("persistence")
 
     if reason == "persistence_failed":
         persistence_status = "failed"
+        upload_status = "unknown"
+        snapshot_cleanup_status = "unknown"
 
     if isinstance(persistence_payload, Mapping):
         raw_mode = persistence_payload.get("persistence")
@@ -67,6 +69,8 @@ NEW_LOGIC = '''    persistence_payload = result.get("persistence")
 
             if upload_status == "failed":
                 persistence_status = "failed"
+            elif persistence_status == "success" and upload_status != "success":
+                persistence_status = "unknown"
         elif persistence_mode == "local_only":
             upload_status = "not_applicable"
             snapshot_cleanup_status = "not_applicable"
@@ -161,9 +165,9 @@ NEW_TESTS = '''
         )
         self.assertEqual(report["database_persistence_status"], "failed")
         self.assertEqual(report["database_persistence_mode"], "unknown")
-        self.assertEqual(report["database_upload_status"], "not_applicable")
+        self.assertEqual(report["database_upload_status"], "unknown")
         self.assertEqual(
-            report["database_snapshot_cleanup_status"], "not_applicable"
+            report["database_snapshot_cleanup_status"], "unknown"
         )
 
     def test_explicit_upload_failure_overrides_overall_persistence_success(self):
