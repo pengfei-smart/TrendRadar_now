@@ -5,7 +5,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 REPORT = ROOT / "trendradar/market_data/market_radar_execution_report.py"
 TESTS = ROOT / "tests/market_data/test_market_radar_execution_report.py"
 
