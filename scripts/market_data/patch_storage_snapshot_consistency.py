@@ -4,7 +4,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 STORAGE = ROOT / "trendradar" / "market_data" / "storage.py"
 TESTS = ROOT / "tests" / "market_data" / "test_market_storage.py"
 STAMP = datetime.now().strftime("%Y%m%d_%H%M%S")
