@@ -41,72 +41,110 @@ def method_span(source: str, cls_name: str, method_name: str):
     return start, end
 
 def main():
-    paths = [ROOT / QUOTE, ROOT / WORKFLOW_TEST]
-    if not all(p.is_file() for p in paths):
-        raise RuntimeError("one or more authorized target files are missing")
-    originals = {p: p.read_text(encoding="utf-8") for p in paths}
-    for p, source in originals.items():
-        ast.parse(source, filename=str(p))
+    originals = {QUOTE: read(QUOTE), WORKFLOW_TEST: read(WORKFLOW_TEST),
+                 "trendradar/market_data/workflow.py": read("trendradar/market_data/workflow.py")}
+    updated = dict(originals)
 
-    q = originals[paths[0]]
-    start, end = method_span(q, "EastmoneyBatchQuoteProvider", "__init__")
-    east_init = q[start:end]
-    if east_init.count(BAD_BLOCK) != 1:
-        raise RuntimeError("expected exactly one misplaced diagnostics block in Eastmoney provider")
-    east_init = east_init.replace(BAD_BLOCK, "", 1)
-    q = q[:start] + east_init + q[end:]
+    # Remove aggregate state accidentally placed on the provider.
+    updated[QUOTE] = replace_once(
+        updated[QUOTE], BAD_BLOCK, "", "remove misplaced provider diagnostics"
+    )
+    quote_init = '''        if not self.providers:
+            raise ValueError("至少需要配置一个行情provider")
+        self._closed = False
+'''
+    quote_init_new = '''        if not self.providers:
+            raise ValueError("至少需要配置一个行情provider")
+        self._closed = False
+        self.last_diagnostics = {
+            "status": "not_run",
+            "requested_count": 0,
+            "returned_count": 0,
+            "provider_count": len(self.providers),
+            "failed_provider_count": 0,
+            "providers": [],
+        }
+'''
+    updated[QUOTE] = replace_once(updated[QUOTE], quote_init, quote_init_new,
+                                  "initialize aggregate diagnostics on QuoteFetcher")
 
-    start, end = method_span(q, "QuoteFetcher", "__init__")
-    quote_init = q[start:end]
-    if "last_diagnostics" in quote_init:
-        raise RuntimeError("QuoteFetcher diagnostics already initialized; refusing duplicate patch")
-    anchor = "        self._closed = False\n"
-    if quote_init.count(anchor) != 1:
-        raise RuntimeError("QuoteFetcher.__init__ anchor is not unique")
-    quote_init = quote_init.replace(anchor, anchor + GOOD_BLOCK, 1)
-    q = q[:start] + quote_init + q[end:]
-    ast.parse(q, filename=QUOTE)
+    workflow_path = "trendradar/market_data/workflow.py"
+    snapshot_anchor = '''            for key in ("requested_count", "returned_count", "requested_batches",
+                        "successful_batches", "failed_batches",
+                        "invalid_security_code_count"):
+                value = item.get(key)
+                if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                    entry[key] = min(value, 1000000)
+            result["providers"].append(entry)
+'''
+    snapshot_new = '''            for key in ("requested_count", "returned_count", "requested_batches",
+                        "successful_batches", "failed_batches",
+                        "invalid_security_code_count"):
+                value = item.get(key)
+                if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                    entry[key] = min(value, 1000000)
+            batch_error_types = item.get("batch_error_types")
+            if isinstance(batch_error_types, list):
+                entry["batch_error_types"] = [
+                    value[:80] for value in batch_error_types[:20]
+                    if isinstance(value, str)
+                ]
+            result["providers"].append(entry)
+'''
+    updated[workflow_path] = replace_once(
+        updated[workflow_path], snapshot_anchor, snapshot_new,
+        "preserve safe batch error type diagnostics"
+    )
 
-    wt = originals[paths[1]]
-    import_anchor = "from trendradar.market_data.workflow import run_market_workflow\n"
-    if wt.count(import_anchor) != 1:
-        raise RuntimeError("workflow test import anchor is not unique")
-    if "workflow_module" in wt:
-        raise RuntimeError("workflow_module import already exists")
-    wt = wt.replace(import_anchor, import_anchor + "import trendradar.market_data.workflow as workflow_module\n", 1)
-    call_anchor = "snapshot = _quote_diagnostics_snapshot(SimpleNamespace("
-    if wt.count(call_anchor) != 1:
-        raise RuntimeError("workflow diagnostics test call anchor is not unique")
-    wt = wt.replace(call_anchor, "snapshot = workflow_module._quote_diagnostics_snapshot(SimpleNamespace(", 1)
-    ast.parse(wt, filename=WORKFLOW_TEST)
+    import_anchor = "from trendradar.market_data.workflow import run_market_workflow\\n"
+    import_new = ("from trendradar.market_data.workflow import (\\n"
+                  "    run_market_workflow,\\n"
+                  "    _quote_diagnostics_snapshot,\\n"
+                  ")\\n")
+    updated[WORKFLOW_TEST] = replace_once(
+        updated[WORKFLOW_TEST], import_anchor, import_new,
+        "import workflow diagnostics helper in tests"
+    )
+
+    for rel, text in updated.items():
+        ast.parse(text, filename=rel)
+
+    changed = [rel for rel in originals if updated[rel] != originals[rel]]
+    if len(changed) != 3:
+        raise RuntimeError(f"unexpected changed targets: {changed}")
 
     stamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
-    backups = []
+    backups = {}
+    for rel in changed:
+        path = ROOT / rel
+        backup = path.with_name(path.name + f".quote_diag_v12_{stamp}.bak")
+        shutil.copy2(path, backup)
+        backups[rel] = backup
+
+    written = []
     try:
-        for p in paths:
-            backup = p.with_name(p.name + f".quote_diag_v12_{stamp}.bak")
-            shutil.copy2(p, backup)
-            backups.append((p, backup))
-        for p, text in ((paths[0], q), (paths[1], wt)):
-            with p.open("w", encoding="utf-8", newline="") as f:
-                f.write(text)
-        print("Quote diagnostics V1.2 corrective patch applied.")
-        print("Modified files:")
-        print(f"  {QUOTE}")
-        print(f"  {WORKFLOW_TEST}")
-        print("Backups:")
-        for _, backup in backups:
-            print(f"  {backup.relative_to(ROOT)}")
-        print("No Git commands were run.")
+        for rel in changed:
+            write(ROOT / rel, updated[rel])
+            written.append(rel)
+        for rel in changed:
+            ast.parse(read(rel), filename=rel)
     except Exception:
-        for original, backup in reversed(backups):
-            shutil.copy2(backup, original)
+        for rel in reversed(written):
+            shutil.copy2(backups[rel], ROOT / rel)
         raise
+
+    print("Quote diagnostics V1.2 repair applied.")
+    print("Modified files:")
+    for rel in changed:
+        print(f"  {rel}")
+    print("Backups:")
+    for backup in backups.values():
+        print(f"  {backup.relative_to(ROOT)}")
+    print("No Git commands were run.")
 
 if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
         print(f"ERROR: {type(exc).__name__}: {exc}")
-        print("No changes were made unless a write failed; write failures were rolled back.")
         sys.exit(1)
