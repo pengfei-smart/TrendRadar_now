@@ -393,16 +393,19 @@ def main() -> int:
         written.append(RUNNER_PATH)
         TEST_PATH.write_text(tests_updated, encoding="utf-8", newline="")
         written.append(TEST_PATH)
+        require(
+            "_quote_diagnostics_snapshot" in RUNNER_PATH.read_text(encoding="utf-8"),
+            "Post-write verification failed for runner.py",
+        )
+        require(
+            "RunnerQuoteDiagnosticsB1Tests" in TEST_PATH.read_text(encoding="utf-8"),
+            "Post-write verification failed for test_runner.py",
+        )
     except Exception:
         for path in reversed(written):
             backup = backups[path]
             shutil.copy2(backup, path)
         raise
-
-    require("_quote_diagnostics_snapshot" in RUNNER_PATH.read_text(encoding="utf-8"),
-            "Post-write verification failed for runner.py")
-    require("RunnerQuoteDiagnosticsB1Tests" in TEST_PATH.read_text(encoding="utf-8"),
-            "Post-write verification failed for test_runner.py")
 
     print("B1 patch applied successfully.")
     print("Modified files:")
