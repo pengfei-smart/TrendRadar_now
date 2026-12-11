@@ -112,11 +112,13 @@ def main():
         "preserve safe batch error type diagnostics"
     )
 
-    import_anchor = "from trendradar.market_data.workflow import run_market_workflow\\n"
-    import_new = ("from trendradar.market_data.workflow import (\\n"
-                  "    run_market_workflow,\\n"
-                  "    _quote_diagnostics_snapshot,\\n"
-                  ")\\n")
+    import_anchor = "from trendradar.market_data.workflow import run_market_workflow\n"
+    import_new = (
+        "from trendradar.market_data.workflow import (\n"
+        "    run_market_workflow,\n"
+        "    _quote_diagnostics_snapshot,\n"
+        ")\n"
+    )
     updated[WORKFLOW_TEST] = replace_once(
         updated[WORKFLOW_TEST], import_anchor, import_new,
         "import workflow diagnostics helper in tests"
