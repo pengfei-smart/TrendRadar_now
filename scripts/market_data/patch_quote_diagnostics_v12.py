@@ -27,6 +27,22 @@ GOOD_BLOCK = '''        self.last_diagnostics = {
         }
 '''
 
+def read(rel: str) -> str:
+    path = ROOT / rel
+    if not path.is_file():
+        raise RuntimeError(f"missing target: {rel}")
+    return path.read_text(encoding="utf-8")
+
+def write(path: pathlib.Path, text: str) -> None:
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        stream.write(text)
+
+def replace_once(text: str, old: str, new: str, label: str) -> str:
+    count = text.count(old)
+    if count != 1:
+        raise RuntimeError(f"{label}: expected exactly one anchor, found {count}")
+    return text.replace(old, new, 1)
+
 def method_span(source: str, cls_name: str, method_name: str):
     tree = ast.parse(source)
     cls = next((n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls_name), None)
