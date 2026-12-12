@@ -27,11 +27,11 @@ jobs:
       PYTHONUTF8: "1"
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.13"
       - name: Install test dependencies
@@ -39,7 +39,37 @@ jobs:
           python -m pip install -r requirements.txt "openpyxl>=3.1.5,<4" "pandas>=2.2.3,<4" "json-repair>=0.58.3,<1"
           python -m pip check
       - name: Verify V15 migration and the offline radar execution chain
+        env:
+          TRENDRADAR_TEST_REPORT_EXPORT: ${{ runner.temp }}/offline-radar
         run: python -m unittest -v tests.market_data.test_v15_migration tests.market_data.test_v15_offline tests.market_data.test_radar_execution_chain
+      - name: Check the four synthetic reports
+        shell: bash
+        working-directory: ${{ runner.temp }}/offline-radar
+        run: |
+          test "$(find . -type f | wc -l)" -eq 4
+          sha256sum 88-normal.json 89-incomplete.json 90-outage.json 91-recovered.json | tee SHA256SUMS
+      - name: Save offline radar reports
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: offline-radar-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/offline-radar/*.json
+            ${{ runner.temp }}/offline-radar/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+      - name: Retrieve the saved reports
+        if: github.event_name != 'pull_request'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: offline-radar-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/retrieved-radar
+      - name: Compare downloaded reports with original checksums
+        if: github.event_name != 'pull_request'
+        working-directory: ${{ runner.temp }}/retrieved-radar
+        run: |
+          diff -r "$RUNNER_TEMP/offline-radar" .
+          sha256sum --check --strict "$RUNNER_TEMP/offline-radar/SHA256SUMS"
       - name: Run market data tests
         run: python -m unittest discover -s tests/market_data -v
       - name: Run repository regression tests

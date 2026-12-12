@@ -556,6 +556,8 @@ def run_market_workflow(
                 quote_diagnostics=report.metadata["quote_diagnostics"],
                 default_dir=context.db_path.parent,
             )
+            if report.metadata["execution_report"]["latest_status"] == "blocked":
+                raise ValueError("History saved but latest report could not be validated")
         except Exception as exc:
             # Database work is already final. Preserve any earlier failed outcome.
             report.add_error(stage="execution_report", error=exc)

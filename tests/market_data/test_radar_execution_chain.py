@@ -182,6 +182,80 @@ class RadarExecutionChainTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT status,candidate_count FROM radar_runs WHERE run_id=88").fetchone(),
                              ("success", 2))
 
+    def test_broken_latest_marks_workflow_partial_without_losing_history(self):
+        latest = self.root / "latest_scheduled_radar_report.json"
+        for invalid in ('{', '[]', '{"completed_at":"bad"}'):
+            with self.subTest(invalid=invalid):
+                latest.write_text(invalid, encoding="utf-8")
+                result = self.scheduled(QuoteFetcher([provider(response(row("600000"), row("600001")))]))
+                self.assertEqual(result["status"], "partial")
+                self.assertEqual(result["errors"][-1]["stage"], "execution_report")
+                files = result["metadata"]["execution_report"]
+                self.assertEqual(files["latest_status"], "blocked")
+                self.assertEqual(latest.read_text(encoding="utf-8"), invalid)
+                history = json.loads(Path(files["history_path"]).read_text(encoding="utf-8"))
+                self.assertEqual(history["radar_status"], "success")
+                self.assertEqual(history["database_persistence_status"], "success")
+
+    def test_concurrent_newer_latest_does_not_downgrade_workflow(self):
+        latest = self.root / "latest_scheduled_radar_report.json"
+        newer = '{"completed_at":"2099-01-01T01:02:03+08:00"}'
+        latest.write_text(newer, encoding="utf-8")
+        result = self.scheduled(QuoteFetcher([provider(response(row("600000"), row("600001")))]))
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(result["metadata"]["execution_report"]["latest_status"], "kept_newer")
+        self.assertEqual(latest.read_text(encoding="utf-8"), newer)
+
+    def test_broken_latest_preserves_radar_failure(self):
+        (self.root / "latest_scheduled_radar_report.json").write_text("{", encoding="utf-8")
+        result = self.scheduled(QuoteFetcher([provider(requests.Timeout())]))
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["metadata"]["execution_report"]["latest_status"], "blocked")
+        self.assertEqual(result["errors"][-1]["stage"], "execution_report")
+
+    def test_scheduled_recovery_and_report_retention(self):
+        """Repeat one event across four runs on a single migrated database."""
+        export = os.environ.get("TRENDRADAR_TEST_REPORT_EXPORT")
+        if export:
+            Path(export).mkdir(parents=True, exist_ok=False)
+        scenarios = [
+            ("normal", "success", 2, response(row("600000"), row("600001"))),
+            ("incomplete", "partial", 1, response(row("600000"))),
+            ("outage", "failed", 0, requests.Timeout("fixture-transport-detail")),
+            ("recovered", "success", 2, response(row("600000"), row("600001"))),
+        ]
+        saved = {}
+        for run_id, (label, status, count, reply) in enumerate(scenarios, 88):
+            with patch("socket.socket.connect", side_effect=AssertionError("offline only")) as connect:
+                result = self.scheduled(QuoteFetcher([provider(reply)]))
+                connect.assert_not_called()
+            history = self.check_result(result, status, count, run_id)
+            self.assertEqual(history["quote_diagnostics"]["returned_count"], count)
+            self.assertTrue(result["metadata"]["event_review"]["guard_denied"])
+            files = result["metadata"]["execution_report"]
+            self.assertEqual(files["latest_status"], "updated")
+            saved[Path(files["history_path"])] = history
+            if status == "failed":
+                self.assertEqual(history["error"]["stage"], "radar_scan")
+            if export:
+                # Only export generated JSON from these offline fixtures.
+                public = dict(history)
+                for field in ("database_start", "persistence"):
+                    public[field] = {k: v for k, v in history[field].items() if k != "db_path"}
+                payload = json.dumps(public, ensure_ascii=False, indent=2, allow_nan=False)
+                self.assertNotIn(str(self.root), payload)
+                self.assertNotIn("fixture-transport-detail", payload)
+                (Path(export) / f"{run_id}-{label}.json").write_text(payload, encoding="utf-8")
+                print(f"Offline radar {run_id} {label} status={status} candidates={count}")
+        self.assertEqual(len(saved), 4)
+        for path, expected in saved.items():
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), expected)
+        with closing(sqlite3.connect(self.db)) as db:
+            self.assertEqual(db.execute("PRAGMA integrity_check").fetchall(), [("ok",)])
+            self.assertEqual(db.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone(), ("15",))
+            self.assertEqual(db.execute("SELECT count(*) FROM market_events").fetchone(), (1,))
+            self.assertEqual(db.execute("SELECT count(*) FROM radar_candidates WHERE run_id IN (3,12)").fetchone(), (2,))
+
     def test_manual_runner_uses_same_provider_and_persistence_contract(self):
         result = run_once(db_path=str(self.db), events=[self.event], push_limit=1,
                           quote_fetcher=QuoteFetcher([provider(response(row("600001")))]))

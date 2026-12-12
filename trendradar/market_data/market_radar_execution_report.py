@@ -136,12 +136,12 @@ def _parse_report_timestamp(value: object):
         return None
 
 
-def _write_latest_if_newer(path: Path, payload: Mapping[str, Any]) -> bool:
-    """Update latest only when both timestamps prove the incoming report is newer."""
+def _update_latest(path: Path, payload: Mapping[str, Any]) -> str:
+    """Distinguish a valid concurrent update from an unreadable latest file."""
     lock_path = path.with_name(f".{path.name}.lock")
     incoming_time = _parse_report_timestamp(payload.get("completed_at"))
     if incoming_time is None:
-        return False
+        return "blocked"
 
     with _exclusive_file_lock(lock_path):
         if path.exists():
@@ -149,15 +149,21 @@ def _write_latest_if_newer(path: Path, payload: Mapping[str, Any]) -> bool:
                 current = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, ValueError, TypeError):
                 # An unreadable existing latest is preserved rather than overwritten.
-                return False
+                return "blocked"
             if not isinstance(current, Mapping):
-                return False
+                return "blocked"
             current_time = _parse_report_timestamp(current.get("completed_at"))
-            if current_time is None or current_time >= incoming_time:
-                return False
+            if current_time is None:
+                return "blocked"
+            if current_time >= incoming_time:
+                return "kept_newer"
 
         _atomic_write_json(path, payload)
-        return True
+        return "updated"
+
+
+def _write_latest_if_newer(path: Path, payload: Mapping[str, Any]) -> bool:
+    return _update_latest(path, payload) == "updated"
 
 
 def _safe_component(value: object, fallback: str) -> str:
@@ -534,8 +540,9 @@ def write_market_radar_execution_report(
     latest_path = report_dir / "latest_scheduled_radar_report.json"
 
     _atomic_write_json(history_path, report)
-    _write_latest_if_newer(latest_path, report)
+    latest_status = _update_latest(latest_path, report)
     return {
+        "latest_status": latest_status,
         "history_path": str(history_path),
         "latest_path": str(latest_path),
         "run_id": str(report["run_id"]),
