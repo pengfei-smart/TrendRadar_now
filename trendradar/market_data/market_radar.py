@@ -33,6 +33,7 @@ class MarketRadar:
         self.push_limit = max(1, push_limit)
         self.relation_store = relation_store
         self.result_store = result_store
+        self.last_run_id: int | None = None
         self.max_quote_age_seconds = max(1, max_quote_age_seconds)
         self.clock = clock or (lambda: datetime.now(_SHANGHAI_TZ))
 
@@ -40,6 +41,8 @@ class MarketRadar:
               trusted_relations: Mapping[str, Sequence[MappingEvidence]] | None = None,
               direct_event_evidence: Mapping[str, Sequence[MappingEvidence]] | None = None,
               limit_results: bool = True) -> tuple[list[Candidate], str, str, str]:
+        if isinstance(self.quote_fetcher, QuoteFetcher):
+            self.quote_fetcher.reset_diagnostics()
         direct_event_evidence = direct_event_evidence or {}
         relation_map = trusted_relations
         if relation_map is None:
@@ -79,10 +82,8 @@ class MarketRadar:
         else:
             quote_items, quote_source = fetched, getattr(self.quote_fetcher, "source_name", "")
         quotes = {q.code: q for q in quote_items}
-        quote_data_at = max((
-            q.source_timestamp for q in quote_items
-            if q.timestamp_quality == "provider" and q.source_timestamp
-        ), default="")
+        quote_data_at = ""
+        latest_accepted = None
 
         candidates: list[Candidate] = []
         eligible_security_count = sum(1 for code in codes if code in securities and securities[code].listing_status == "active" and not securities[code].risk_flag)
@@ -120,7 +121,12 @@ class MarketRadar:
             if quote.change_pct is None or quote.turnover is None or quote.turnover < 0:
                 continue
             candidates.append(score_candidate(security, evidence, quote))
-        quality_status = "success" if len(candidates) == eligible_security_count else "partial"
+            if latest_accepted is None or quote_time > latest_accepted:
+                latest_accepted = quote_time
+                quote_data_at = quote.source_timestamp
+        diagnostics = getattr(self.quote_fetcher, "last_diagnostics", None)
+        degraded = isinstance(diagnostics, dict) and diagnostics.get("status") in ("partial", "failed")
+        quality_status = "success" if len(candidates) == eligible_security_count and not degraded else "partial"
         return rank_candidates(candidates, self.max_candidates if not limit_results else self.push_limit), quote_source, quote_data_at, quality_status
 
     def scan(self, events: Sequence[MarketEvent], securities: Mapping[str, Security],
@@ -184,7 +190,9 @@ class MarketRadar:
         )
 
         started = perf_counter()
+        self.last_run_id = None
         run_id = self.result_store.start_run(run_at, run_type, notes)
+        self.last_run_id = run_id
 
         try:
             ranked, actual_source, actual_data_at, quality_status = self._scan(
@@ -233,7 +241,7 @@ class MarketRadar:
                     quote_source=quote_source,
                     quote_data_at=quote_data_at,
                     duration_ms=int((perf_counter() - started) * 1000),
-                    notes=f"{notes} | {type(exc).__name__}: {exc}".strip(" |"),
+                    notes=f"{notes} | {type(exc).__name__}".strip(" |"),
                 )
             except Exception:
                 logger.exception(

@@ -1,3 +1,4 @@
+from contextlib import closing
 # 本文件测试市场数据库schema版本、主数据UPSERT、事件幂等和多行情源唯一约束，属于数据库详细设计阶段。
 """SQLite market storage tests."""
 
@@ -13,7 +14,7 @@ from trendradar.market_data.models import MarketEvent, Security, QuoteSnapshot
 
 class MarketStorageTests(unittest.TestCase):
 
-    def test_event_review_schema_v14_is_created_and_append_only(self):
+    def test_event_review_schema_v15_is_created_and_append_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             storage = MarketStorage(str(Path(tmp) / "market.db"))
             storage.save_events([MarketEvent("review-event", "test", "审查事件", "2026-11-18")])
@@ -21,7 +22,7 @@ class MarketStorageTests(unittest.TestCase):
                 version = connection.execute(
                     "SELECT value FROM schema_meta WHERE key='schema_version'"
                 ).fetchone()[0]
-                self.assertEqual(version, "14")
+                self.assertEqual(version, "15")
                 expected = {
                     "event_review_runs", "event_review_evidence",
                     "event_reviewer_assessments", "event_review_adjudications",
@@ -304,7 +305,7 @@ class MarketStorageTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     connection.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()[0],
-                    "14",
+                    "15",
                 )
                 self.assertEqual(connection.execute("PRAGMA quick_check").fetchone()[0], "ok")
 
@@ -946,6 +947,78 @@ class MarketStorageTests(unittest.TestCase):
                 source["last_success_at"],
                 "2026-11-24T08:00:00+08:00",
             )
+
+
+    def test_v15_radar_runs_migration_preserves_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "market.db"
+            storage = MarketStorage(str(db_path))
+            storage.upsert_securities([Security("600000", "浦发银行", "SH")])
+            with storage.connect() as conn:
+                conn.execute(
+                    "INSERT INTO radar_runs(run_at,run_type,status,candidate_count) VALUES(?,?,?,?)",
+                    ("2026-12-01T14:33:00+08:00", "manual", "success", 1),
+                )
+                conn.execute(
+                    "INSERT INTO radar_candidates(run_id,code,tier,score) VALUES(1,'600000','A',88.5)"
+                )
+
+            # Build a V14 fixture with FK enforcement disabled before the transaction.
+            with closing(sqlite3.connect(db_path)) as conn:
+                conn.execute("PRAGMA foreign_keys=OFF")
+                conn.execute("BEGIN")
+                ddl = conn.execute(
+                    "SELECT sql FROM sqlite_master WHERE type='table' AND name='radar_runs'"
+                ).fetchone()[0]
+                import re
+                old = re.sub(
+                    r"(?is)CHECK\s*\(\s*run_type\s+IN\s*\(\s*"
+                    r"'snapshot'\s*,\s*'intraday'\s*,\s*'backfill'\s*,\s*'manual'\s*,\s*'scheduled'\s*\)\s*\)",
+                    "CHECK (run_type IN ('snapshot','intraday','backfill','manual'))",
+                    ddl, count=1,
+                )
+                self.assertNotEqual(old, ddl)
+                old = re.sub(r"(?is)CREATE\s+TABLE\s+radar_runs\b",
+                             "CREATE TABLE radar_runs_v14", old, count=1)
+                conn.execute(old)
+                cols = [row[1] for row in conn.execute("PRAGMA table_info(radar_runs)")]
+                names = ",".join('"' + name + '"' for name in cols)
+                conn.execute("INSERT INTO radar_runs_v14 (" + names + ") SELECT " + names + " FROM radar_runs")
+                conn.execute("DROP TABLE radar_runs")
+                conn.execute("ALTER TABLE radar_runs_v14 RENAME TO radar_runs")
+                conn.execute("UPDATE schema_meta SET value='14' WHERE key='schema_version'")
+                conn.commit()
+
+            migrated = MarketStorage(str(db_path))
+            with migrated.connect() as conn:
+                prior = conn.execute(
+                    "SELECT run_type,status,candidate_count FROM radar_runs WHERE run_id=1"
+                ).fetchone()
+                candidate = conn.execute(
+                    "SELECT code,tier,score FROM radar_candidates WHERE run_id=1"
+                ).fetchone()
+                conn.execute(
+                    "INSERT INTO radar_runs(run_at,run_type) VALUES(?,?)",
+                    ("2026-12-02T08:33:00+08:00", "scheduled"),
+                )
+                version = conn.execute(
+                    "SELECT value FROM schema_meta WHERE key='schema_version'"
+                ).fetchone()[0]
+                violations = conn.execute("PRAGMA foreign_key_check").fetchall()
+                indexes = {row[0] for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='index'"
+                )}
+            self.assertEqual(tuple(prior), ("manual", "success", 1))
+            self.assertEqual(tuple(candidate), ("600000", "A", 88.5))
+            self.assertEqual(version, "15")
+            self.assertEqual(violations, [])
+            self.assertIn("idx_radar_candidates_run_score", indexes)
+            MarketStorage(str(db_path))
+            with closing(sqlite3.connect(db_path)) as conn:
+                self.assertEqual(conn.execute("SELECT COUNT(*) FROM radar_candidates").fetchone()[0], 1)
+                self.assertEqual(conn.execute(
+                    "SELECT COUNT(*) FROM radar_runs WHERE run_type='scheduled'"
+                ).fetchone()[0], 1)
 
 
 if __name__ == "__main__":

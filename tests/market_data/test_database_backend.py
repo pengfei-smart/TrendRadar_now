@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from botocore.exceptions import ClientError
 
+from trendradar.market_data.storage import MarketStorage
 from trendradar.market_data.database_backend import (
     MarketDatabaseBackend,
     MarketDatabaseConfigurationError,
@@ -43,7 +44,7 @@ def make_valid_database_bytes():
         connection.execute(
             """
             INSERT INTO schema_meta (key, value)
-            VALUES ('schema_version', '14')
+            VALUES ('schema_version', '15')
             """
         )
         connection.execute(
@@ -151,7 +152,7 @@ class MarketDatabaseBackendTests(unittest.TestCase):
             result["size_bytes"],
             len(self.client.download_content),
         )
-        self.assertEqual(result["schema_version"], 14)
+        self.assertEqual(result["schema_version"], MarketStorage.SCHEMA_VERSION)
 
     def test_download_missing_database_raises_not_found(self):
         self.client.download_error = make_client_error(

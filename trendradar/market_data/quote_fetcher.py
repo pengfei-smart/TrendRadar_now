@@ -6,6 +6,7 @@ Eastmoney public endpoints are unofficial and do not provide a contractual SLA.
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Iterable, Mapping, Protocol, Sequence
@@ -54,6 +55,13 @@ def _parse_number(value: object, *, allow_zero: bool = True) -> float | None:
     return parsed
 
 
+def _is_finite_number(value: object) -> bool:
+    try:
+        return math.isfinite(float(value))
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
 def _provider_timestamp(value: object) -> tuple[str, str]:
     """Return a trustworthy provider timestamp and its quality classification."""
     if value is None or value == "" or value == "-" or value == "—":
@@ -64,6 +72,12 @@ def _provider_timestamp(value: object) -> tuple[str, str]:
     try:
         if parsed > 10_000_000_000:
             parsed /= 1000
+
+        # Allow minor clock skew, but reject provider timestamps
+        # that are more than 120 seconds ahead of local UTC time.
+        if parsed > datetime.now(timezone.utc).timestamp() + 120:
+            return "", "invalid"
+
         timestamp = datetime.fromtimestamp(
             parsed, timezone.utc
         ).astimezone(pytz.timezone("Asia/Shanghai")).isoformat(timespec="seconds")
@@ -146,6 +160,13 @@ class EastmoneyBatchQuoteProvider:
                 continue
             by_code[code] = security
         if not by_code:
+            self.last_batch_diagnostics = {
+                "requested_batches": 0,
+                "successful_batches": 0,
+                "failed_batches": 0,
+                "failed_batch_errors": [],
+                "invalid_security_code_count": 0,
+            }
             return []
 
         secid_to_code = {eastmoney_secid(item): code for code, item in by_code.items()}
@@ -154,12 +175,46 @@ class EastmoneyBatchQuoteProvider:
         output: list[QuoteSnapshot] = []
         seen: set[str] = set()
 
-        for start in range(0, len(secids), self.batch_size):
+        batch_errors: list[QuoteSourceError] = []
+        # Bounded diagnostics retain the existing fetch_quotes() return contract.
+        self.last_batch_diagnostics = {
+            "requested_batches": (len(secids) + self.batch_size - 1) // self.batch_size,
+            "successful_batches": 0,
+            "failed_batches": 0,
+            "failed_batch_errors": [],
+            "invalid_security_code_count": 0,
+        }
+        for batch_number, start in enumerate(
+            range(0, len(secids), self.batch_size), start=1
+        ):
             batch = secids[start:start + self.batch_size]
-            records = self._fetch_batch(batch)
+            try:
+                records = self._fetch_batch(batch)
+            except QuoteSourceError as exc:
+                batch_errors.append(exc)
+                self.last_batch_diagnostics["failed_batches"] += 1
+                self.last_batch_diagnostics["failed_batch_errors"].append({
+                    "batch": batch_number,
+                    # _fetch_batch wraps transport exceptions in QuoteSourceError;
+                    # expose the underlying cause type when available.
+                    "error_type": (
+                        type(exc.__cause__).__name__
+                        if exc.__cause__ is not None
+                        else type(exc).__name__
+                    ),
+                })
+                continue
+            self.last_batch_diagnostics["successful_batches"] += 1
             for record in records:
                 code_raw = str(record.get("f12", "")).strip()
-                if not code_raw.isdigit():
+                # Provider f12 values must be ASCII numeric codes, at most 6 digits.
+                if (
+                    not code_raw
+                    or not code_raw.isascii()
+                    or not code_raw.isdigit()
+                    or len(code_raw) > 6
+                ):
+                    self.last_batch_diagnostics["invalid_security_code_count"] += 1
                     continue
                 code = normalize_security_code(code_raw)
                 if code not in by_code:
@@ -193,6 +248,8 @@ class EastmoneyBatchQuoteProvider:
                 ))
 
         if not output:
+            if batch_errors:
+                raise QuoteSourceError("行情批次全部请求失败") from batch_errors[0]
             raise QuoteSourceError("东方财富批量行情未返回可用候选报价")
         return output
 
@@ -205,6 +262,18 @@ class QuoteFetcher:
         if not self.providers:
             raise ValueError("至少需要配置一个行情provider")
         self._closed = False
+        self.reset_diagnostics()
+
+    def reset_diagnostics(self) -> None:
+        """Start a new attempt, including attempts with no eligible codes."""
+        self.last_diagnostics = {
+            "status": "not_run",
+            "requested_count": 0,
+            "returned_count": 0,
+            "provider_count": len(self.providers),
+            "failed_provider_count": 0,
+            "providers": [],
+        }
 
     def close(self) -> None:
         """关闭当前 QuoteFetcher 持有的 Provider。"""
@@ -229,7 +298,9 @@ class QuoteFetcher:
             ) from errors[0]
 
     def fetch(self, securities: Sequence[Security]) -> tuple[list[QuoteSnapshot], str]:
+        self.reset_diagnostics()
         if not securities:
+            self.last_diagnostics["status"] = "not_run"
             return [], "empty_candidate_set"
 
         requested_by_code: dict[str, Security] = {}
@@ -240,46 +311,116 @@ class QuoteFetcher:
         collected: dict[str, QuoteSnapshot] = {}
         successful_sources: list[str] = []
         errors: list[str] = []
+        provider_diagnostics: list[dict] = []
+        self.last_diagnostics.update({
+            "status": "failed",
+            "requested_count": len(requested_by_code),
+        })
 
-        for provider in self.providers:
-            missing_codes = set(requested_by_code) - set(collected)
-            if not missing_codes:
-                break
-            missing_securities = [requested_by_code[code] for code in sorted(missing_codes)]
-            try:
-                quotes = list(provider.fetch_quotes(missing_securities))
-                if not quotes:
-                    raise QuoteSourceError("行情源返回零条候选报价")
+        try:
+            for provider in self.providers:
+                missing_codes = set(requested_by_code) - set(collected)
+                if not missing_codes:
+                    break
+                missing_securities = [requested_by_code[code] for code in sorted(missing_codes)]
+                provider_record = {
+                    "source": str(getattr(provider, "source_name", "unknown"))[:80],
+                    "requested_count": len(missing_securities),
+                    "returned_count": 0,
+                    "status": "failed",
+                    "error_type": None,
+                    "requested_batches": 0,
+                    "successful_batches": 0,
+                    "failed_batches": 0,
+                    "invalid_security_code_count": 0,
+                }
+                try:
+                    quotes = list(provider.fetch_quotes(missing_securities))
+                    if not quotes:
+                        raise QuoteSourceError("行情源返回零条候选报价")
 
-                source_quotes: dict[str, QuoteSnapshot] = {}
-                for quote in quotes:
-                    if not isinstance(quote, QuoteSnapshot):
-                        raise QuoteSourceError("行情源返回了非QuoteSnapshot记录")
-                    try:
-                        code = normalize_security_code(quote.code)
-                    except ValueError as exc:
-                        raise QuoteSourceError(f"行情源返回非法证券代码: {quote.code}") from exc
-                    if code not in missing_codes:
-                        raise QuoteSourceError(f"行情源返回非本次请求候选证券: {code}")
-                    if code in source_quotes:
-                        raise QuoteSourceError(f"行情源返回重复证券代码: {code}")
-                    source_quotes[code] = quote if quote.code == code else replace(quote, code=code)
+                    source_quotes: dict[str, QuoteSnapshot] = {}
+                    for quote in quotes:
+                        if not isinstance(quote, QuoteSnapshot):
+                            raise QuoteSourceError("行情源返回了非QuoteSnapshot记录")
+                        try:
+                            code = normalize_security_code(quote.code)
+                        except ValueError as exc:
+                            raise QuoteSourceError("行情源返回非法证券代码") from exc
+                        if code not in missing_codes:
+                            raise QuoteSourceError("行情源返回非本次请求候选证券")
+                        if code in source_quotes:
+                            raise QuoteSourceError("行情源返回重复证券代码")
+                        if not _is_finite_number(quote.price) or float(quote.price) <= 0:
+                            raise QuoteSourceError("行情价格缺失或无效")
+                        if quote.change_pct is not None and not _is_finite_number(quote.change_pct):
+                            raise QuoteSourceError("行情涨跌幅无效")
+                        for field in ("turnover", "volume_ratio"):
+                            value = getattr(quote, field)
+                            if value is not None and (
+                                not _is_finite_number(value) or float(value) < 0
+                            ):
+                                raise QuoteSourceError(f"行情{field}无效")
+                        source_quotes[code] = quote if quote.code == code else replace(quote, code=code)
 
-                collected.update(source_quotes)
-                if source_quotes:
-                    successful_sources.append(provider.source_name)
-            except (QuoteSourceError, requests.RequestException) as exc:
-                errors.append(f"{provider.source_name}: {exc}")
+                    collected.update(source_quotes)
+                    provider_record["returned_count"] = len(source_quotes)
+                    provider_record["status"] = "success"
+                    successful_sources.append(provider_record["source"])
+                except (QuoteSourceError, requests.RequestException) as exc:
+                    errors.append(provider_record["source"])
+                    provider_record["error_type"] = type(exc).__name__
+                finally:
+                    raw_diag = getattr(provider, "last_batch_diagnostics", None)
+                    if isinstance(raw_diag, dict):
+                        for key in (
+                            "requested_batches", "successful_batches",
+                            "failed_batches", "invalid_security_code_count",
+                        ):
+                            value = raw_diag.get(key)
+                            if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                                provider_record[key] = min(value, 1000000)
+                        failed = raw_diag.get("failed_batch_errors")
+                        if isinstance(failed, list):
+                            provider_record["batch_error_types"] = [
+                                str(item.get("error_type", "Unknown"))[:80]
+                                for item in failed[:20]
+                                if isinstance(item, dict)
+                            ]
+                    provider_diagnostics.append(provider_record)
+                    self.last_diagnostics["providers"] = provider_diagnostics[:20]
 
-        if not collected:
-            raise QuoteSourceError("所有行情源均失败；" + " | ".join(errors))
+            if not collected:
+                self.last_diagnostics.update({
+                    "status": "failed",
+                    "returned_count": 0,
+                })
+                raise QuoteSourceError("所有行情源均失败")
 
-        # A partial quote set is still useful to the caller, which marks the
-        # radar run partial based on candidate coverage. Do not discard valid
-        # primary data because a fallback source failed.
-        source_label = "+".join(successful_sources) or "unknown_source"
-        if len(collected) < len(requested_by_code):
-            source_label += f":partial_{len(collected)}_of_{len(requested_by_code)}"
-            if errors:
-                source_label += ":fallback_errors"
-        return list(collected.values()), source_label
+            source_label = "+".join(successful_sources) or "unknown_source"
+            if len(collected) < len(requested_by_code):
+                source_label += f":partial_{len(collected)}_of_{len(requested_by_code)}"
+                if errors:
+                    source_label += ":fallback_errors"
+
+            self.last_diagnostics.update({
+                "status": "partial" if (
+                    len(collected) < len(requested_by_code)
+                    or any(p["failed_batches"] for p in provider_diagnostics)
+                    or errors
+                ) else "success",
+                "returned_count": len(collected),
+                "providers": provider_diagnostics[:20],
+                "failed_provider_count": sum(1 for p in provider_diagnostics if p["status"] == "failed"),
+            })
+            return list(collected.values()), source_label
+        except Exception:
+            if self.last_diagnostics.get("status") != "failed":
+                self.last_diagnostics["status"] = "failed"
+            self.last_diagnostics["returned_count"] = len(collected)
+            self.last_diagnostics["providers"] = provider_diagnostics[:20]
+            self.last_diagnostics["failed_provider_count"] = sum(
+                1 for item in provider_diagnostics if item["status"] == "failed"
+            )
+            raise
+

@@ -128,7 +128,7 @@ class EventReviewPricingRepositoryTests(unittest.TestCase):
                 "SELECT COUNT(*) FROM sqlite_master WHERE type='table' "
                 "AND name='event_review_model_pricing'"
             ).fetchone()[0]
-        self.assertEqual(version, "14")
+        self.assertEqual(version, str(MarketStorage.SCHEMA_VERSION))
         self.assertEqual(event_count, 1)
         self.assertEqual(pricing_table, 1)
 

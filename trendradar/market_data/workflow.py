@@ -16,6 +16,9 @@ from trendradar.market_data.event_review_repository import EventReviewRepository
 from trendradar.market_data.macro_event_fetcher import MacroEventFetcher
 from trendradar.market_data.market_radar import MarketRadar
 from trendradar.market_data.models import MarketEvent
+from trendradar.market_data.market_radar_execution_report import write_market_radar_execution_report
+from trendradar.market_data.runner import run_prepared_scan, _quote_diagnostics_snapshot
+from trendradar.market_data.storage import MarketStorage
 from trendradar.market_data.quote_fetcher import (
     EastmoneyBatchQuoteProvider,
     QuoteFetcher,
@@ -221,6 +224,7 @@ def run_market_workflow(
     max_candidates: int = 100,
     push_limit: int = 10,
     run_type: str = "scheduled",
+    schedule: object | None = None,
 ) -> dict[str, Any]:
     """Execute one independent market workflow run.
 
@@ -239,6 +243,8 @@ def run_market_workflow(
     lifecycle: MarketDatabaseLifecycle | None = None
     lifecycle_started = False
     quote_fetcher_owned = quote_fetcher is None
+    scan = None
+    report.metadata["quote_diagnostics"] = {"status": "not_run"}
 
     try:
         # Strictly validate remote mode. Never silently downgrade remote to local.
@@ -259,7 +265,7 @@ def run_market_workflow(
             backend=context.remote_database_backend,
             storage_mode=storage_mode,
             run_id=context.run_id,
-            expected_schema_version=14,
+            expected_schema_version=MarketStorage.SCHEMA_VERSION,
         )
 
         database_started_at = _now()
@@ -403,26 +409,13 @@ def run_market_workflow(
         )
 
         try:
-            selected, radar_run_id = radar.scan_and_persist_with_run(
-                events,
-                securities,
-                run_at=_now(),
-                run_type=run_type,
+            scan = run_prepared_scan(
+                radar=radar, result_store=result_store, quote_fetcher=quote_fetcher,
+                event_list=events, securities=securities, run_type=run_type,
             )
-
-            persisted_run = result_store.get_run(radar_run_id)
-            run_record = (
-                persisted_run.get("run")
-                if isinstance(persisted_run, dict)
-                else None
-            )
-
-            radar_status = (
-                run_record.get("status", "")
-                if isinstance(run_record, dict)
-                else ""
-            )
-
+            run_record = scan["run"]
+            radar_status = scan["status"]
+            report.metadata["quote_diagnostics"] = scan["quote_diagnostics"]
             message = ""
             if radar_status not in {"success", "partial", "failed"}:
                 radar_status = "partial"
@@ -431,7 +424,7 @@ def run_market_workflow(
                 )
 
             metrics = {
-                "selected_count": len(selected),
+                "selected_count": scan["selected_count"],
             }
 
             if isinstance(run_record, dict):
@@ -451,7 +444,11 @@ def run_market_workflow(
             )
 
         except Exception as exc:
-            logger.exception("Market radar scan failed")
+            logger.error("Market radar scan failed (%s)", type(exc).__name__)
+            report.metadata["quote_diagnostics"] = _quote_diagnostics_snapshot(quote_fetcher)
+            scan = {"status": "failed", "event_count": len(events), "security_count": len(securities)}
+            if isinstance(radar.last_run_id, int):
+                scan["run"] = {"run_id": radar.last_run_id}
             report.add_error(stage="radar_scan", error=exc)
 
             _stage(
@@ -538,6 +535,32 @@ def run_market_workflow(
                 )
 
     report.finalize(completed_at=_now())
+    if run_type == "scheduled":
+        stages = {stage.name: stage for stage in report.stages}
+        failed = next((stage for stage in report.stages if stage.status == "failed"), None)
+        reason = "persistence_failed" if "database_finish" in stages and stages["database_finish"].status == "failed" else None
+        collection = stages.get("event_collection")
+        payload = {
+            "status": "completed" if report.status == "success" else report.status,
+            "scan": scan,
+            "database": report.database.get("start"),
+            "persistence": report.database.get("finish"),
+            "events": {"status": collection.status, **collection.metrics} if collection else None,
+            "reason": reason or (failed.name if failed else None),
+            "error_type": failed.error_type if failed else None,
+        }
+        try:
+            report.metadata["execution_report"] = write_market_radar_execution_report(
+                result=payload, schedule=schedule,
+                started_at=report.started_at, date_str=report.started_at[:10],
+                quote_diagnostics=report.metadata["quote_diagnostics"],
+                default_dir=context.db_path.parent,
+            )
+        except Exception as exc:
+            # Database work is already final. Preserve any earlier failed outcome.
+            report.add_error(stage="execution_report", error=exc)
+            _stage(report, "execution_report", "partial", started_at=_now(), error=exc)
+            report.finalize(completed_at=_now())
     return report.to_dict()
 
 

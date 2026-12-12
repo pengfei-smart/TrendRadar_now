@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import Mock, patch, call
 
 from trendradar.market_data.workflow_context import MarketWorkflowContext
+from trendradar.market_data.storage import MarketStorage
 
 
 class MarketWorkflowContextTests(unittest.TestCase):
@@ -121,7 +122,7 @@ class MarketWorkflowContextTests(unittest.TestCase):
         backend.assert_called_once_with(
             remote_config,
             object_key="market/market.db",
-            expected_schema_version=14,
+            expected_schema_version=MarketStorage.SCHEMA_VERSION,
         )
 
     def test_remote_backend_is_not_used_during_context_initialization(self):

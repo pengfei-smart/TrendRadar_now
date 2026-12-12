@@ -20,7 +20,8 @@ class RadarResultStore:
             conn.execute("""CREATE TABLE IF NOT EXISTS radar_runs (
                 run_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 run_at TEXT NOT NULL,
-                run_type TEXT NOT NULL DEFAULT 'snapshot',
+                run_type TEXT NOT NULL DEFAULT 'snapshot'
+                    CHECK (run_type IN ('snapshot','intraday','backfill','manual','scheduled')),
                 status TEXT NOT NULL DEFAULT 'started' CHECK(status IN ('started','success','partial','failed')),
                 candidate_count INTEGER NOT NULL DEFAULT 0,
                 pushed_count INTEGER NOT NULL DEFAULT 0,

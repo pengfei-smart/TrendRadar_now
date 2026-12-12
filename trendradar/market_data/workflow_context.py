@@ -11,6 +11,7 @@ from trendradar.context import AppContext
 from trendradar.core.loader import load_config
 
 from .database_backend import MarketDatabaseBackend
+from .storage import MarketStorage
 from .event_review_runtime import (
     EventReviewRuntime,
     build_event_review_runtime,
@@ -158,7 +159,7 @@ class MarketWorkflowContext:
         return MarketDatabaseBackend(
             remote_config,
             object_key=self.remote_object_key,
-            expected_schema_version=14,
+            expected_schema_version=MarketStorage.SCHEMA_VERSION,
         )
 
     @property

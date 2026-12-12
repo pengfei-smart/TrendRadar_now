@@ -9,7 +9,8 @@ from pathlib import Path
 from trendradar.market_data.database_backend import MarketDatabaseBackend
 
 
-EXPECTED_SCHEMA_VERSION = 14
+AUDIT_SCHEMA_VERSIONS = (14, 15)
+DEFAULT_REMOTE_SCHEMA_VERSION = 14
 
 REQUIRED_SECURITY_COLUMNS = {
     "code",
@@ -118,10 +119,9 @@ def audit_database(db_path: str | Path) -> dict:
 
         schema_version = _read_schema_version(connection)
 
-        if schema_version != EXPECTED_SCHEMA_VERSION:
+        if schema_version not in AUDIT_SCHEMA_VERSIONS:
             raise ValueError(
-                f"Schema version mismatch: expected "
-                f"{EXPECTED_SCHEMA_VERSION}, got {schema_version}"
+                f"Unsupported audit schema version: {schema_version}"
             )
 
         _validate_security_schema(connection)
@@ -272,12 +272,16 @@ def audit_database(db_path: str | Path) -> dict:
 def download_and_audit_remote(
     remote_config: dict,
     destination: str | Path,
+    *,
+    expected_schema_version: int = DEFAULT_REMOTE_SCHEMA_VERSION,
 ) -> dict:
     """Download a remote snapshot to a new local path and audit it read-only.
 
     The destination must not exist. This prevents the backend's atomic
     replacement behavior from overwriting any pre-existing local file.
     """
+    if expected_schema_version not in AUDIT_SCHEMA_VERSIONS:
+        raise ValueError("Unsupported remote audit schema version")
     destination = Path(destination).expanduser().resolve()
 
     if destination.exists():
@@ -291,7 +295,7 @@ def download_and_audit_remote(
     backend = MarketDatabaseBackend(
         remote_config,
         object_key="market/market.db",
-        expected_schema_version=EXPECTED_SCHEMA_VERSION,
+        expected_schema_version=expected_schema_version,
     )
 
     download_result = backend.download_database(destination)
@@ -342,6 +346,13 @@ def main() -> int:
         help="Download and audit the remote market/market.db snapshot",
     )
     parser.add_argument(
+        "--remote-schema-version",
+        type=int,
+        choices=AUDIT_SCHEMA_VERSIONS,
+        default=DEFAULT_REMOTE_SCHEMA_VERSION,
+        help="Require this exact version when downloading for read-only audit (default 14)",
+    )
+    parser.add_argument(
         "--report",
         help="Optional JSON report output path",
     )
@@ -390,6 +401,7 @@ def main() -> int:
             report = download_and_audit_remote(
                 remote_config,
                 database_path,
+                expected_schema_version=args.remote_schema_version,
             )
 
         # The temporary database has been removed before the report

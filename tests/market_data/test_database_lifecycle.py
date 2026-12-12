@@ -60,7 +60,7 @@ class FakeBackend:
         return create_snapshot(
             self.remote_database,
             destination,
-            expected_schema_version=14,
+            expected_schema_version=MarketStorage.SCHEMA_VERSION,
         )
 
     def upload_database(self, snapshot_path):
@@ -71,7 +71,7 @@ class FakeBackend:
 
         validate_snapshot(
             snapshot_path,
-            expected_schema_version=14,
+            expected_schema_version=MarketStorage.SCHEMA_VERSION,
         )
 
         if self.remote_database is not None:
@@ -277,7 +277,7 @@ class MarketDatabaseLifecycleTests(unittest.TestCase):
 
         validation = validate_snapshot(
             self.db_path,
-            expected_schema_version=14,
+            expected_schema_version=MarketStorage.SCHEMA_VERSION,
         )
         self.assertEqual(validation["status"], "valid")
 

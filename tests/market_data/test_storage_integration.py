@@ -148,7 +148,7 @@ class MarketStorageIntegrationTests(unittest.TestCase):
             version = connection.execute(
                 "SELECT value FROM schema_meta WHERE key='schema_version'"
             ).fetchone()[0]
-            self.assertEqual(version, "14")
+            self.assertEqual(version, "15")
             self.assertEqual(
                 connection.execute("SELECT COUNT(*) FROM security_master").fetchone()[0], 0
             )
@@ -221,7 +221,7 @@ class MarketStorageIntegrationTests(unittest.TestCase):
             "2026-11-09T14:33:00+08:00", 10.5, "legacy_provider",
             "2026-11-09T14:33:05+08:00", "", "legacy_unknown",
         ))
-        self.assertEqual(version, "14")
+        self.assertEqual(version, "15")
 
         MarketStorage(str(self.db_path))
         with closing(sqlite3.connect(self.db_path)) as connection:
@@ -434,6 +434,70 @@ class MarketStorageIntegrationTests(unittest.TestCase):
                     price=10.5, change_pct=1, source="eastmoney_ulist",
                 )
             ])
+
+
+    def test_v15_radar_runs_migration_rolls_back_atomically(self):
+        db_path = self.storage.db_path
+        self.storage.upsert_securities([Security("600000", "浦发银行", "SH")])
+        with self.storage.connect() as conn:
+            conn.execute(
+                "INSERT INTO radar_runs(run_at,run_type,status,candidate_count) VALUES(?,?,?,?)",
+                ("2026-12-01T14:33:00+08:00", "manual", "success", 1),
+            )
+            conn.execute(
+                "INSERT INTO radar_candidates(run_id,code,tier,score) VALUES(1,'600000','A',88.5)"
+            )
+        with closing(sqlite3.connect(db_path)) as conn:
+            conn.execute("PRAGMA foreign_keys=OFF")
+            conn.execute("BEGIN")
+            ddl = conn.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='radar_runs'"
+            ).fetchone()[0]
+            import re
+            old = re.sub(
+                r"(?is)CHECK\s*\(\s*run_type\s+IN\s*\(\s*"
+                r"'snapshot'\s*,\s*'intraday'\s*,\s*'backfill'\s*,\s*'manual'\s*,\s*'scheduled'\s*\)\s*\)",
+                "CHECK (run_type IN ('snapshot','intraday','backfill','manual'))",
+                ddl, count=1,
+            )
+            self.assertNotEqual(old, ddl)
+            old = re.sub(r"(?is)CREATE\s+TABLE\s+radar_runs\b",
+                         "CREATE TABLE radar_runs_v14", old, count=1)
+            conn.execute(old)
+            cols = [row[1] for row in conn.execute("PRAGMA table_info(radar_runs)")]
+            names = ",".join('"' + name + '"' for name in cols)
+            conn.execute("INSERT INTO radar_runs_v14 (" + names + ") SELECT " + names + " FROM radar_runs")
+            conn.execute("DROP TABLE radar_runs")
+            conn.execute("ALTER TABLE radar_runs_v14 RENAME TO radar_runs")
+            conn.execute(
+                "UPDATE schema_meta SET value='14' WHERE key='schema_version'"
+            )
+            conn.commit()
+
+        with patch.object(
+            MarketStorage, "_ensure_lifecycle_columns",
+            side_effect=RuntimeError("injected post-migration failure"),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "injected post-migration failure"):
+                MarketStorage(str(db_path))
+
+        with closing(sqlite3.connect(db_path)) as conn:
+            ddl = conn.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='radar_runs'"
+            ).fetchone()[0]
+            run = conn.execute("SELECT run_type,status FROM radar_runs WHERE run_id=1").fetchone()
+            count = conn.execute(
+                "SELECT COUNT(*) FROM radar_candidates WHERE run_id=1"
+            ).fetchone()[0]
+            version = conn.execute(
+                "SELECT value FROM schema_meta WHERE key='schema_version'"
+            ).fetchone()[0]
+            violations = conn.execute("PRAGMA foreign_key_check").fetchall()
+        self.assertNotIn("'scheduled'", ddl)
+        self.assertEqual(tuple(run), ("manual", "success"))
+        self.assertEqual(count, 1)
+        self.assertEqual(version, "14")
+        self.assertEqual(violations, [])
 
 
 if __name__ == "__main__":

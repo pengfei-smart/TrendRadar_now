@@ -49,7 +49,7 @@ class MarketDatabaseLifecycle:
         backend: Any = None,
         storage_mode: str = "local",
         run_id: str | None = None,
-        expected_schema_version: int = 14,
+        expected_schema_version: int = MarketStorage.SCHEMA_VERSION,
     ) -> None:
         self.db_path = Path(db_path)
         self.backend = backend

@@ -2,7 +2,10 @@
 """Tests for batch quote providers and failover."""
 
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import Mock
+
+import requests
 
 from trendradar.market_data.models import QuoteSnapshot, Security
 from trendradar.market_data.quote_fetcher import (
@@ -10,10 +13,44 @@ from trendradar.market_data.quote_fetcher import (
     QuoteFetcher,
     QuoteSourceError,
     eastmoney_secid,
+    _provider_timestamp,
 )
 
 
 class QuoteFetcherTests(unittest.TestCase):
+
+    def test_provider_timestamp_accepts_seconds_and_milliseconds(self):
+        seconds = 1794205980
+        milliseconds = seconds * 1000
+
+        seconds_result = _provider_timestamp(seconds)
+        milliseconds_result = _provider_timestamp(milliseconds)
+
+        self.assertEqual(seconds_result, milliseconds_result)
+        self.assertEqual(seconds_result[1], "provider")
+
+    def test_provider_timestamp_rejects_far_future_values(self):
+        future = int(datetime.now(timezone.utc).timestamp() + 180)
+
+        timestamp, quality = _provider_timestamp(future)
+
+        self.assertEqual(timestamp, "")
+        self.assertEqual(quality, "invalid")
+
+    def test_provider_timestamp_allows_small_clock_skew(self):
+        slightly_future = int(datetime.now(timezone.utc).timestamp() + 90)
+
+        timestamp, quality = _provider_timestamp(slightly_future)
+
+        self.assertTrue(timestamp)
+        self.assertEqual(quality, "provider")
+
+    def test_provider_timestamp_keeps_old_but_valid_values(self):
+        timestamp, quality = _provider_timestamp(1577836800)
+
+        self.assertTrue(timestamp.startswith("2020-01-01T"))
+        self.assertEqual(quality, "provider")
+
     def test_secid_mapping(self):
         self.assertEqual(eastmoney_secid(Security("600000", "浦发银行", "SH")), "1.600000")
         self.assertEqual(eastmoney_secid(Security("000001", "平安银行", "SZ")), "0.000001")
@@ -74,6 +111,62 @@ class QuoteFetcherTests(unittest.TestCase):
         self.assertEqual(quote.source_timestamp, "")
         self.assertEqual(quote.timestamp_quality, "invalid")
         self.assertEqual(quote.timestamp, quote.collected_at)
+
+    def test_successful_batches_are_preserved_when_later_batch_times_out(self):
+        session = Mock()
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"data": {"diff": [
+            {"f12": "600000", "f2": 10.25, "f3": 1.5, "f6": 123456.0}
+        ]}}
+        session.get.side_effect = [
+            response,
+            requests.Timeout("second batch timeout"),
+        ]
+
+        provider = EastmoneyBatchQuoteProvider(session=session, batch_size=1)
+        quotes = provider.fetch_quotes([
+            Security("600000", "浦发银行", "SH"),
+            Security("000001", "平安银行", "SZ"),
+        ])
+
+        self.assertEqual([quote.code for quote in quotes], ["600000"])
+        self.assertEqual(session.get.call_count, 2)
+
+    def test_later_batch_succeeds_when_first_batch_times_out(self):
+        session = Mock()
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"data": {"diff": [
+            {"f12": "000001", "f2": 12.5, "f3": 1.2, "f6": 234567.0}
+        ]}}
+        session.get.side_effect = [
+            requests.Timeout("first batch timeout"),
+            response,
+        ]
+
+        provider = EastmoneyBatchQuoteProvider(session=session, batch_size=1)
+        quotes = provider.fetch_quotes([
+            Security("600000", "浦发银行", "SH"),
+            Security("000001", "平安银行", "SZ"),
+        ])
+
+        self.assertEqual([quote.code for quote in quotes], ["000001"])
+        self.assertEqual(session.get.call_count, 2)
+
+    def test_all_batches_timing_out_raises_quote_source_error(self):
+        session = Mock()
+        session.get.side_effect = [
+            requests.Timeout("first batch timeout"),
+            requests.Timeout("second batch timeout"),
+        ]
+
+        provider = EastmoneyBatchQuoteProvider(session=session, batch_size=1)
+        with self.assertRaises(QuoteSourceError):
+            provider.fetch_quotes([
+                Security("600000", "浦发银行", "SH"),
+                Security("000001", "平安银行", "SZ"),
+            ])
 
     def test_chunks_candidates_by_configured_batch_size(self):
         session = Mock()
@@ -200,6 +293,138 @@ class QuoteFetcherTests(unittest.TestCase):
 
         with self.assertRaises(QuoteSourceError):
             QuoteFetcher([Broken()]).fetch([Security("600000", "浦发银行", "SH")])
+
+
+    def test_invalid_provider_quotes_are_rejected_and_fallback_is_used(self):
+        invalid_quotes = [
+            QuoteSnapshot("600000", "2026-01-01T14:33:00+08:00", price=-1),
+            QuoteSnapshot("600000", "2026-01-01T14:33:00+08:00", price=0),
+            QuoteSnapshot("600000", "2026-01-01T14:33:00+08:00", price=float("nan")),
+            QuoteSnapshot("600000", "2026-01-01T14:33:00+08:00", price=float("inf")),
+            QuoteSnapshot("600000", "2026-01-01T14:33:00+08:00", price=10, turnover=-1),
+            QuoteSnapshot("600000", "2026-01-01T14:33:00+08:00", price=10, turnover=float("nan")),
+            QuoteSnapshot("600000", "2026-01-01T14:33:00+08:00", price=10, volume_ratio=-1),
+            QuoteSnapshot("600000", "2026-01-01T14:33:00+08:00", price=10, volume_ratio=float("inf")),
+            QuoteSnapshot("600000", "2026-01-01T14:33:00+08:00", price=10, change_pct=float("nan")),
+        ]
+
+        class InvalidProvider:
+            source_name = "invalid"
+
+            def __init__(self, quote):
+                self.quote = quote
+
+            def fetch_quotes(self, securities):
+                return [self.quote]
+
+        class HealthyProvider:
+            source_name = "healthy"
+
+            def fetch_quotes(self, securities):
+                return [QuoteSnapshot(
+                    "600000", "2026-01-01T14:33:00+08:00",
+                    price=10.5, change_pct=1.2, source="healthy",
+                )]
+
+        for invalid in invalid_quotes:
+            with self.subTest(quote=invalid):
+                quotes, source = QuoteFetcher([
+                    InvalidProvider(invalid), HealthyProvider()
+                ]).fetch([Security("600000", "浦发银行", "SH")])
+
+                self.assertEqual(source, "healthy")
+                self.assertEqual(len(quotes), 1)
+                self.assertEqual(quotes[0].price, 10.5)
+
+
+    def test_malformed_numeric_security_code_is_skipped_without_losing_valid_quotes(self):
+        session = Mock()
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"data": {"diff": [
+            {"f12": "12345678", "f2": 10, "f3": 1, "f6": 100},
+            {"f12": "600000", "f2": 10.25, "f3": 1.5, "f6": 123456},
+        ]}}
+        session.get.return_value = response
+
+        provider = EastmoneyBatchQuoteProvider(session=session)
+        quotes = provider.fetch_quotes([Security("600000", "浦发银行", "SH")])
+
+        self.assertEqual([quote.code for quote in quotes], ["600000"])
+        self.assertEqual(provider.last_batch_diagnostics["invalid_security_code_count"], 1)
+        self.assertEqual(provider.last_batch_diagnostics["successful_batches"], 1)
+        self.assertEqual(provider.last_batch_diagnostics["failed_batches"], 0)
+
+    def test_partial_batch_failure_is_exposed_in_provider_diagnostics(self):
+        session = Mock()
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"data": {"diff": [
+            {"f12": "600000", "f2": 10.25, "f3": 1.5, "f6": 123456}
+        ]}}
+        session.get.side_effect = [response, requests.Timeout("second batch timeout")]
+
+        provider = EastmoneyBatchQuoteProvider(session=session, batch_size=1)
+        quotes = provider.fetch_quotes([
+            Security("600000", "浦发银行", "SH"),
+            Security("000001", "平安银行", "SZ"),
+        ])
+
+        self.assertEqual([quote.code for quote in quotes], ["600000"])
+        diagnostics = provider.last_batch_diagnostics
+        self.assertEqual(diagnostics["requested_batches"], 2)
+        self.assertEqual(diagnostics["successful_batches"], 1)
+        self.assertEqual(diagnostics["failed_batches"], 1)
+        self.assertEqual(
+            diagnostics["failed_batch_errors"],
+            [{"batch": 2, "error_type": "Timeout"}],
+        )
+
+
+
+
+class QuoteDiagnosticsRegressionTests(unittest.TestCase):
+    def test_empty_request_resets_diagnostics(self):
+        fetcher = QuoteFetcher([Mock()])
+        fetcher.last_diagnostics = {"status": "failed", "requested_count": 9}
+        self.assertEqual(fetcher.fetch([]), ([], "empty_candidate_set"))
+        self.assertEqual(fetcher.last_diagnostics["status"], "not_run")
+        self.assertEqual(fetcher.last_diagnostics["requested_count"], 0)
+
+    def test_all_provider_failures_preserve_error_type_without_message(self):
+        provider = Mock()
+        provider.source_name = "test"
+        provider.fetch_quotes.side_effect = QuoteSourceError("private detail")
+        fetcher = QuoteFetcher([provider])
+        with self.assertRaises(QuoteSourceError):
+            fetcher.fetch([Mock(code="600000")])
+        self.assertEqual(fetcher.last_diagnostics["status"], "failed")
+        self.assertEqual(fetcher.last_diagnostics["providers"][0]["error_type"], "QuoteSourceError")
+        self.assertEqual(fetcher.last_diagnostics["failed_provider_count"], 1)
+        self.assertNotIn("private detail", repr(fetcher.last_diagnostics))
+
+class EastmoneyEmptyBatchDiagnosticsTests(unittest.TestCase):
+    def test_empty_request_resets_previous_batch_diagnostics(self):
+        provider = EastmoneyBatchQuoteProvider(session=Mock(), batch_size=1)
+        provider.last_batch_diagnostics = {
+            "requested_batches": 3,
+            "successful_batches": 1,
+            "failed_batches": 2,
+            "failed_batch_errors": [{"batch": 2, "error_type": "Timeout"}],
+            "invalid_security_code_count": 4,
+        }
+
+        self.assertEqual(provider.fetch_quotes([]), [])
+        self.assertEqual(
+            provider.last_batch_diagnostics,
+            {
+                "requested_batches": 0,
+                "successful_batches": 0,
+                "failed_batches": 0,
+                "failed_batch_errors": [],
+                "invalid_security_code_count": 0,
+            },
+        )
 
 
 if __name__ == "__main__":

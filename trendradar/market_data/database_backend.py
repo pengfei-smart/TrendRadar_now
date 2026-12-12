@@ -7,6 +7,7 @@ import os
 import tempfile
 from pathlib import Path
 from typing import Any
+from trendradar.market_data.storage import MarketStorage
 from trendradar.market_data.database_snapshot import (
     MarketDatabaseValidationError,
     validate_snapshot,
@@ -50,7 +51,7 @@ class MarketDatabaseBackend:
         *,
         object_key: str = DEFAULT_OBJECT_KEY,
         client: Any = None,
-	expected_schema_version: int | None = 14,
+	expected_schema_version: int | None = MarketStorage.SCHEMA_VERSION,
     ) -> None:
         if not isinstance(remote_config, dict):
             raise MarketDatabaseConfigurationError(

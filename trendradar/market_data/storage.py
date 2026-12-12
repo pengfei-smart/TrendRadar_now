@@ -4,6 +4,7 @@
 import math
 import hashlib
 import json
+import re
 import sqlite3
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -17,7 +18,7 @@ from trendradar.market_data.models import MarketEvent, MappingEvidence, QuoteSna
 class MarketStorage:
     """Local market DB storage with explicit transactions and compatibility migration."""
 
-    SCHEMA_VERSION = 14
+    SCHEMA_VERSION = 15
 
     def __init__(self, db_path: str = "output/market/market.db"):
         self.db_path = Path(db_path).expanduser().resolve()
@@ -178,6 +179,190 @@ class MarketStorage:
         connection.execute("CREATE INDEX idx_market_snapshot_code_time ON market_snapshots(code, timestamp DESC)")
         connection.execute("CREATE INDEX idx_market_snapshot_trading_date ON market_snapshots(trading_date, code)")
 
+
+    @staticmethod
+    def _v15_runs_ddl(sql: str) -> str | None:
+        """Only rewrite the known V14 constraint or the legacy unchecked column."""
+        # Ignore SQL comments and keep literals intact, including their case.
+        # A fake CHECK in a comment or default string must never authorize V15.
+        tokens = [
+            token for token in re.finditer(
+                r"""--[^\n]*|/\*.*?\*/|'(?:''|[^'])*'|"(?:""|[^"])*"|"""
+                r"""`(?:``|[^`])*`|\[[^\]]*\]|\w+|[^\s]""", sql, re.DOTALL,
+            ) if not token[0].startswith(("--", "/*"))
+        ]
+        words = [t[0] if t[0].startswith("'") else t[0].lower() for t in tokens]
+        refs = [i for i, word in enumerate(words)
+                if word in ("run_type", '"run_type"', "[run_type]", "`run_type`")]
+        error = "unsupported radar_runs.run_type CHECK; V15 fails closed"
+        if not refs:
+            raise RuntimeError(error)
+        column = refs[0]
+        if words[column - 1] not in ("(", ",") or words[column + 1] != "text":
+            raise RuntimeError(error)
+        target = "CHECK (run_type IN ('snapshot','intraday','backfill','manual','scheduled'))"
+        if len(refs) == 1:
+            # Older RadarResultStore tables have no run_type CHECK. Copying rows
+            # through the new constraint rejects invalid history transactionally.
+            if words[-1] != ")":
+                raise RuntimeError(error)
+            end = tokens[-1].start()
+            return sql[:end] + ", " + target + sql[end:]
+        if len(refs) != 2:
+            raise RuntimeError(error)
+        i = refs[1]
+        if words[i - 2:i] != ["check", "("] or words[i + 1:i + 3] != ["in", "("]:
+            raise RuntimeError(error)
+        end = words.index(")", i + 3)
+        items = words[i + 3:end]
+        if words[end:end + 2] != [")", ")"] or any(x != "," for x in items[1::2]):
+            raise RuntimeError(error)
+        allowed = set(items[::2])
+        old = {"'snapshot'", "'intraday'", "'backfill'", "'manual'"}
+        if len(items) == 9 and allowed == old | {"'scheduled'"}:
+            return None
+        if len(items) != 7 or allowed != old:
+            raise RuntimeError(error)
+        return sql[:tokens[i - 2].start()] + target + sql[tokens[end + 1].end():]
+
+    @classmethod
+    def _migrate_radar_runs_scheduled(cls, connection: sqlite3.Connection) -> None:
+        """V15: allow scheduled runs without losing historical runs or candidates."""
+        row = connection.execute(
+            "SELECT name,sql FROM sqlite_master WHERE type='table' AND name='radar_runs' COLLATE NOCASE"
+        ).fetchone()
+        if row is None:
+            return
+        if row["name"] != "radar_runs":
+            raise RuntimeError("unsupported radar_runs table spelling")
+        new_ddl = cls._v15_runs_ddl(row["sql"] or "")
+        if new_ddl is None:
+            return
+        new_ddl, count = re.subn(
+            r'(?is)^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"radar_runs"|radar_runs)(?=\s|\()',
+            "CREATE TABLE radar_runs_v15", new_ddl, count=1,
+        )
+        if not count:
+            raise RuntimeError("cannot safely construct V15 radar_runs DDL")
+
+        # SQLite applies ON DELETE actions during DROP TABLE. Inspect inbound
+        # references to BOTH tables before either drop, including mixed case.
+        tables = {
+            item["name"] for item in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        children = ["radar_candidates"] if "radar_candidates" in tables else []
+        for table in sorted(tables):
+            if table.startswith("sqlite_"):
+                continue
+            refs = connection.execute(
+                'PRAGMA foreign_key_list("' + table.replace('"', '""') + '")'
+            ).fetchall()
+            for ref in refs:
+                parent = ref["table"].lower()
+                if parent not in ("radar_runs", "radar_candidates"):
+                    continue
+                if (table == "radar_candidates" and parent == "radar_runs"
+                        and ref["from"].lower() == "run_id"
+                        and (ref["to"] or "run_id").lower() == "run_id"
+                        and ref["seq"] == 0):
+                    continue
+                raise RuntimeError(f"unexpected {parent} child table: {table}")
+
+        def saved_objects(table):
+            rows = connection.execute(
+                "SELECT sql FROM sqlite_master WHERE tbl_name=? "
+                "AND type IN ('index','trigger') AND sql IS NOT NULL ORDER BY type,name",
+                (table,),
+            ).fetchall()
+            return [item["sql"] for item in rows if item["sql"]]
+
+        parent_columns = [
+            item["name"] for item in connection.execute('PRAGMA table_info("radar_runs")')
+        ]
+        parent_rows = [
+            tuple(item) for item in connection.execute("SELECT * FROM radar_runs").fetchall()
+        ]
+        parent_objects = saved_objects("radar_runs")
+        child_data = {}
+        for child in children:
+            ddl = connection.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (child,)
+            ).fetchone()
+            if ddl is None or not ddl["sql"]:
+                raise RuntimeError("cannot inspect child DDL: " + child)
+            columns = [
+                item["name"] for item in connection.execute(
+                    'PRAGMA table_info("' + child.replace('"', '""') + '")'
+                )
+            ]
+            child_data[child] = (
+                ddl["sql"], columns,
+                [tuple(item) for item in connection.execute(
+                    'SELECT * FROM "' + child.replace('"', '""') + '"'
+                ).fetchall()],
+                saved_objects(child),
+            )
+
+        seq = 0
+        if connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'"
+        ).fetchone():
+            item = connection.execute(
+                "SELECT seq FROM sqlite_sequence WHERE name='radar_runs'"
+            ).fetchone()
+            seq = int(item["seq"]) if item else 0
+        max_id = connection.execute("SELECT COALESCE(MAX(run_id),0) FROM radar_runs").fetchone()[0]
+
+        # Drop child first: never let ON DELETE CASCADE erase candidate history.
+        for child in children:
+            connection.execute('DROP TABLE "' + child.replace('"', '""') + '"')
+
+        connection.execute(new_ddl)
+        cols = ",".join('"' + c.replace('"', '""') + '"' for c in parent_columns)
+        marks = ",".join("?" for _ in parent_columns)
+        if parent_rows:
+            connection.executemany(
+                "INSERT INTO radar_runs_v15 (" + cols + ") VALUES (" + marks + ")",
+                parent_rows,
+            )
+        connection.execute("DROP TABLE radar_runs")
+        connection.execute("ALTER TABLE radar_runs_v15 RENAME TO radar_runs")
+        for statement in parent_objects:
+            connection.execute(statement)
+
+        for child, (ddl, columns, rows, objects) in child_data.items():
+            connection.execute(ddl)
+            if rows:
+                child_cols = ",".join('"' + c.replace('"', '""') + '"' for c in columns)
+                child_marks = ",".join("?" for _ in columns)
+                connection.executemany(
+                    'INSERT INTO "' + child + '" (' + child_cols + ') VALUES (' + child_marks + ')',
+                    rows,
+                )
+            for statement in objects:
+                connection.execute(statement)
+
+        if connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'"
+        ).fetchone():
+            current = connection.execute(
+                "SELECT seq FROM sqlite_sequence WHERE name='radar_runs'"
+            ).fetchone()
+            desired = max(seq, max_id)
+            if current is None:
+                connection.execute(
+                    "INSERT INTO sqlite_sequence(name,seq) VALUES('radar_runs',?)", (desired,)
+                )
+            elif int(current["seq"]) < desired:
+                connection.execute(
+                    "UPDATE sqlite_sequence SET seq=? WHERE name='radar_runs'", (desired,)
+                )
+        violations = connection.execute("PRAGMA foreign_key_check").fetchall()
+        if violations:
+            raise RuntimeError("V15 foreign_key_check failed: " + repr([tuple(x) for x in violations[:10]]))
+
     def _ensure_lifecycle_columns(self, connection: sqlite3.Connection) -> None:
         # 为旧数据库补齐 v4 可空生命周期字段。
         tables = {row[0] for row in connection.execute(
@@ -228,7 +413,19 @@ class MarketStorage:
             # Keep every compatibility migration and schema update in one transaction.
             connection.execute("BEGIN IMMEDIATE")
 
+            if connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_meta' COLLATE NOCASE"
+            ).fetchone():
+                row = connection.execute(
+                    "SELECT value FROM schema_meta WHERE key='schema_version'"
+                ).fetchone()
+                if row is not None:
+                    marker = str(row[0])
+                    if not marker.isdecimal() or not 1 <= int(marker) <= self.SCHEMA_VERSION:
+                        raise RuntimeError("unsupported market database schema_version")
+
             self._preflight_legacy_schema(connection)
+            self._migrate_radar_runs_scheduled(connection)
             self._migrate_snapshot_uniqueness(connection)
             self._execute_schema_script(connection, schema_script)
             self._ensure_lifecycle_columns(connection)

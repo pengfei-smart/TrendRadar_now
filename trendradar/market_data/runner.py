@@ -16,7 +16,10 @@ _SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")
 
 from trendradar.market_data.macro_event_fetcher import MacroEventFetcher
 from trendradar.market_data.market_radar import MarketRadar
-from trendradar.market_data.models import MarketEvent
+from trendradar.market_data.models import MarketEvent, Security
+from trendradar.market_data.market_radar_execution_report import (
+    _quote_diagnostics_summary, _redact_error_message,
+)
 from trendradar.market_data.quote_fetcher import EastmoneyBatchQuoteProvider, QuoteFetcher
 from trendradar.market_data.relation_store import CrossMarketRelationStore
 from trendradar.market_data.result_store import RadarResultStore
@@ -37,6 +40,10 @@ from trendradar.market_data.sector_data_provider import (
     AkShareShenwanProvider, SectorDataUpdater,
 )
 
+
+def _quote_diagnostics_snapshot(fetcher: object) -> dict:
+    """Return bounded, allowlisted quote diagnostics without raw payloads."""
+    return _quote_diagnostics_summary(getattr(fetcher, "last_diagnostics", None)) or {"status": "unknown"}
 
 
 def run_once(
@@ -72,11 +79,21 @@ def run_once(
         relation_store=relation_store,
         result_store=result_store,
     )
+    return run_prepared_scan(
+        radar=radar, result_store=result_store, quote_fetcher=quote_fetcher,
+        event_list=event_list, securities=securities, run_type=run_type,
+    )
+
+
+def run_prepared_scan(
+    *, radar: MarketRadar, result_store: RadarResultStore, quote_fetcher: object,
+    event_list: Sequence[MarketEvent], securities: dict[str, Security], run_type: str,
+) -> dict:
+    """Share one scan and its exact persisted result across both entrypoints."""
     selected, radar_run_id = radar.scan_and_persist_with_run(
         event_list,
         securities,
         run_type=run_type,
-        source_status=f"events:loaded:{len(event_list)}",
         notes=f"events={len(event_list)}; securities={len(securities)}",
     )
 
@@ -92,6 +109,7 @@ def run_once(
         "security_count": len(securities),
         "selected_count": len(selected),
         "candidates": persisted["candidates"],
+        "quote_diagnostics": _quote_diagnostics_snapshot(quote_fetcher),
     }
 
 
@@ -181,14 +199,14 @@ def _refresh_universe_if_due(storage: MarketStorage) -> dict:
                 "business_data_status": "success",
                 "status_recording_status": "failed",
                 "error_type": type(exc).__name__,
-                "error": str(exc),
+                "error": _redact_error_message(exc),
             }
 
         except Exception as exc:
             results[task_name] = {
                 "status": "failed",
                 "error_type": type(exc).__name__,
-                "error": str(exc),
+                "error": _redact_error_message(exc),
             }
     return results
 
@@ -343,7 +361,8 @@ def main(argv: list[str] | None = None) -> int:
                 "report_status": "failed",
                 "report": str(report_path),
                 "error_type": type(exc).__name__,
-                "error": str(exc),
+                "error": _redact_error_message(exc),
+                "quote_diagnostics": _quote_diagnostics_snapshot(quote_fetcher),
             }, ensure_ascii=False, indent=2))
             return 1
 
@@ -359,11 +378,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     except Exception as exc:
-        print(json.dumps({
+        failure_report = {
             "status": "failed",
             "error_type": type(exc).__name__,
-            "error": str(exc),
-        }, ensure_ascii=False, indent=2))
+            "error": _redact_error_message(exc),
+        }
+        if quote_fetcher is not None:
+            failure_report["quote_diagnostics"] = _quote_diagnostics_snapshot(
+                quote_fetcher
+            )
+        print(json.dumps(failure_report, ensure_ascii=False, indent=2))
 
         return 1
 
