@@ -129,7 +129,7 @@ def main() -> int:
             fail(f"缺少授权范围内文件: {relative}")
         raw = path.read_bytes()
         try:
-            source = raw.decode("utf-8")
+            source = raw.decode("utf-8").replace("\r\n", "\n")
         except UnicodeDecodeError:
             fail(f"文件不是 UTF-8: {relative}")
 
@@ -168,6 +168,9 @@ def main() -> int:
         if backup.exists():
             fail(f"备份文件已存在，为避免覆盖而停止: {backup.name}")
         originals[path] = raw
+        newline = b"\r\n" if b"\r\n" in raw else b"\n"
+        if newline == b"\r\n":
+            changed = changed.replace("\n", "\r\n")
         updated[path] = changed.encode("utf-8")
         backups[path] = backup
 
